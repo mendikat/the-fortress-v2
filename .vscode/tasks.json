@@ -1,0 +1,19 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            // El proyecto no puede estar abierto a la vez en el editor de Unity.
+            "label": "Fortress: compilar para Windows",
+            "type": "process",
+            "command": "F:\\Unity\\Editor\\6000.3.31f1\\Editor\\Unity.exe",
+            "args": [
+                "-batchmode", "-quit",
+                "-projectPath", "${workspaceFolder}",
+                "-executeMethod", "BuildGame.Windows",
+                "-logFile", "-"
+            ],
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": "$msCompile"
+        }
+    ]
+}

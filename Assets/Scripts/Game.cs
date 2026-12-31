@@ -1,0 +1,301 @@
+using System;
+using UnityEngine;
+
+/// <summary>
+/// La partida: la misma lógica que game/FORT.C, a 40 movimientos por segundo y en unidades de Build.
+/// Este trozo lleva el nivel, las puertas, los objetos y la cámara; el jugador, las armas y los enemigos van aparte.
+/// </summary>
+public sealed partial class Game : MonoBehaviour
+{
+    public const int Tps = 40;
+    public enum Mode { Title, Play, Pause, Complete, Over }
+
+    static readonly string[] files = { "MAZMORRA.MAP", "PATIO.MAP", "TORRE.MAP", "MURALLA.MAP", "CATACUMB.MAP", "CEMENTER.MAP", "MINAS.MAP", "SENOR.MAP" };
+    public static readonly string[] LevelNames = { "NIVEL 1: LAS MAZMORRAS", "NIVEL 2: EL PATIO DE ARMAS", "NIVEL 3: LA TORRE DEL HOMENAJE", "NIVEL 4: LAS MURALLAS",
+        "NIVEL 5: LAS CATACUMBAS", "NIVEL 6: EL CEMENTERIO", "NIVEL 7: LAS MINAS DE HIERRO", "NIVEL 8: EL SALÓN DEL SEÑOR" };
+    static readonly bool[] outdoors = { false, true, false, true, false, true, false, false };
+
+    public Mode State = Mode.Title;
+    public World W;
+    public int Level;
+    LevelView view;
+    Sfx sfx;
+    Hud hud;
+    Camera cam;
+    readonly System.Random rng = new System.Random();
+    float acc;
+
+    public int Lives, Score, Pieces, Kills, NumEnemies, Secrets, NumSecrets, LevelClock;
+    int nextLife;
+    int[] doorTime;
+    float[] doorGoal, doorVel;
+    public string Message = ""; public float MessageUntil;
+    public static long Clock => (long)(Time.time * 280);
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot() { if (FindFirstObjectByType<Game>() == null) new GameObject("The Fortress").AddComponent<Game>(); }
+
+    void Awake()
+    {
+        Application.targetFrameRate = -1; QualitySettings.vSyncCount = 1; QualitySettings.antiAliasing = 0;
+        BuildData.Load();
+        cam = Camera.main;
+        if (cam == null) cam = new GameObject("Cámara", typeof(AudioListener)) { tag = "MainCamera" }.AddComponent<Camera>();
+        if (cam.GetComponent<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
+        cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black; cam.nearClipPlane = 0.04f; cam.farClipPlane = 200;
+        cam.rect = new Rect(0, 32 / 200f, 1, 168 / 200f);                 // debajo va la barra de estado
+        cam.allowMSAA = false; cam.allowHDR = false;
+        sfx = gameObject.AddComponent<Sfx>(); sfx.Init();
+        hud = new Hud(this);
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-prueba") >= 0) gameObject.AddComponent<AutoTest>();
+    }
+
+    int R(int n) => rng.Next(n);
+    static float Cos(float a) => Mathf.Cos(a * Mathf.PI / 1024);
+    static float Sin(float a) => Mathf.Sin(a * Mathf.PI / 1024);
+    static float AngleTo(float dx, float dy) => Mathf.Repeat(Mathf.Atan2(dy, dx) * 1024 / Mathf.PI, 2048);
+    static float AngDiff(float a) => Mathf.Repeat(a + 1024, 2048) - 1024;
+    static float Dist(float dx, float dy) => Mathf.Sqrt(dx * dx + dy * dy);
+
+    public void Say(string s) { Message = s; MessageUntil = Time.time + 3; }
+    void AddScore(int n)
+    {
+        Score += n;
+        while (Score >= nextLife) { nextLife += 10000; if (Lives < 9) { Lives++; Say("¡VIDA EXTRA!"); } }
+    }
+
+    // ------------------------------------------------------------------ partida y niveles
+    public void NewGame(int level = 0)
+    {
+        Lives = 3; Score = 0; nextLife = 10000; Health = 100; Armor = 0;
+        ResetWeapons();
+        StartLevel(level);
+    }
+
+    public void StartLevel(int n)
+    {
+        Level = n;
+        W = new World(files[n]);
+        view?.Dispose(); view = new LevelView(W);
+        doorTime = new int[W.Sectors.Length]; doorGoal = new float[W.Sectors.Length]; doorVel = new float[W.Sectors.Length];
+        Pieces = Kills = NumEnemies = Secrets = NumSecrets = LevelClock = 0; DoubleTime = 0;
+        foreach (var s in W.Sectors) if (s.Lotag == 5) NumSecrets++;
+        InitEnemies();
+        PlacePlayer();
+        Say(LevelNames[n]);
+        sfx.StopLevel(); sfx.Level(outdoors[n]);
+        State = Mode.Play; acc = 0; Lock(true);
+    }
+
+    public static void Lock(bool on) { Cursor.lockState = on ? CursorLockMode.Locked : CursorLockMode.None; Cursor.visible = !on; }
+
+    void Update()
+    {
+        Shader.SetGlobalFloat("_FortFog", Underwater ? 3.2f : 1.1f);
+        switch (State)
+        {
+            case Mode.Title:
+                if (Enter()) { NewGame(); break; }
+                if (Input.GetKeyDown(KeyCode.Escape)) Application.Quit();
+                break;
+            case Mode.Play:
+                if (Input.GetKeyDown(KeyCode.Escape)) { State = Mode.Pause; sfx.Tesla(false); Lock(false); break; }
+                FrameInput();
+                acc = Mathf.Min(acc + Time.deltaTime * Tps, 6);
+                while (acc >= 1 && State == Mode.Play) { acc--; Tick(); }
+                break;
+            case Mode.Pause:
+                if (Input.GetKeyDown(KeyCode.Escape) || Enter()) { State = Mode.Play; Lock(true); }
+                else if (Input.GetKeyDown(KeyCode.Q)) ToTitle();
+                break;
+            case Mode.Complete:
+                if (!Enter()) break;
+                if (Level + 1 < files.Length) StartLevel(Level + 1); else ToTitle();
+                break;
+            case Mode.Over: if (Enter()) ToTitle(); break;
+        }
+        AudioListener.pause = State == Mode.Pause;
+    }
+
+    static bool Enter() => Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+    void ToTitle() { AudioListener.pause = false; sfx.StopLevel(); State = Mode.Title; Lock(false); }
+
+    void LateUpdate()
+    {
+        bool show = State != Mode.Title && W != null;
+        cam.enabled = true; cam.cullingMask = show ? ~0 : 0;
+        if (!show) return;
+        // la cámara va entre el movimiento anterior y el actual, para que no dé tirones
+        float k = State == Mode.Play ? Mathf.Clamp01(acc) : 1, a = Ang, p = Pitch;
+        if (Underwater) { a += Sin(Clock * 3) * 8; p += Sin(Clock * 4 + 600) * 1.2f; }
+        cam.transform.position = World.Pos(Mathf.Lerp(oldX, X, k), Mathf.Lerp(oldY, Y, k), Mathf.Lerp(oldZ, Z, k));
+        float yaw = 90 + a * 360 / 2048;
+        cam.transform.rotation = Quaternion.Euler(-p, yaw, 0); cam.fieldOfView = 60;
+        view.Draw(cam, yaw, Clock);
+    }
+
+    void OnGUI() { if (Event.current.type == EventType.Repaint) hud.Draw(); }
+
+    void Tick()
+    {
+        LevelClock++;
+        PlayerTick();
+        Doors(); EnemiesTick(); Projectiles(); Effects(); Pickups(); ReloadTick();
+        if (Health > 0) CheckSecret();
+        W.Sprites.RemoveAll(s => s.Dead);
+        if (FireTime > 0) FireTime--;
+        if (Raise > 0) Raise--;
+        if (PainFlash > 0) PainFlash--;
+        if (DoubleTime > 0 && --DoubleTime == 0) Say("SE ACABÓ EL DOBLADOR");
+        if (Health <= 0 && ++deadTime > Tps * 2)
+        {
+            if (--Lives <= 0) { State = Mode.Over; sfx.StopLevel(); Lock(false); return; }
+            Respawn();
+        }
+        if (Health > 0 && Here.Lotag == 3) Complete();
+    }
+
+    public int Bonus, KillBonus;
+    void Complete()
+    {
+        Bonus = Mathf.Max(0, (480 - LevelClock / Tps) * 5); KillBonus = Kills >= NumEnemies ? 500 : 0;
+        AddScore(Bonus + KillBonus); if (Lives < 7) Lives++;
+        sfx.StopLevel(); State = Mode.Complete; Lock(false);
+    }
+
+    public string ExitText => new[] { "¡HAS SALIDO DE LAS MAZMORRAS!", "¡HAS CRUZADO EL PATIO DE ARMAS!", "¡HAS SUBIDO A LO ALTO DE LA TORRE!", "¡HAS CRUZADO LAS MURALLAS!",
+        "¡HAS SALIDO DE LAS CATACUMBAS!", "¡HAS DEJADO ATRÁS EL CEMENTERIO!", "¡HAS ATRAVESADO LAS MINAS!", "¡HAS VENCIDO AL SEÑOR DE LA FORTALEZA!" }[Level];
+
+    // ------------------------------------------------------------------ puertas, cofres y secretos
+    void MoveDoor(int k, float goal, float vel) { doorGoal[k] = goal; doorVel[k] = vel; }
+
+    void Doors()
+    {
+        for (int k = 0; k < W.Sectors.Length; k++)
+        {
+            var s = W.Sectors[k];
+            if (doorVel[k] > 0)
+            {
+                s.Ceil = Mathf.MoveTowards(s.Ceil, doorGoal[k], doorVel[k]); view.Dirty = true;
+                if (s.Ceil == doorGoal[k]) doorVel[k] = 0;
+            }
+            if (s.Lotag != 1 || doorTime[k] <= 0 || --doorTime[k] > 0) continue;
+            if (Sect == k || W.Sprites.Exists(o => o.Sect == k && !o.Dead)) { doorTime[k] = Tps; continue; }
+            var w = W.Walls[s.Wall0]; sfx.At("DOOR", w.X, w.Y, s.Floor);
+            MoveDoor(k, s.Floor, 192);
+        }
+    }
+
+    void Use()
+    {
+        Spr best = null; float bd = 460;
+        foreach (var s in W.Sprites)
+        {
+            if (s.Stat != Stat.Chest || s.Dead) continue;
+            float d = Dist(s.X - X, s.Y - Y);
+            if (d < bd && Mathf.Abs(AngDiff(AngleTo(s.X - X, s.Y - Y) - Ang)) < 360 && Mathf.Abs(s.Z - (Z + Eye)) < 384 * 16) { best = s; bd = d; }
+        }
+        if (best != null) { OpenChest(best); return; }
+        for (float d = 24; d <= 512; d += 24)               // la primera puerta que haya delante, a dos pasos
+        {
+            int k = W.SectAt(X + Cos(Ang) * d, Y + Sin(Ang) * d);
+            if (k < 0) return;
+            var s = W.Sectors[k]; float open = s.Floor - s.Hitag * 16;
+            if (s.Lotag == 1)
+            {
+                if (s.Ceil != open) sfx.Play("DOOR");
+                MoveDoor(k, open, 256); doorTime[k] = Tps * 4; return;
+            }
+            if (s.Lotag == 2)
+            {
+                if (Pieces < 4) { sfx.Play("LOCKED"); Say($"EL PORTÓN ESTÁ SELLADO: FALTAN {4 - Pieces} PIEZAS"); }
+                else if (Boss != null && !BossDead) { sfx.Play("LOCKED"); Say("EL SEÑOR DE LA FORTALEZA TE CIERRA EL PASO"); }
+                else if (s.Ceil == s.Floor) { sfx.Play("PORTON"); MoveDoor(k, open, 128); }
+                return;
+            }
+            if (s.Lotag == 4) { sfx.Play("SECRETDR"); MoveDoor(k, open, 96); s.Lotag = 0; return; }
+        }
+    }
+
+    void OpenChest(Spr s)
+    {
+        s.Pic = T.CHEST_OPEN; s.Lotag = 0; s.Stat = Stat.Decor;
+        sfx.Play("CHEST"); Pieces++;
+        int a = wAmmo[Weapon] >= 0 ? wAmmo[Weapon] : 0;
+        Ammo[a] = Math.Min(Ammo[a] + 12, ammoMax[a]);
+        AddScore(250);
+        if (Pieces >= 4) UnlockExit(); else Say($"PIEZA {Pieces} DE 4  +12 {ammoName[a]}");
+    }
+
+    void UnlockExit()
+    {
+        sfx.Play("PIECE");
+        if (Boss != null && !BossDead) { Say("¡LAS 4 PIEZAS! AHORA, ACABA CON EL SEÑOR DE LA FORTALEZA"); return; }
+        foreach (var w in W.Walls) if (w.Pic == T.PORTON) w.Pic = T.PORTON_OPEN;
+        view.Dirty = true; Say("¡EL PORTÓN SE HA ABIERTO!");
+    }
+
+    void CheckSecret()
+    {
+        if (Here.Lotag != 5) return;
+        Here.Lotag = 0; Secrets++; sfx.Play("SECRET"); AddScore(500);
+        Say($"¡ZONA SECRETA! ({Secrets} DE {NumSecrets})");
+    }
+
+    void Pickups()
+    {
+        foreach (var s in W.Sprites)
+        {
+            if (s.Stat != Stat.Pickup || s.Dead || Dist(X - s.X, Y - s.Y) > 200 || Mathf.Abs(Z + Eye - s.Z) > 256 * 16) continue;
+            int t = s.Lotag;
+            if (t == 1 || t == 3)
+            {
+                if (Health >= 100) continue;
+                Health = Math.Min(Health + (t == 1 ? 50 : 75), 100); sfx.Play("HEALTH"); Say(t == 1 ? "POCIÓN: +50 DE VIDA" : "BOTIQUÍN: +75 DE VIDA");
+            }
+            else if (t == 4) { if (Armor >= 100) continue; Armor = 100; sfx.Play("SHIELD"); Say("¡ESCUDO!"); }
+            else if (t == 5) { DoubleTime = Tps * 30; sfx.Play("POWERUP"); Say("¡DOBLADOR! DAÑO Y CADENCIA X2"); }
+            else if (t >= 11 && t <= 19)
+            {
+                int a = wAmmo[t - 10];
+                if (Have[t - 10] && Ammo[a] >= ammoMax[a]) continue;
+                GiveWeapon(t - 10); sfx.Play("PICKUP");
+            }
+            else if (t >= 20 && t < 26)
+            {
+                int a = t - 20; if (Ammo[a] >= ammoMax[a]) continue;
+                Ammo[a] = Math.Min(Ammo[a] + ammoGive[a], ammoMax[a]); sfx.Play("PICKUP"); Say($"+{ammoGive[a]} {ammoName[a]}");
+            }
+            else continue;
+            s.Dead = true;
+        }
+    }
+
+    // ------------------------------------------------------------------ efectos
+    readonly System.Collections.Generic.List<Spr> born = new System.Collections.Generic.List<Spr>();
+    Spr Spawn(float x, float y, float z, int pic, Stat stat, int rep)
+    {
+        int k = W.SectAt(x, y); if (k < 0) return null;
+        var s = new Spr { X = x, Y = y, Z = z, Pic = pic, Stat = stat, Rep = rep, Sect = k, Clip = 16, Shade = W.Sectors[k].FloorShade };
+        born.Add(s); return s;              // entra en la lista en cuanto nadie la esté recorriendo
+    }
+    void Flush() { W.Sprites.AddRange(born); born.Clear(); }
+
+    void Effects()
+    {
+        Flush();
+        foreach (var s in W.Sprites)
+        {
+            if (s.Stat != Stat.Effect) continue;
+            if (s.Pic == T.BUBBLE)
+            {
+                s.Z -= 160; s.X += R(8) - 3; s.Y += R(8) - 3;
+                if (++s.Timer > 90 || s.Z < W.Sectors[s.Sect].WaterZ + 128 || s.Z < W.Sectors[s.Sect].Ceil) s.Dead = true;
+                continue;
+            }
+            int last = s.Pic >= T.EXPLO0 && s.Pic <= T.EXPLO5 ? T.EXPLO5 : s.Pic >= T.BLOOD0 && s.Pic <= T.BLOOD3 ? T.BLOOD3 : s.Pic >= T.ZAP0 && s.Pic <= T.ZAP3 ? T.ZAP3 : T.PUFF3;
+            if (++s.Timer >= 4) { s.Timer = 0; if (s.Pic >= last) { s.Dead = true; continue; } s.Pic++; }
+            if (last != T.EXPLO5) s.Z -= 48;
+        }
+    }
+}

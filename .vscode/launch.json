@@ -1,0 +1,28 @@
+{
+    "version": "0.2.0",
+    // "node-terminal" viene incluido en el editor: solo ejecuta el comando en una terminal, sin depurador de C#.
+    "configurations": [
+        {
+            "name": "Fortress: jugar",
+            "type": "node-terminal",
+            "request": "launch",
+            "command": ".\\Build\\Fortress.exe",
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "Fortress: compilar y jugar",
+            "type": "node-terminal",
+            "request": "launch",
+            "command": ".\\Build\\Fortress.exe",
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Fortress: compilar para Windows"
+        },
+        {
+            "name": "Fortress: prueba automática",
+            "type": "node-terminal",
+            "request": "launch",
+            "command": ".\\Build\\Fortress.exe -prueba Logs\\prueba",
+            "cwd": "${workspaceFolder}"
+        }
+    ]
+}

@@ -1,0 +1,130 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+/// <summary>Dibuja el mapa: una malla fija y otra que se rehace cuando se mueve una puerta. Los objetos se dibujan uno a uno.</summary>
+public sealed class LevelView
+{
+    sealed class Builder
+    {
+        public readonly Mesh Mesh = new Mesh { indexFormat = IndexFormat.UInt32 };
+        public Material[] Mats = new Material[0];
+        readonly List<Vector3> v = new List<Vector3>();
+        readonly List<Vector2> uv = new List<Vector2>(), sh = new List<Vector2>();
+        readonly Dictionary<Material, List<int>> tris = new Dictionary<Material, List<int>>();
+
+        public void Clear() { v.Clear(); uv.Clear(); sh.Clear(); foreach (var l in tris.Values) l.Clear(); }
+
+        public void Quad(Material m, int shade, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud)
+        {
+            if (!tris.TryGetValue(m, out var t)) tris[m] = t = new List<int>();
+            int n = v.Count;
+            v.Add(a); v.Add(b); v.Add(c); v.Add(d); uv.Add(ua); uv.Add(ub); uv.Add(uc); uv.Add(ud);
+            for (int i = 0; i < 4; i++) sh.Add(new Vector2(shade, 0));
+            t.Add(n); t.Add(n + 1); t.Add(n + 2); t.Add(n); t.Add(n + 2); t.Add(n + 3);
+        }
+
+        public void Finish()
+        {
+            Mesh.Clear(); Mesh.SetVertices(v); Mesh.SetUVs(0, uv); Mesh.SetUVs(1, sh);
+            Mesh.subMeshCount = tris.Count; Mats = new Material[tris.Count];
+            int k = 0;
+            foreach (var p in tris) { Mesh.SetTriangles(p.Value, k, false); Mats[k++] = p.Key; }
+            Mesh.RecalculateBounds();
+        }
+    }
+
+    readonly World w;
+    readonly Builder fixedPart = new Builder(), moving = new Builder();
+    public bool Dirty;
+    static Mesh quad;
+    readonly MaterialPropertyBlock mpb = new MaterialPropertyBlock();
+    static readonly int IdExtra = Shader.PropertyToID("_Extra"), IdBias = Shader.PropertyToID("_Bias");
+
+    public LevelView(World world)
+    {
+        w = world;
+        Build(fixedPart, false); Build(moving, true);
+        if (quad == null)
+            quad = new Mesh
+            {
+                vertices = new[] { new Vector3(-0.5f, 0), new Vector3(0.5f, 0), new Vector3(0.5f, 1), new Vector3(-0.5f, 1) },
+                uv = new[] { new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0), new Vector2(0, 0) },
+                uv2 = new Vector2[4], triangles = new[] { 0, 1, 2, 0, 2, 3 }
+            };
+    }
+
+    public void Dispose() { Object.Destroy(fixedPart.Mesh); Object.Destroy(moving.Mesh); }
+
+    // texturas a 8 unidades por píxel
+    void WallQuad(Builder b, int pic, int shade, Wall p, Wall q, float top, float bottom, float zero)
+    {
+        if (bottom <= top) return;
+        var t = BuildData.Tiles[pic];
+        float len = (Mathf.Abs(q.X - p.X) + Mathf.Abs(q.Y - p.Y)) / 8f / t.W, v0 = (top - zero) / 128 / t.H, v1 = (bottom - zero) / 128 / t.H;
+        b.Quad(BuildData.Mat(pic), shade, World.Pos(p.X, p.Y, top), World.Pos(q.X, q.Y, top), World.Pos(q.X, q.Y, bottom), World.Pos(p.X, p.Y, bottom),
+            new Vector2(0, v0), new Vector2(len, v0), new Vector2(len, v1), new Vector2(0, v1));
+    }
+
+    void Flat(Builder b, Material m, int pic, int shade, int cx0, int cx1, int cy, float z)
+    {
+        const int C = World.Cell; var t = BuildData.Tiles[pic];
+        float x0 = cx0 * C, x1 = cx1 * C, y0 = cy * C, y1 = y0 + C, ku = 1f / 8 / t.W, kv = 1f / 8 / t.H;
+        b.Quad(m, shade, World.Pos(x0, y0, z), World.Pos(x1, y0, z), World.Pos(x1, y1, z), World.Pos(x0, y1, z),
+            new Vector2(x0 * ku, y0 * kv), new Vector2(x1 * ku, y0 * kv), new Vector2(x1 * ku, y1 * kv), new Vector2(x0 * ku, y1 * kv));
+    }
+
+    void Build(Builder b, bool dynamic)
+    {
+        b.Clear();
+        for (int cy = 0; cy < w.H; cy++)
+            for (int cx = 0; cx < w.W;)
+            {
+                int k = w.CellSect(cx, cy), x1 = cx + 1;
+                while (x1 < w.W && w.CellSect(x1, cy) == k) x1++;
+                if (k >= 0 && w.Sectors[k].Moves == dynamic)
+                {
+                    var s = w.Sectors[k];
+                    Flat(b, BuildData.Mat(s.FloorPic), s.FloorPic, s.FloorShade, cx, x1, cy, s.Floor);
+                    Flat(b, s.Sky ? BuildData.Sky() : BuildData.Mat(s.CeilPic), s.CeilPic, s.CeilShade, cx, x1, cy, s.Ceil);
+                }
+                cx = x1;
+            }
+        foreach (var s in w.Sectors)
+            for (int i = s.Wall0; i < s.Wall0 + s.Walls; i++)
+            {
+                Wall p = w.Walls[i], q = w.Walls[p.Next];
+                var n = p.NextSector < 0 ? null : w.Sectors[p.NextSector];
+                if ((s.Moves || (n != null && n.Moves)) != dynamic) continue;
+                if (n == null) { WallQuad(b, p.Pic, p.Shade, p, q, s.Ceil, s.Floor, s.Ceil); continue; }
+                if (n.Ceil > s.Ceil && !(s.Sky && n.Sky)) WallQuad(b, p.Pic, p.Shade, p, q, s.Ceil, Mathf.Min(n.Ceil, s.Floor), n.Ceil);     // colgada del dintel: la puerta sube con él
+                if (n.Floor < s.Floor) WallQuad(b, p.Pic, p.Shade, p, q, Mathf.Max(n.Floor, s.Ceil), s.Floor, n.Floor);
+                if ((p.Cstat & 16) != 0 && p.X + p.Y <= q.X + q.Y)          // las rejas, una vez por hueco
+                {
+                    float top = Mathf.Max(s.Ceil, n.Ceil);
+                    WallQuad(b, p.Over, p.Shade, p, q, top, Mathf.Min(s.Floor, n.Floor), top);
+                }
+            }
+        b.Finish();
+    }
+
+    public void Draw(Camera cam, float yaw, long clock)
+    {
+        if (Dirty) { Dirty = false; Build(moving, true); }
+        foreach (var b in new[] { fixedPart, moving })
+            for (int i = 0; i < b.Mats.Length; i++) Graphics.DrawMesh(b.Mesh, Matrix4x4.identity, b.Mats[i], 0, cam, i);
+        var face = Quaternion.Euler(0, yaw, 0);
+        foreach (var s in w.Sprites)
+        {
+            if (s.Dead) continue;
+            int pic = BuildData.Anim(s.Pic, clock); var t = BuildData.Tiles[pic];
+            float k = s.Rep / 4f * World.Scale, sx = t.W * k * ((s.Cstat & 4) != 0 ? -1 : 1), sy = t.H * k;
+            var pos = World.Pos(s.X, s.Y, s.Z); Quaternion rot;
+            if ((s.Cstat & 48) == 32) { rot = Quaternion.Euler(90, 0, 0) ; pos -= rot * new Vector3(0, sy / 2, 0); }      // tendido
+            else if ((s.Cstat & 48) == 16) rot = Quaternion.Euler(0, s.Ang * 360 / 2048 - 90, 0);                       // pegado a la pared
+            else rot = face;
+            mpb.SetFloat(IdExtra, s.Shade); mpb.SetFloat(IdBias, (s.Cstat & 48) != 0 ? -1 : 0);
+            Graphics.DrawMesh(quad, Matrix4x4.TRS(pos, rot, new Vector3(sx, sy, 1)), BuildData.Mat(pic, (s.Cstat & 2) != 0), 0, cam, 0, mpb);
+        }
+    }
+}

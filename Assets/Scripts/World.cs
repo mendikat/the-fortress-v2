@@ -1,0 +1,223 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+public sealed class Sector
+{
+    public int Wall0, Walls, CeilPic, FloorPic, CeilShade, FloorShade, Lotag, Hitag, Depth;     // Depth: hondura del agua, en unidades
+    public float Ceil, Floor;              // z de Build: crece hacia abajo, 16 por unidad
+    public bool Sky, Moves;
+    public float WaterZ => Depth > 0 ? Floor - Depth * 16 : float.MaxValue;
+    public bool Deep => Depth >= World.SwimDepth;
+}
+
+public sealed class Wall { public int X, Y, Next, NextSector, Cstat, Pic, Over, Shade; }
+
+public enum Stat { None, Enemy, Chest, Pickup, Decor, Corpse, Effect, Proj }
+
+public sealed class Spr
+{
+    public float X, Y, Z, Ang, VX, VY, VZ;
+    public int Cstat, Pic, Shade, Clip, Rep, Sect, Lotag;
+    public Stat Stat;
+    public bool Dead;                      // borrado: sale de la lista al acabar el movimiento
+    public int Hp, Timer, State, Cool, Type, Burst;       // enemigos, proyectiles y efectos
+    public Spr Owner;
+    public float Height => BuildData.Tiles[Pic].H * Rep * 4f;      // en z
+    public float HalfWidth => BuildData.Tiles[Pic].W * Rep / 8f;
+    public bool Face => (Cstat & 48) == 0;
+}
+
+/// <summary>
+/// El mapa y su física. Todos los mapas de The Fortress son una cuadrícula de celdas de 256 unidades sin rampas:
+/// saber en qué sector se está, chocar y lanzar rayos se hace celda a celda.
+/// </summary>
+public sealed class World
+{
+    public const int Cell = 256, SwimDepth = 300;
+    public const float Scale = 1f / 256;       // una celda es un metro de Unity
+    public Sector[] Sectors;
+    public Wall[] Walls;
+    public readonly List<Spr> Sprites = new List<Spr>();
+    public float StartX, StartY, StartZ, StartAng;
+    public int StartSect, W, H;
+    short[] grid;
+    readonly HashSet<int> barred = new HashSet<int>();     // parejas de sectores separadas por una reja o un pretil
+
+    public static Vector3 Pos(float x, float y, float z) => new Vector3(x * Scale, -z * Scale / 16, -y * Scale);
+
+    public World(string file)
+    {
+        using var f = new BinaryReader(File.OpenRead(BuildData.PathOf(file)));
+        if (f.ReadInt32() != 7) throw new Exception("Versión de mapa desconocida: " + file);
+        StartX = f.ReadInt32(); StartY = f.ReadInt32(); StartZ = f.ReadInt32(); StartAng = f.ReadInt16(); StartSect = f.ReadInt16();
+        Sectors = new Sector[f.ReadInt16()];
+        for (int i = 0; i < Sectors.Length; i++)
+        {
+            var s = Sectors[i] = new Sector { Wall0 = f.ReadInt16(), Walls = f.ReadInt16(), Ceil = f.ReadInt32(), Floor = f.ReadInt32() };
+            s.Sky = (f.ReadInt16() & 1) != 0; f.ReadInt16();
+            s.CeilPic = f.ReadInt16(); f.ReadInt16(); s.CeilShade = f.ReadSByte(); f.ReadBytes(3);
+            s.FloorPic = f.ReadInt16(); f.ReadInt16(); s.FloorShade = f.ReadSByte(); f.ReadBytes(3);
+            f.ReadBytes(2); s.Lotag = f.ReadInt16(); s.Hitag = f.ReadInt16(); s.Depth = f.ReadInt16();
+            s.Moves = s.Lotag == 1 || s.Lotag == 2 || s.Lotag == 4;
+        }
+        Walls = new Wall[f.ReadInt16()];
+        for (int i = 0; i < Walls.Length; i++)
+        {
+            var w = Walls[i] = new Wall { X = f.ReadInt32(), Y = f.ReadInt32(), Next = f.ReadInt16() };
+            f.ReadInt16(); w.NextSector = f.ReadInt16(); w.Cstat = f.ReadInt16(); w.Pic = f.ReadInt16(); w.Over = f.ReadInt16(); w.Shade = f.ReadSByte();
+            f.ReadBytes(11);
+            W = Math.Max(W, w.X / Cell); H = Math.Max(H, w.Y / Cell);
+        }
+        for (int n = f.ReadInt16(); n > 0; n--)
+        {
+            var s = new Spr { X = f.ReadInt32(), Y = f.ReadInt32(), Z = f.ReadInt32(), Cstat = f.ReadInt16(), Pic = f.ReadInt16(), Shade = f.ReadSByte() };
+            f.ReadByte(); s.Clip = f.ReadByte(); f.ReadByte(); s.Rep = f.ReadByte(); f.ReadBytes(3);
+            s.Sect = f.ReadInt16(); s.Stat = (Stat)f.ReadInt16(); s.Ang = f.ReadInt16(); f.ReadBytes(8);
+            s.Lotag = f.ReadInt16(); f.ReadBytes(4);
+            Sprites.Add(s);
+        }
+        // qué sector ocupa cada celda: se rellena entre cada pareja de paredes verticales de la fila
+        grid = new short[W * H];
+        for (int i = 0; i < grid.Length; i++) grid[i] = -1;
+        var xs = new List<int>();
+        for (int k = 0; k < Sectors.Length; k++)
+            for (int cy = 0; cy < H; cy++)
+            {
+                xs.Clear(); int mid = cy * Cell + Cell / 2;
+                for (int i = Sectors[k].Wall0; i < Sectors[k].Wall0 + Sectors[k].Walls; i++)
+                {
+                    int y0 = Walls[i].Y, y1 = Walls[Walls[i].Next].Y;
+                    if ((y0 < mid) != (y1 < mid)) xs.Add(Walls[i].X / Cell);
+                }
+                xs.Sort();
+                for (int i = 0; i + 1 < xs.Count; i += 2) for (int cx = xs[i]; cx < xs[i + 1]; cx++) grid[cy * W + cx] = (short)k;
+            }
+        for (int k = 0; k < Sectors.Length; k++)
+            for (int i = Sectors[k].Wall0; i < Sectors[k].Wall0 + Sectors[k].Walls; i++)
+                if (Walls[i].NextSector >= 0 && (Walls[i].Cstat & 1) != 0) { barred.Add(k << 16 | Walls[i].NextSector); barred.Add(Walls[i].NextSector << 16 | k); }
+    }
+
+    public int CellSect(int cx, int cy) => cx < 0 || cy < 0 || cx >= W || cy >= H ? -1 : grid[cy * W + cx];
+    static int C(float v) => Mathf.FloorToInt(v / Cell);
+    public int SectAt(float x, float y) => CellSect(C(x), C(y));
+
+    // ------------------------------------------------------------------ choques
+    /// <summary>¿No cabe en el sector k quien viene de cur con los pies en feet y la cabeza en head?</summary>
+    bool Solid(int k, int cur, float feet, float head, float step)
+    {
+        if (k == cur) return false;
+        if (k < 0) return true;
+        var s = Sectors[k];
+        return s.Floor < feet - step || s.Ceil > head || s.Floor - s.Ceil < 100 * 16 || barred.Contains(cur << 16 | k);
+    }
+
+    bool Blocked(float x, float y, float ox, float oy, float half, float feet, float head, float step, int cur, Spr self)
+    {
+        const float e = 0.01f;
+        for (int cy = C(y - half + e); cy <= C(y + half - e); cy++)
+            for (int cx = C(x - half + e); cx <= C(x + half - e); cx++)
+            {
+                if (!Solid(CellSect(cx, cy), cur, feet, head, step)) continue;
+                float mx = (cx + 0.5f) * Cell, my = (cy + 0.5f) * Cell, lim = half + Cell / 2 - 2 * e;
+                bool was = Mathf.Abs(ox - mx) < lim && Mathf.Abs(oy - my) < lim;           // ya estaba dentro (una puerta): dejar salir
+                if (was && Math.Max(Mathf.Abs(x - mx), Mathf.Abs(y - my)) >= Math.Max(Mathf.Abs(ox - mx), Mathf.Abs(oy - my))) continue;
+                return true;
+            }
+        foreach (var s in Sprites)
+        {
+            if ((s.Cstat & 1) == 0 || s == self || s.Dead) continue;
+            float r = half + s.Clip * 4 - 28;                                              // un poco más estrecho que en Build
+            if (Mathf.Abs(x - s.X) >= r || Mathf.Abs(y - s.Y) >= r) continue;
+            float top = s.Z - s.Height;
+            if (top >= feet - step || s.Z <= head) continue;                               // se pasa por encima o por debajo
+            if ((x - s.X) * (x - s.X) + (y - s.Y) * (y - s.Y) >= (ox - s.X) * (ox - s.X) + (oy - s.Y) * (oy - s.Y)) continue;     // se aleja
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Mueve una caja resbalando por las paredes; devuelve si ha chocado.</summary>
+    public bool Move(ref float x, ref float y, float dx, float dy, float half, float feet, float head, float step, Spr self = null)
+    {
+        bool hit = false;
+        int n = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) / 24));
+        dx /= n; dy /= n;
+        for (; n > 0; n--)
+        {
+            int cur = SectAt(x, y);
+            if (dx != 0) { if (Blocked(x + dx, y, x, y, half, feet, head, step, cur, self)) hit = true; else x += dx; }
+            cur = SectAt(x, y);
+            if (dy != 0) { if (Blocked(x, y + dy, x, y, half, feet, head, step, cur, self)) hit = true; else y += dy; }
+        }
+        return hit;
+    }
+
+    /// <summary>El suelo y el techo que hay para una caja; on: el objeto sobre el que se está, si es uno.</summary>
+    public void Range(float x, float y, float half, float feet, float head, float step, out float ceil, out float floor, out Spr on, Spr self = null)
+    {
+        int cur = SectAt(x, y); on = null;
+        ceil = cur < 0 ? feet : Sectors[cur].Ceil; floor = cur < 0 ? feet : Sectors[cur].Floor;
+        for (int cy = C(y - half + 0.1f); cy <= C(y + half - 0.1f); cy++)
+            for (int cx = C(x - half + 0.1f); cx <= C(x + half - 0.1f); cx++)
+            {
+                int k = CellSect(cx, cy);
+                if (k == cur || Solid(k, cur, feet, head, step)) continue;
+                floor = Mathf.Min(floor, Sectors[k].Floor); ceil = Mathf.Max(ceil, Sectors[k].Ceil);
+            }
+        foreach (var s in Sprites)
+        {
+            if ((s.Cstat & 1) == 0 || s == self || s.Dead) continue;
+            float r = half + s.Clip * 4 - 28, top = s.Z - s.Height;
+            if (Mathf.Abs(x - s.X) < r && Mathf.Abs(y - s.Y) < r && top >= feet - step && top < floor) { floor = top; on = s; }
+        }
+    }
+
+    // ------------------------------------------------------------------ rayos
+    public struct Hit { public bool Any; public Spr Sprite; public float X, Y, Z, Dist; public int Sect; }
+
+    /// <summary>Sigue un rayo (slope: z por unidad horizontal) hasta una pared, el suelo, el techo o, si sprites, un blanco.</summary>
+    public Hit Ray(float x, float y, float z, float dx, float dy, float slope, float max, bool sprites)
+    {
+        float len = Mathf.Sqrt(dx * dx + dy * dy); if (len < 1e-5f) { dx = 1; len = 1; }
+        dx /= len; dy /= len;
+        int cx = C(x), cy = C(y), k = CellSect(cx, cy);
+        float t = 0, end = max; bool any = false;
+        while (k >= 0)
+        {
+            float tx = dx > 0 ? ((cx + 1) * Cell - x) / dx : dx < 0 ? (cx * Cell - x) / dx : float.MaxValue;
+            float ty = dy > 0 ? ((cy + 1) * Cell - y) / dy : dy < 0 ? (cy * Cell - y) / dy : float.MaxValue;
+            float t2 = Mathf.Min(tx, ty), z2 = z + slope * Mathf.Min(t2, max);
+            var s = Sectors[k];
+            if (slope > 0 && z2 > s.Floor) { end = Mathf.Clamp((s.Floor - z) / slope, t, t2); any = true; break; }
+            if (slope < 0 && z2 < s.Ceil) { end = Mathf.Clamp((s.Ceil - z) / slope, t, t2); any = true; break; }
+            if (t2 >= max) break;
+            int nx = cx, ny = cy;
+            if (tx < ty) nx += dx > 0 ? 1 : -1; else ny += dy > 0 ? 1 : -1;
+            int n = CellSect(nx, ny);
+            if (n < 0 || (n != k && (z2 >= Sectors[n].Floor || z2 <= Sectors[n].Ceil))) { end = t2; any = true; break; }
+            cx = nx; cy = ny; k = n; t = t2;
+        }
+        var h = new Hit { Any = any, Dist = end };
+        if (sprites)
+            foreach (var s in Sprites)
+            {
+                if ((s.Cstat & 256) == 0 || s.Dead || !s.Face) continue;
+                float px = s.X - x, py = s.Y - y, along = px * dx + py * dy;
+                if (along <= 0 || along >= h.Dist || Mathf.Abs(px * dy - py * dx) > s.HalfWidth) continue;
+                float zz = z + slope * along;
+                if (zz > s.Z || zz < s.Z - s.Height) continue;
+                h.Dist = along; h.Sprite = s; h.Any = true;
+            }
+        h.X = x + dx * h.Dist; h.Y = y + dy * h.Dist; h.Z = z + slope * h.Dist; h.Sect = SectAt(h.X, h.Y);
+        return h;
+    }
+
+    public bool CanSee(float x0, float y0, float z0, float x1, float y1, float z1)
+    {
+        float d = Mathf.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+        if (d < 1) return true;
+        return !Ray(x0, y0, z0, x1 - x0, y1 - y0, (z1 - z0) / d, d - 0.5f, false).Any;
+    }
+}
