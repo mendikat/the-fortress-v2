@@ -4,10 +4,16 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
-/// <summary>Prueba automática: Fortress.exe -prueba carpeta. Juega trozos del nivel 1 y guarda capturas y un informe.</summary>
+/// <summary>Prueba automática: Fortress.exe -prueba carpeta. Juega trozos del nivel 1 y guarda capturas y un informe.
+/// Con -solo menus, -solo juego o -solo niveles hace solo esa parte (así pueden ir varias a la vez).</summary>
 public sealed class AutoTest : MonoBehaviour
 {
     Game g; string dir; StreamWriter log; int shots;
+
+    void Awake()                                // con las opciones de fábrica y sin tocar las del jugador ni sus partidas
+    {
+        Options.Persist = false; Options.Effects = Options.Music = Options.MaxVol; Options.Sens = Options.DefSens; Options.Classic = false; Options.Record = 0;
+    }
 
     void Log(string s) { log.WriteLine(s); log.Flush(); }
     void Check(string what, bool ok, string extra = "") => Log((ok ? "BIEN  " : "MAL   ") + what + (extra == "" ? "" : ": " + extra));
@@ -69,8 +75,76 @@ public sealed class AutoTest : MonoBehaviour
         var a = Environment.GetCommandLineArgs(); dir = a[Array.IndexOf(a, "-prueba") + 1]; Directory.CreateDirectory(dir);
         log = new StreamWriter(Path.Combine(dir, "informe.txt"));
         Application.logMessageReceived += (m, st, t) => { if (t == LogType.Error || t == LogType.Exception) Log("ERROR " + m + "\n" + st); };
-        g = GetComponent<Game>(); g.Scripted = true;
-        yield return new WaitForSeconds(0.6f); yield return Shot("titulo");
+        g = GetComponent<Game>(); g.Scripted = true; Game.SaveDir = Path.Combine(dir, "partidas");
+        int o = Array.IndexOf(a, "-solo"); string only = o >= 0 && o + 1 < a.Length ? a[o + 1] : "";
+        if (only == "" || only == "menus") yield return Menus();
+        if (only == "" || only == "juego") yield return Play();
+        if (only == "" || only == "niveles") yield return Levels();
+        Log("FIN"); Application.Quit();
+    }
+
+    float loud;
+    IEnumerator Listen(float secs)              // lo más fuerte que suena de verdad en la salida del juego
+    {
+        var b = new float[1024]; loud = 0;
+        for (float t = 0; t < secs; t += Time.unscaledDeltaTime) { yield return null; AudioListener.GetOutputData(b, 0); float s = 0; foreach (float v in b) s += v * v; loud = Mathf.Max(loud, Mathf.Sqrt(s / b.Length)); }
+    }
+
+    void Go(params Game.Nav[] keys) { foreach (var k in keys) g.Navigate(k); }
+
+    IEnumerator Menus()
+    {
+        const Game.Nav Up = Game.Nav.Up, Down = Game.Nav.Down, Left = Game.Nav.Left, Right = Game.Nav.Right, Ok = Game.Nav.Ok, Esc = Game.Nav.Back;
+        yield return Listen(2); Check("suena la música en el título", loud > 0.01f, $"{loud:0.000}"); yield return Shot("titulo");
+        g.Open(Game.Page.Main); yield return Shot("menu-principal");
+        Go(Down, Down, Ok); Check("abrir volumen", g.Menu == Game.Page.Volume); yield return Shot("menu-volumen");
+        Go(Down); for (int i = 0; i < 10; i++) Go(Left); yield return new WaitForSeconds(0.5f); yield return Listen(1); Check("música a cero: silencio", Options.Music == 0 && loud < 0.001f, $"{loud:0.0000}");
+        for (int i = 0; i < 10; i++) Go(Right); yield return Listen(1); Check("música otra vez al máximo", Options.Music == 10 && loud > 0.01f, $"{loud:0.000}");
+        g.Pointer(100 + 4 * 12 + 4, 80, true, true, true); g.Pointer(0, 0, true, false, false); Check("velas con el ratón", Options.Effects == 5, $"efectos {Options.Effects}"); yield return Shot("menu-volumen-raton");
+        Options.Effects = 10; Go(Esc); Check("volver al principal", g.Menu == Game.Page.Main && g.Sel == 2);
+
+        Go(Down, Ok); Check("abrir controles", g.Menu == Game.Page.Controls); yield return Shot("menu-controles");
+        Go(Right, Right, Right); Check("sensibilidad con las flechas", Options.Sens == 13 && Mathf.Abs(Options.MouseScale - 1.3f) < 0.001f, $"{Options.Sens}");
+        g.Pointer(160, 80, true, true, true); int mid = Options.Sens; g.Pointer(300, 150, true, false, true); int hi = Options.Sens; g.Pointer(20, 10, true, false, true); int lo = Options.Sens; g.Pointer(220, 80, true, false, false);
+        Check("arrastrar la barra de sensibilidad", mid > 8 && mid < 13 && hi == 20 && lo == 1 && Options.Sens == 1, $"{mid}, {hi}, {lo}, al soltar {Options.Sens}");
+        Options.Sens = 10;
+
+        var held = new HashSet<KeyCode>(); Func<KeyCode, bool> k = held.Contains;
+        Game.Keys Press(params KeyCode[] c) { held.Clear(); held.UnionWith(c); return Game.ReadKeys(k, false); }
+        Check("teclas estándar", Press(KeyCode.W).F && Press(KeyCode.S).B && Press(KeyCode.A).L && Press(KeyCode.D).R && Press(KeyCode.Space).Up && Press(KeyCode.LeftControl).Down && !Press(KeyCode.LeftControl).Fire
+            && Press(KeyCode.LeftShift).Run && Game.JumpKey == KeyCode.Space && Game.UseKey(c => c == KeyCode.E) && !Game.UseKey(c => c == KeyCode.Space) && Game.ReadKeys(k, true).Fire);
+        Go(Down, Ok); yield return Shot("menu-controles-clasicas");
+        Check("teclas clásicas", Options.Classic && Press(KeyCode.UpArrow).F && Press(KeyCode.DownArrow).B && Press(KeyCode.Comma).L && Press(KeyCode.Period).R && Press(KeyCode.A).Up && !Press(KeyCode.A).L && Press(KeyCode.Z).Down
+            && Press(KeyCode.LeftControl).Fire && !Press(KeyCode.LeftControl).Down && Press(KeyCode.LeftShift).Run && Game.JumpKey == KeyCode.A && Game.UseKey(c => c == KeyCode.Space) && Game.UseKey(c => c == KeyCode.Return));
+        g.Health = 100; g.Ang = 1000; held.Clear(); held.Add(KeyCode.LeftArrow); for (int i = 0; i < 40; i++) g.Look(k, 0.025f, 0, 0); float turned = g.Ang; g.Pitch = 0; held.Clear(); held.Add(KeyCode.PageUp); for (int i = 0; i < 20; i++) g.Look(k, 0.025f, 0, 0);
+        float up = g.Pitch; held.Clear(); held.Add(KeyCode.Home); g.Look(k, 0.025f, 0, 0); Check("girar y mirar con las clásicas", turned < 500 && up > 20 && g.Pitch == 0, $"ángulo {turned:0}, mirada {up:0}");
+        Go(Ok); Check("volver a estándar", !Options.Classic); Go(Down, Ok);
+
+        Go(Up, Up, Ok); yield return Shot("menu-cargar-vacio"); Go(Ok); Check("una ranura vacía no se carga", g.State == Game.Mode.Title && g.Menu == Game.Page.Load); Go(Esc);
+        Go(Up, Ok); Check("empezar desde el menú", g.State == Game.Mode.Play && g.Menu == Game.Page.None);
+        yield return Listen(2); Check("suena la música en el nivel", loud > 0.005f, $"{loud:0.000}");
+
+        // guardar, estropearlo todo y cargar
+        g.NewGame(1); g.AllWeapons(); var w = g.W; var chest = w.Sprites.Find(s => s.Stat == Stat.Chest); chest.Stat = Stat.Decor; chest.Pic = T.CHEST_OPEN; g.Pieces = 1; g.Score = 777;
+        foreach (var e in w.Sprites) if (e.Stat == Stat.Enemy) e.Timer = 100000;
+        yield return Ticks(30); g.PauseGame(); yield return Shot("menu-pausa");
+        float x = g.X, y = g.Y, ang = g.Ang; int n = w.Sprites.Count, clock = g.LevelClock, foes = w.Sprites.FindAll(s => s.Stat == Stat.Enemy).Count;
+        Go(Down, Ok, Down, Ok); Check("guardar", g.State == Game.Mode.Play && File.Exists(Path.Combine(Game.SaveDir, "fort2.sav")));
+        g.NewGame(4); yield return Ticks(20); g.PauseGame(); Go(Down, Down, Ok); yield return Shot("menu-cargar"); Go(Down, Ok);
+        w = g.W; Check("cargar", g.State == Game.Mode.Play && g.Level == 1 && Mathf.Abs(g.X - x) + Mathf.Abs(g.Y - y) < 1 && g.Ang == ang && g.Score == 777 && g.Pieces == 1 && g.LevelClock == clock && g.Have[Game.Tesla]
+            && w.Sprites.Count == n && w.Sprites.FindAll(s => s.Stat == Stat.Enemy).Count == foes && w.Sprites.FindAll(s => s.Stat == Stat.Chest).Count == 3, $"nivel {g.Level + 1}, puntos {g.Score}, {w.Sprites.Count} objetos de {n}, {foes} enemigos");
+        yield return Ticks(20); yield return Shot("partida-cargada");
+        g.PauseGame(); Go(Down, Down, Down, Down, Down, Ok); Check("modo desarrollador", g.DevMode); yield return Shot("menu-desarrollador"); Go(Ok); Go(Down, Ok); Check("abandonar", g.State == Game.Mode.Title && g.Menu == Game.Page.None && Options.Record == 777);
+
+        // el final, a saltos
+        g.StartEnding(); yield return Listen(2); Check("suena la canción del final", loud > 0.002f, $"{loud:0.000}");
+        foreach (float s in new[] { 6f, 16f, 30f, 60f, 150f }) { g.EndingStart = Time.time - s; yield return Shot("final-" + (int)s); }
+        g.EndingStart = Time.time - Game.EndingLength; yield return null; yield return null; Check("del final al título", g.State == Game.Mode.Title);
+    }
+
+    IEnumerator Play()
+    {
+        yield return new WaitForSeconds(0.6f);
         g.NewGame(); yield return Shot("inicio");
         var w = g.W; Log($"Nivel 1: {w.Sectors.Length} sectores, {w.Walls.Length} paredes, {w.Sprites.Count} objetos, {g.NumEnemies} enemigos");
 
@@ -159,7 +233,10 @@ public sealed class AutoTest : MonoBehaviour
         Check("piezas", g.Pieces == 4, g.Pieces + " de 4"); Check("hay portón y salida", gate >= 0 && exit >= 0);
         for (int i = 0; i < w.W * w.H; i++) if (w.CellSect(i % w.W, i / w.W) == exit) { Go((i % w.W + .5f) * 256, (i / w.W + .5f) * 256, 0); break; }
         yield return Ticks(4); Check("acabar el nivel", g.State == Game.Mode.Complete); yield return Shot("nivel-superado");
+    }
+
+    IEnumerator Levels()
+    {
         for (int n = 0; n < 8; n++) { g.NewGame(n); yield return Ticks(20); yield return Shot("nivel-" + (n + 1)); Reach(n); }
-        Log("FIN"); Application.Quit();
     }
 }

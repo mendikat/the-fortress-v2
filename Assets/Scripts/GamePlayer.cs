@@ -26,18 +26,14 @@ public sealed partial class Game
     void FrameInput()
     {
         if (Scripted) return;
-        Ang = Mathf.Repeat(Ang + Input.GetAxisRaw("Mouse X") * 11 + (Input.GetKey(KeyCode.RightArrow) ? 1 : 0) * Time.deltaTime * 900 - (Input.GetKey(KeyCode.LeftArrow) ? 1 : 0) * Time.deltaTime * 900, 2048);
-        if (Health > 0) Pitch = Mathf.Clamp(Pitch + Input.GetAxisRaw("Mouse Y") * 2, -70, 70);
-        K = new Keys
-        {
-            F = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow), B = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow),
-            L = Input.GetKey(KeyCode.A), R = Input.GetKey(KeyCode.D), Run = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift),
-            Up = Input.GetKey(KeyCode.Space), Down = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C), Fire = Input.GetMouseButton(0)
-        };
-        if (Input.GetKeyDown(KeyCode.Space)) jumpReq = true;
+        float m = Options.MouseScale;
+        Look(Input.GetKey, Time.deltaTime, Input.GetAxisRaw("Mouse X") * 11 * m, Input.GetAxisRaw("Mouse Y") * 2 * m);
+        if (!Input.GetMouseButton(0)) waitFire = false;            // el clic del menú no dispara
+        K = ReadKeys(Input.GetKey, Input.GetMouseButton(0) && !waitFire);
+        if (Input.GetKeyDown(JumpKey)) jumpReq = true;
         if (Input.GetKeyDown(KeyCode.CapsLock)) { runLock = !runLock; Say(runLock ? "CORRER: SIEMPRE" : "CORRER: CON MAYÚSCULAS"); }
         if (Health <= 0) return;
-        if (Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(1)) PressUse();
+        if (UseKey(Input.GetKeyDown) || Input.GetMouseButtonDown(1)) PressUse();
         if (Input.GetKeyDown(KeyCode.R)) StartReload();
         for (int i = 0; i < 9; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) Select(slotWeap[i + 1]);
         float wheel = Input.mouseScrollDelta.y;
@@ -47,6 +43,38 @@ public sealed partial class Game
                 s = (s - 1 + (wheel > 0 ? 8 : 1)) % 9 + 1;
                 if (Have[slotWeap[s]]) { Select(slotWeap[s]); break; }
             }
+    }
+
+    // ------------------------------------------------------------------ las teclas: las de ahora o las del juego de DOS
+    // clásicas: flechas (o W y S) para andar y girar, coma y punto de lado, Ctrl dispara, A salta, Z se agacha, Espacio abre, Re Pág y Av Pág (u O y L) miran
+    public static KeyCode JumpKey => Options.Classic ? KeyCode.A : KeyCode.Space;
+    public static bool UseKey(Func<KeyCode, bool> k) => k(KeyCode.E) || (Options.Classic && (k(KeyCode.Space) || k(KeyCode.Return) || k(KeyCode.KeypadEnter)));
+
+    public static Keys ReadKeys(Func<KeyCode, bool> k, bool mouseFire)
+    {
+        bool c = Options.Classic, ctrl = k(KeyCode.LeftControl) || k(KeyCode.RightControl);
+        return new Keys
+        {
+            F = k(KeyCode.W) || k(KeyCode.UpArrow) || (c && k(KeyCode.Keypad8)), B = k(KeyCode.S) || k(KeyCode.DownArrow) || (c && k(KeyCode.Keypad2)),
+            L = k(c ? KeyCode.Comma : KeyCode.A), R = k(c ? KeyCode.Period : KeyCode.D), Run = k(KeyCode.LeftShift) || k(KeyCode.RightShift),
+            Up = k(JumpKey), Down = c ? k(KeyCode.Z) : ctrl || k(KeyCode.C), Fire = mouseFire || (c && ctrl)
+        };
+    }
+
+    float turnVel;
+    public void Look(Func<KeyCode, bool> k, float dt, float mouseX, float mouseY)
+    {
+        bool c = Options.Classic;
+        int turn = (k(KeyCode.RightArrow) || (c && k(KeyCode.Keypad6)) ? 1 : 0) - (k(KeyCode.LeftArrow) || (c && k(KeyCode.Keypad4)) ? 1 : 0);
+        turnVel = c ? Mathf.MoveTowards(turnVel, turn * 680, (turn != 0 ? 3600 : 10800) * dt) : turn * 900;     // las clásicas cogen velocidad, como en el original
+        Ang = Mathf.Repeat(Ang + mouseX + turnVel * dt, 2048);
+        if (Health <= 0) return;
+        if (c)
+        {
+            mouseY += ((k(KeyCode.PageUp) ? 57 : 0) - (k(KeyCode.PageDown) ? 57 : 0) + (k(KeyCode.O) ? 14 : 0) - (k(KeyCode.L) ? 14 : 0)) * dt;
+            if (k(KeyCode.Home)) { Pitch = 0; mouseY = 0; }
+        }
+        Pitch = Mathf.Clamp(Pitch + mouseY, -70, 70);
     }
 
     void PlacePlayer()
@@ -126,7 +154,7 @@ public sealed partial class Game
         sfx.Play(kind + (kind == "SWIM" ? n % 2 + 1 : n + 1), 0.96f + R(80) / 1000f, (mul >= 4 ? 210 : mul >= 2 ? 150 : 80) / 255f);
     }
 
-    /// <summary>Nadar: Espacio sube, Ctrl baja y, avanzando, se va hacia donde se mira; quieto, se sube flotando.</summary>
+    /// <summary>Nadar: la tecla de saltar sube, la de agacharse baja y, avanzando, se va hacia donde se mira; quieto, se sube flotando.</summary>
     bool Swim()
     {
         if (leaping && hvel >= 0) leaping = false;
@@ -136,7 +164,7 @@ public sealed partial class Game
         {
             Swimming = true;
             if (hvel > 300) { sfx.Play("SPLASH"); for (int i = 0; i < 4; i++) Spawn(X + R(128) - 64, Y + R(128) - 64, wz - 128, T.PUFF0, Stat.Effect, 24); }
-            if (!wetMsg) { wetMsg = true; Say("AGUA: ESPACIO PARA SUBIR, CTRL PARA BUCEAR"); }
+            if (!wetMsg) { wetMsg = true; Say(Options.Classic ? "AGUA: A PARA SUBIR, Z PARA BUCEAR" : "AGUA: ESPACIO PARA SUBIR, CTRL PARA BUCEAR"); }
         }
         Eye = Mathf.Max(Eye - 640, SwimBody);
         float top = wz - FloatEye;
@@ -179,6 +207,7 @@ public sealed partial class Game
         if (!was) { wetTick = 1; sfx.Play("SPLASH"); }
         if (wetTick % 60 == 20) sfx.Play("BUBBLES");
         if (wetTick % 9 == 0) Spawn(X + Cos(Ang) * 128 + R(64) - 32, Y + Sin(Ang) * 128 + R(64) - 32, Z + R(128) * 16, T.BUBBLE, Stat.Effect, 8 + R(8));
+        if (DevMode) { Air = AirMax; return; }
         if (Air > 0)
         {
             Air--;
@@ -189,12 +218,13 @@ public sealed partial class Game
         else if (wetTick % 10 == 0) { Drown(4); PainFlash = 3; if (wetTick % 40 == 0) sfx.Play("PHURT"); }
     }
 
-    void Drown(int dmg) { if (Health <= 0) return; Health -= dmg; if (Health <= 0) Die("TE HAS AHOGADO"); }
+    void Drown(int dmg) { if (Health <= 0 || DevMode) return; Health -= dmg; if (Health <= 0) Die("TE HAS AHOGADO"); }
     void Die(string why) { Health = 0; deadTime = 1; sfx.Play("PDEATH"); Say(why); }
 
     void HurtPlayer(int dmg)
     {
         if (Health <= 0) return;
+        if (DevMode) { PainFlash = 2; return; }                    // invencible: solo el destello rojo
         if (Armor > 0) { int a = Math.Min(Armor, dmg * 2 / 3); Armor -= a; dmg -= a; }
         Health -= dmg; PainFlash = 5;
         if (Health <= 0) Die("HAS CAÍDO"); else sfx.Play("PHURT");

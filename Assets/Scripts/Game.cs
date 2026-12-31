@@ -8,7 +8,7 @@ using UnityEngine;
 public sealed partial class Game : MonoBehaviour
 {
     public const int Tps = 40;
-    public enum Mode { Title, Play, Pause, Complete, Over }
+    public enum Mode { Title, Play, Pause, Complete, Over, Ending }
 
     static readonly string[] files = { "MAZMORRA.MAP", "PATIO.MAP", "TORRE.MAP", "MURALLA.MAP", "CATACUMB.MAP", "CEMENTER.MAP", "MINAS.MAP", "SENOR.MAP" };
     public static readonly string[] LevelNames = { "NIVEL 1: LAS MAZMORRAS", "NIVEL 2: EL PATIO DE ARMAS", "NIVEL 3: LA TORRE DEL HOMENAJE", "NIVEL 4: LAS MURALLAS",
@@ -38,7 +38,7 @@ public sealed partial class Game : MonoBehaviour
     void Awake()
     {
         Application.targetFrameRate = -1; QualitySettings.vSyncCount = 1; QualitySettings.antiAliasing = 0;
-        BuildData.Load();
+        BuildData.Load(); Options.Load();
         cam = Camera.main;
         if (cam == null) cam = new GameObject("Cámara", typeof(AudioListener)) { tag = "MainCamera" }.AddComponent<Camera>();
         if (cam.GetComponent<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
@@ -48,6 +48,7 @@ public sealed partial class Game : MonoBehaviour
         sfx = gameObject.AddComponent<Sfx>(); sfx.Init();
         hud = new Hud(this);
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-prueba") >= 0) gameObject.AddComponent<AutoTest>();
+        sfx.Title();
     }
 
     int R(int n) => rng.Next(n);
@@ -68,23 +69,33 @@ public sealed partial class Game : MonoBehaviour
     public void NewGame(int level = 0)
     {
         Lives = 3; Score = 0; nextLife = 10000; Health = 100; Armor = 0;
-        ResetWeapons();
+        ResetWeapons(); if (DevMode) AllWeapons();
         StartLevel(level);
     }
 
-    public void StartLevel(int n)
+    void LoadMap(int n)
     {
         Level = n;
         W = new World(files[n]);
         view?.Dispose(); view = new LevelView(W);
         doorTime = new int[W.Sectors.Length]; doorGoal = new float[W.Sectors.Length]; doorVel = new float[W.Sectors.Length];
+    }
+
+    void BeginPlay()
+    {
+        CloseMenu(); sfx.StopLevel(); sfx.Level(outdoors[Level], LevelClock / (float)Tps);
+        State = Mode.Play; acc = 0; waitFire = true; Lock(true);
+    }
+
+    public void StartLevel(int n)
+    {
+        LoadMap(n);
         Pieces = Kills = NumEnemies = Secrets = NumSecrets = LevelClock = 0; DoubleTime = 0;
         foreach (var s in W.Sectors) if (s.Lotag == 5) NumSecrets++;
         InitEnemies();
         PlacePlayer();
         Say(LevelNames[n]);
-        sfx.StopLevel(); sfx.Level(outdoors[n]);
-        State = Mode.Play; acc = 0; Lock(true);
+        BeginPlay();
     }
 
     public static void Lock(bool on) { Cursor.lockState = on ? CursorLockMode.Locked : CursorLockMode.None; Cursor.visible = !on; }
@@ -95,34 +106,50 @@ public sealed partial class Game : MonoBehaviour
         switch (State)
         {
             case Mode.Title:
-                if (Enter()) { NewGame(); break; }
-                if (Input.GetKeyDown(KeyCode.Escape)) Application.Quit();
+                if (Menu != Page.None) { MenuInput(); break; }
+                if (Scripted) break;
+                if (Enter() || Input.GetMouseButtonDown(0)) Open(Page.Main);
+                else if (Down(KeyCode.C)) Open(Page.Load);
+                else if (Down(KeyCode.Escape)) Application.Quit();
                 break;
             case Mode.Play:
-                if (Input.GetKeyDown(KeyCode.Escape)) { State = Mode.Pause; sfx.Tesla(false); Lock(false); break; }
+                if (Input.GetKeyDown(KeyCode.Escape)) { PauseGame(); break; }
                 FrameInput();
                 acc = Mathf.Min(acc + Time.deltaTime * Tps, 6);
                 while (acc >= 1 && State == Mode.Play) { acc--; Tick(); }
                 break;
             case Mode.Pause:
-                if (Input.GetKeyDown(KeyCode.Escape) || Enter()) { State = Mode.Play; Lock(true); }
-                else if (Input.GetKeyDown(KeyCode.Q)) ToTitle();
+                MenuInput();
                 break;
             case Mode.Complete:
                 if (!Enter()) break;
-                if (Level + 1 < files.Length) StartLevel(Level + 1); else ToTitle();
+                if (Level + 1 < files.Length) StartLevel(Level + 1); else StartEnding();
                 break;
             case Mode.Over: if (Enter()) ToTitle(); break;
+            case Mode.Ending:
+                if (EndingTime >= EndingLength || (EndingTime > 1 && (Enter() || Down(KeyCode.Escape) || Down(KeyCode.Space)))) ToTitle();
+                break;
         }
-        AudioListener.pause = State == Mode.Pause;
     }
 
     static bool Enter() => Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
-    void ToTitle() { AudioListener.pause = false; sfx.StopLevel(); State = Mode.Title; Lock(false); }
+    void ToTitle()
+    {
+        if (State != Mode.Title) SaveRecord();
+        CloseMenu(); State = Mode.Title; Lock(false); sfx.Title();
+    }
+    public bool NewRecord;
+    void SaveRecord() { if (Score > Options.Record) { Options.Record = Score; Options.Save(); } }
+
+    // el final: una barca se aleja en la noche mientras suena MEMORIA.RAW (180 s) y pasan los créditos
+    public const float EndingLength = 179;
+    public float EndingStart;                       // la prueba automática lo atrasa para saltar adelante
+    public float EndingTime => Time.time - EndingStart;
+    public void StartEnding() { State = Mode.Ending; EndingStart = Time.time; Lock(true); sfx.Ending(); }
 
     void LateUpdate()
     {
-        bool show = State != Mode.Title && W != null;
+        bool show = (State == Mode.Play || State == Mode.Pause) && W != null;
         cam.enabled = true; cam.cullingMask = show ? ~0 : 0;
         if (!show) return;
         // la cámara va entre el movimiento anterior y el actual, para que no dé tirones
@@ -143,13 +170,14 @@ public sealed partial class Game : MonoBehaviour
         Doors(); EnemiesTick(); Projectiles(); Effects(); Pickups(); ReloadTick();
         if (Health > 0) CheckSecret();
         W.Sprites.RemoveAll(s => s.Dead);
+        if (DevMode) ammoMax.CopyTo(Ammo, 0);
         if (FireTime > 0) FireTime--;
         if (Raise > 0) Raise--;
         if (PainFlash > 0) PainFlash--;
         if (DoubleTime > 0 && --DoubleTime == 0) Say("SE ACABÓ EL DOBLADOR");
         if (Health <= 0 && ++deadTime > Tps * 2)
         {
-            if (--Lives <= 0) { State = Mode.Over; sfx.StopLevel(); Lock(false); return; }
+            if (--Lives <= 0) { NewRecord = Score > Options.Record; SaveRecord(); State = Mode.Over; sfx.StopLevel(); Lock(false); return; }
             Respawn();
         }
         if (Health > 0 && Here.Lotag == 3) Complete();

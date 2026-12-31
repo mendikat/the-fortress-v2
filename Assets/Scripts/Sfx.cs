@@ -32,25 +32,43 @@ public sealed class Sfx : MonoBehaviour
     public void Play(string name, float pitch = 1, float vol = 1)
     {
         if (!BuildData.Sounds.TryGetValue(name, out var c)) { Debug.LogWarning("Falta el sonido " + name); return; }
-        var a = Pick(); a.clip = c; a.pitch = pitch; a.volume = vol; a.spatialBlend = 0; a.Play();
+        var a = Pick(); a.clip = c; a.pitch = pitch; a.volume = vol * FxVol; a.spatialBlend = 0; a.Play();
     }
 
     public void At(string name, float x, float y, float z)
     {
         if (!BuildData.Sounds.TryGetValue(name, out var c)) { Debug.LogWarning("Falta el sonido " + name); return; }
-        var a = Pick(); a.transform.position = World.Pos(x, y, z); a.clip = c; a.pitch = Random.Range(0.985f, 1.015f); a.volume = 1; a.spatialBlend = 1; a.Play();
+        var a = Pick(); a.transform.position = World.Pos(x, y, z); a.clip = c; a.pitch = Random.Range(0.985f, 1.015f); a.volume = FxVol; a.spatialBlend = 1; a.Play();
     }
 
-    public void Level(bool outdoors)
+    public bool SongOn => song.isPlaying;
+    float windVol, songVol;
+
+    /// <summary>El fondo de un nivel: el viento y, solo el primer minuto, el órgano, que al cargar sigue por donde iba el reloj.</summary>
+    public void Level(bool outdoors, float secs)
     {
-        wind.clip = BuildData.Sounds["WIND"]; wind.volume = (outdoors ? 80 : 45) / 255f; wind.Play();
-        song.clip = BuildData.Song("ORGANO.RAW"); song.volume = 170 / 255f; song.Play();       // el órgano dura un minuto justo
+        Wind(outdoors ? 80 : 45);
+        if (secs < 60) Song("ORGANO.RAW", 170, secs); else StopSong();       // el órgano dura un minuto justo
     }
+    public void Title() { StopLevel(); Wind(80); Song("ORGANO.RAW", 170); song.loop = true; }
+    public void Ending() { StopLevel(); Song("MEMORIA.RAW", 255); }
+
+    void Wind(float vol) { wind.clip = BuildData.Sounds["WIND"]; windVol = vol / 255; Volumes(); wind.Play(); }
+    public void Song(string file, float vol, float secs = 0)
+    {
+        song.clip = BuildData.Song(file); song.loop = false; songVol = vol / 255; Volumes();
+        song.Play(); song.time = Mathf.Min(secs, song.clip.length - 0.1f);
+    }
+    public void StopSong() => song.Stop();
     public void StopLevel() { wind.Stop(); song.Stop(); tesla.Stop(); }
+
+    static float FxVol => Options.Effects / (float)Options.MaxVol;
+    /// <summary>Pone a lo que ya está sonando de fondo el volumen elegido; el viento cuenta como música.</summary>
+    public void Volumes() { float m = Options.Music / (float)Options.MaxVol; wind.volume = windVol * m; song.volume = songVol * m; tesla.volume = 220 / 255f * FxVol; }
 
     public void Tesla(bool on)
     {
         if (on == tesla.isPlaying) return;
-        if (on) { tesla.clip = BuildData.Sounds["TESLA"]; tesla.volume = 0.85f; tesla.Play(); } else tesla.Stop();
+        if (on) { tesla.clip = BuildData.Sounds["TESLA"]; Volumes(); tesla.Play(); } else tesla.Stop();
     }
 }

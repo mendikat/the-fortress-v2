@@ -18,6 +18,7 @@ public static class BuildData
     public static Color32[] Pal;
     public static Texture2D Shades;        // 256 colores x 32 grados de sombra
     public static readonly Dictionary<string, AudioClip> Sounds = new Dictionary<string, AudioClip>();
+    public static byte[] ShadeTab;         // lo mismo, en números de color
     static Shader world;
 
     public static string PathOf(string name) => Path.Combine(Application.streamingAssetsPath, "fort", name);
@@ -35,6 +36,7 @@ public static class BuildData
         Pal = new Color32[256];
         for (int i = 0; i < 256; i++) Pal[i] = new Color32((byte)(b[i * 3] * 255 / 63), (byte)(b[i * 3 + 1] * 255 / 63), (byte)(b[i * 3 + 2] * 255 / 63), 255);
         int n = b[768] | b[769] << 8;
+        ShadeTab = new byte[256 * n]; Array.Copy(b, 770, ShadeTab, 0, ShadeTab.Length);
         var px = new Color32[256 * n];
         for (int i = 0; i < px.Length; i++) px[i] = Pal[b[770 + i]];
         Shades = new Texture2D(256, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };

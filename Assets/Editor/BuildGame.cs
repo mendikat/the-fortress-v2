@@ -26,8 +26,10 @@ public static class BuildGame
     [MenuItem("Fortress/Compilar para Windows")]
     public static void Windows()
     {
+        // en la línea de órdenes, -salida fichero.exe compila en otro sitio (p. ej. con el juego abierto)
+        var a = System.Environment.GetCommandLineArgs(); int k = System.Array.IndexOf(a, "-salida"); string exe = k >= 0 && k + 1 < a.Length ? a[k + 1] : "Build/Fortress.exe";
         Setup();
-        var r = BuildPipeline.BuildPlayer(new[] { Scene }, "Build/Fortress.exe", BuildTarget.StandaloneWindows64, BuildOptions.None);
+        var r = BuildPipeline.BuildPlayer(new[] { Scene }, exe, BuildTarget.StandaloneWindows64, BuildOptions.None);
         Debug.Log($"COMPILACIÓN: {r.summary.result}, {r.summary.totalErrors} errores, {r.summary.totalSize / 1048576} MB");
         if (Application.isBatchMode && r.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
     }
