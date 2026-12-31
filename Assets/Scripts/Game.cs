@@ -75,7 +75,7 @@ public sealed partial class Game : MonoBehaviour
 
     void LoadMap(int n)
     {
-        Level = n;
+        Level = n; Suspended = false;
         W = new World(files[n]);
         view?.Dispose(); view = new LevelView(W);
         doorTime = new int[W.Sectors.Length]; doorGoal = new float[W.Sectors.Length]; doorVel = new float[W.Sectors.Length];
@@ -83,7 +83,7 @@ public sealed partial class Game : MonoBehaviour
 
     void BeginPlay()
     {
-        CloseMenu(); sfx.StopLevel(); sfx.Level(outdoors[Level], LevelClock / (float)Tps);
+        CloseMenu(); scored = false; sfx.StopLevel(); sfx.Level(outdoors[Level], LevelClock / (float)Tps);
         State = Mode.Play; acc = 0; waitFire = true; Lock(true);
     }
 
@@ -103,13 +103,15 @@ public sealed partial class Game : MonoBehaviour
     void Update()
     {
         Shader.SetGlobalFloat("_FortFog", Underwater ? 3.2f : 1.1f);
+        // F: directo a la escena final
+        if (!Scripted && Down(KeyCode.F) && (State == Mode.Title || State == Mode.Play || State == Mode.Pause)) { StartEnding(); return; }
         switch (State)
         {
             case Mode.Title:
                 if (Menu != Page.None) { MenuInput(); break; }
                 if (Scripted) break;
-                if (Enter() || Input.GetMouseButtonDown(0)) Open(Page.Main);
-                else if (Down(KeyCode.C)) Open(Page.Load);
+                if (Enter() || Input.GetMouseButtonDown(0) || (!greeted && Time.timeSinceLevelLoad > 3)) { greeted = true; Open(Page.Main); }
+                else if (Down(KeyCode.C)) { greeted = true; Open(Page.Load); }
                 else if (Down(KeyCode.Escape)) Application.Quit();
                 break;
             case Mode.Play:
@@ -136,16 +138,18 @@ public sealed partial class Game : MonoBehaviour
     void ToTitle()
     {
         if (State != Mode.Title) SaveRecord();
-        CloseMenu(); State = Mode.Title; Lock(false); sfx.Title();
+        Suspended = State == Mode.Pause && Health > 0;
+        CloseMenu(); State = Mode.Title; Lock(false); sfx.Title(); greeted = true; Open(Page.Main);
     }
-    public bool NewRecord;
-    void SaveRecord() { if (Score > Options.Record) { Options.Record = Score; Options.Save(); } }
+    public bool NewRecord, Suspended;               // Suspended: la partida abandonada sigue ahí y aún se puede guardar
+    bool greeted, scored;                           // greeted: el menú ya ha salido solo una vez; scored: los puntos ya están en la tabla
+    void SaveRecord() { if (!scored) { scored = true; Options.AddRecord(Score, Level); } }
 
     // el final: una barca se aleja en la noche mientras suena MEMORIA.RAW (180 s) y pasan los créditos
     public const float EndingLength = 179;
     public float EndingStart;                       // la prueba automática lo atrasa para saltar adelante
     public float EndingTime => Time.time - EndingStart;
-    public void StartEnding() { State = Mode.Ending; EndingStart = Time.time; Lock(true); sfx.Ending(); }
+    public void StartEnding() { CloseMenu(); Suspended = false; State = Mode.Ending; EndingStart = Time.time; Lock(true); sfx.Ending(); }
 
     void LateUpdate()
     {

@@ -8,14 +8,18 @@ Un juego de acción en primera persona con aspecto de los años 90. Empiezas pre
 
 Esta es la versión en Unity de [The Fortress](https://github.com/mendikat/the-fortress), un juego para MS-DOS hecho sobre el motor Build de Ken Silverman. Busca llevar el mismo juego a Windows, sin emulador, y conservar su aspecto y su forma de jugar. Para ello lee directamente los mapas, dibujos, paleta y sonidos del original.
 
-Está en desarrollo. De momento no permite guardar la partida, cosa que sí hace la versión de MS-DOS.
+Está en desarrollo.
 
 - Ocho niveles, con cofres, puertas y zonas secretas.
 - Nueve armas, del cuchillo y la ballesta al bazoka y el rayo tesla.
 - Siete tipos de enemigos y un jefe final.
 - Zonas inundadas para nadar y bucear, con oxígeno limitado y pirañas.
+- Cinco ranuras para guardar la partida y tabla con los ocho mejores récords.
+- Volumen, sensibilidad del ratón y dos juegos de teclas: estándar y clásicas.
 
 ## Galería
+
+![Menú principal](docs/capturas/menu.png)
 
 ### Los niveles
 
@@ -78,7 +82,7 @@ En ambos casos el juego queda en `Build/Fortress.exe`. Para llevarlo a otro equi
 .\Build\Fortress.exe -prueba "$PWD\Logs\prueba"
 ```
 
-El juego se maneja solo durante cerca de un minuto y se cierra. En la carpeta indicada deja capturas de pantalla y un `informe.txt`, donde cada comprobación aparece como `BIEN` o `MAL`.
+El juego se maneja solo durante cerca de un minuto y se cierra. En la carpeta indicada deja capturas de pantalla y un `informe.txt`, donde cada comprobación aparece como `BIEN` o `MAL`. Con `-solo menus`, `-solo juego` o `-solo niveles` hace solo esa parte, y con `-solo capturas` rehace las imágenes de este documento.
 
 ## Cómo se juega
 
@@ -86,21 +90,25 @@ Cada nivel esconde cuatro cofres con una pieza cada uno. Reúne las cuatro para 
 
 ### Controles
 
-| Tecla | Acción |
-|---|---|
-| Intro | Empezar la partida y pasar de nivel |
-| W, A, S, D, o flechas arriba y abajo | Moverse |
-| Ratón, o flechas izquierda y derecha | Mirar |
-| Botón izquierdo | Disparar |
-| E o botón derecho | Abrir puertas y cofres |
-| Espacio | Saltar; en el agua, subir |
-| Ctrl o C | Agacharse; en el agua, bucear |
-| Mayúsculas | Correr |
-| Bloq Mayús | Correr siempre |
-| R | Recargar |
-| 1 a 9, o rueda del ratón | Elegir arma |
-| Esc | Pausa; en la pantalla de título, salir |
-| Q, en pausa | Abandonar la partida |
+Las teclas se eligen en el menú, en *Sensibilidad y teclas*. Las clásicas son las del juego de MS-DOS.
+
+| Acción | Estándar | Clásicas |
+|---|---|---|
+| Moverse | W, A, S, D, o flechas arriba y abajo | Flechas arriba y abajo, o W y S |
+| Paso lateral | A y D | `,` y `.` |
+| Mirar | Ratón, o flechas izquierda y derecha | Flechas izquierda y derecha, Re Pág y Av Pág, u O y L; Inicio centra; también el ratón |
+| Disparar | Botón izquierdo | Ctrl o botón izquierdo |
+| Abrir puertas y cofres | E o botón derecho | Espacio, E, Intro o botón derecho |
+| Saltar; en el agua, subir | Espacio | A |
+| Agacharse; en el agua, bucear | Ctrl o C | Z |
+| Correr | Mayúsculas | Mayúsculas |
+| Correr siempre | Bloq Mayús | Bloq Mayús |
+| Recargar | R | R |
+| Elegir arma | 1 a 9, o rueda del ratón | 1 a 9, o rueda del ratón |
+| Menú de pausa | Esc | Esc |
+| Ir a la escena final | F | F |
+
+Los menús van con las flechas, Intro y Esc, o con el ratón.
 
 ### Armas
 

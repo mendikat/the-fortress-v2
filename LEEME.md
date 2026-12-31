@@ -9,7 +9,8 @@ que están en `Assets/StreamingAssets/fort`. Si cambian en el juego de DOS, bast
 - Prueba automática: `Build/Fortress.exe -prueba carpeta` recorre el juego y deja capturas y `informe.txt`.
   Con `-solo menus`, `-solo juego` o `-solo niveles` hace solo esa parte.
 
-Los menús (principal y de pausa, con Esc) son los del juego de DOS y van con el teclado o el ratón. En **Controles** se elige
+Los menús (principal y de pausa, con Esc) son los del juego de DOS, ampliados, y van con el teclado o el ratón: nueva partida, cargar,
+guardar, volumen, sensibilidad y teclas, y récords (los ocho mejores). En **Sensibilidad y teclas** se elige
 la sensibilidad del ratón, con una barra, y el juego de teclas; en **Volumen**, los efectos y la música.
 
 | Acción | Teclas estándar | Teclas clásicas (las de DOS) |
@@ -24,5 +25,6 @@ la sensibilidad del ratón, con una barra, y el juego de teclas; en **Volumen**,
 | correr / correr siempre | Mayús / Bloq Mayús | Mayús / Bloq Mayús |
 | recargar, elegir arma | R, 1 a 9 o rueda | R, 1 a 9 o rueda |
 | pausa | Esc | Esc |
+| ir al final del juego | F | F |
 
 Motor original: Build, (c) 1993-1997 Ken Silverman (`BUILDLIC.TXT`). Aquí solo se usan sus formatos de fichero.

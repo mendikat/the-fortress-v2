@@ -5,13 +5,15 @@ using UnityEngine;
 /// <summary>Los menús, dentro de la capucha del monje: el principal, el de pausa, los volúmenes, los controles y las partidas.</summary>
 public sealed partial class Game
 {
-    public enum Page { None, Main, Pause, Volume, Controls, Load, Save }
+    public enum Page { None, Main, Pause, Volume, Controls, Load, Save, Records }
     public enum Nav { Up, Down, Left, Right, Ok, Back }
 
     public Page Menu; public int Sel;
     readonly Stack<(Page page, int sel)> back = new Stack<(Page, int)>();
     public readonly string[] Slots = new string[NumSlots];      // null: vacía
     public bool DevMode;
+    public string Notice = ""; public float NoticeUntil;       // un aviso al pie del menú
+    void Warn(string s) { Notice = s; NoticeUntil = Time.unscaledTime + 3; }
     bool dragging, preview, waitFire;
     Vector3 lastMouse; float still;        // recién abierto un menú, el ratón quieto no elige: solo cuenta si se mueve después
 
@@ -19,25 +21,26 @@ public sealed partial class Game
 
     public string[] MenuItems => Menu switch
     {
-        Page.Main => new[] { "NUEVA PARTIDA", "CARGAR PARTIDA", "VOLUMEN", "CONTROLES", "SALIR" },
-        Page.Pause => new[] { "CONTINUAR", "GUARDAR PARTIDA", "CARGAR PARTIDA", "VOLUMEN", "CONTROLES", "DESARROLLADOR: " + (DevMode ? "SÍ" : "NO"), "ABANDONAR" },
+        Page.Main => new[] { "NUEVA PARTIDA", "CARGAR PARTIDA", "GUARDAR PARTIDA", "VOLUMEN", "SENSIBILIDAD Y TECLAS", "RÉCORDS", "SALIR" },
+        Page.Pause => new[] { "CONTINUAR", "GUARDAR PARTIDA", "CARGAR PARTIDA", "VOLUMEN", "SENSIBILIDAD Y TECLAS", "DESARROLLADOR: " + (DevMode ? "SÍ" : "NO"), "ABANDONAR" },
         Page.Volume => new[] { "EFECTOS", "MÚSICA", "VOLVER" },
         Page.Controls => new[] { "SENSIBILIDAD", "TECLAS: " + (Options.Classic ? "CLÁSICAS" : "ESTÁNDAR"), "VOLVER" },
+        Page.Records => new[] { "VOLVER" },
         Page.Load or Page.Save => Slots,
         _ => Array.Empty<string>()
     };
     public string MenuTitle => Menu switch
     {
-        Page.Main => "THE FORTRESS", Page.Pause => "PAUSA", Page.Volume => "VOLUMEN", Page.Controls => "CONTROLES", Page.Load => "CARGAR PARTIDA", _ => "GUARDAR PARTIDA"
+        Page.Main => "THE FORTRESS", Page.Pause => "PAUSA", Page.Volume => "VOLUMEN", Page.Controls => "CONTROLES", Page.Load => "CARGAR PARTIDA", Page.Records => "RÉCORDS", _ => "GUARDAR PARTIDA"
     };
     /// <summary>El borde de arriba de cada opción.</summary>
-    public int RowY(int i) => Menu switch { Page.Main => 60 + i * 18, Page.Pause => 55 + i * 14, Page.Volume => 56 + i * 40, Page.Controls => i == 0 ? 54 : i == 1 ? 93 : 151, _ => 62 + i * 16 };
-    int RowH(int i) => Menu switch { Page.Main => 18, Page.Pause => 14, Page.Volume => i < 2 ? 36 : 14, Page.Controls => i == 0 ? 36 : 14, _ => 16 };
+    public int RowY(int i) => Menu switch { Page.Main => 57 + i * 15, Page.Records => 154, Page.Pause => 55 + i * 14, Page.Volume => 56 + i * 40, Page.Controls => i == 0 ? 54 : i == 1 ? 93 : 151, _ => 62 + i * 16 };
+    int RowH(int i) => Menu switch { Page.Main => 15, Page.Records => 14, Page.Pause => 14, Page.Volume => i < 2 ? 36 : 14, Page.Controls => i == 0 ? 36 : 14, _ => 16 };
 
     public void Open(Page p)
     {
         if (Menu != Page.None) back.Push((Menu, Sel));
-        Menu = p; Sel = 0; dragging = false; still = Time.unscaledTime + 0.15f;
+        Menu = p; Sel = 0; dragging = false; NoticeUntil = 0; still = Time.unscaledTime + 0.15f;
         if (p == Page.Load || p == Page.Save) for (int i = 0; i < NumSlots; i++) Slots[i] = SlotText(i);
     }
 
@@ -90,7 +93,9 @@ public sealed partial class Game
         switch (Menu)
         {
             case Page.Main:
-                if (Sel == 0) NewGame(); else if (Sel == 1) Open(Page.Load); else if (Sel == 2) Open(Page.Volume); else if (Sel == 3) Open(Page.Controls); else Application.Quit();
+                if (Sel == 0) NewGame(); else if (Sel == 1) Open(Page.Load); 
+                else if (Sel == 2) { if (Suspended) Open(Page.Save); else { sfx.Play("LOCKED"); Warn("NO HAY NINGUNA PARTIDA EN CURSO"); } }
+                else if (Sel == 3) Open(Page.Volume); else if (Sel == 4) Open(Page.Controls); else if (Sel == 5) Open(Page.Records); else Application.Quit();
                 break;
             case Page.Pause:
                 if (Sel == 0) Resume();
@@ -103,9 +108,10 @@ public sealed partial class Game
                 break;
             case Page.Volume: if (Sel == 2) Back(); break;
             case Page.Controls: if (Sel == 1) Change(1); else if (Sel == 2) Back(); break;
+            case Page.Records: Back(); break;
             case Page.Save:
-                int n = Sel; bool ok = SaveGame(n); Resume();
-                sfx.Play(ok ? "PICKUP" : "LOCKED"); Say(ok ? $"PARTIDA GUARDADA EN LA RANURA {n + 1}" : "NO SE HA PODIDO GUARDAR LA PARTIDA");
+                bool ok = SaveGame(Sel); string s = ok ? $"PARTIDA GUARDADA EN LA RANURA {Sel + 1}" : "NO SE HA PODIDO GUARDAR LA PARTIDA";
+                sfx.Play(ok ? "PICKUP" : "LOCKED"); if (State == Mode.Title) { Back(); Warn(s); } else { Resume(); Say(s); }
                 break;
             case Page.Load:
                 if (Slots[Sel] == null) { sfx.Play("LOCKED"); break; }

@@ -144,6 +144,12 @@ public sealed class Hud
             Text(160, 148, "FLECHAS Y ENTER - ESC PARA VOLVER", false, true); return;
         }
         for (int i = 0; i < items.Length; i++) BigText(g.RowY(i), items[i], i == sel, i == sel ? 1 + Wave(t * 5) : 8, bottom);     // la elegida arde
+        if (g.State == Game.Mode.Title && Time.unscaledTime < g.NoticeUntil) Text(160, 172, g.Notice, true, true);
+        if (g.Menu == Game.Page.Records)
+        {
+            if (Options.Records.Count == 0) Text(160, 90, "AÚN NO HAY NINGUNO", false, true);
+            for (int i = 0; i < Options.Records.Count; i++) { var r = Options.Records[i]; Text(160, 56 + i * 12, $"{i + 1}.  {r.score:000000}  NIVEL {r.level + 1}  {r.date}", i == 0, true); }
+        }
         if (g.Menu == Game.Page.Pause && sel == 5) Text(160, 158, "TODAS LAS ARMAS E INVENCIBLE", false, true);
         if (g.Menu == Game.Page.Volume)
         {
