@@ -7,10 +7,12 @@ que están en `Assets/StreamingAssets/fort`. Si cambian en el juego de DOS, bast
 - Editor: Unity 6000.3.31f1. Escena: `Assets/Scenes/Fortress.unity`; se juega con Play.
 - Compilar: menú **Fortress > Compilar para Windows**; el juego sale en `Build/Fortress.exe`.
 - Prueba automática: `Build/Fortress.exe -prueba carpeta` recorre el juego y deja capturas y `informe.txt`.
-  Con `-solo menus`, `-solo juego` o `-solo niveles` hace solo esa parte.
+  Con `-solo menus`, `-solo juego` o `-solo niveles` hace solo esa parte; `-solo ritmo` mide los milisegundos por fotograma y `-clasicos` usa los gráficos de DOS.
+- Gráficos mejorados: `Hd.cs`, `HdView.cs` y los sombreadores `*HD`. Sus dibujos están en `Assets/StreamingAssets/hd/ARTE.HD`, que hace
+  `tools/arte-hd` (copia de `tools/forge` del juego de DOS que pinta a x4): `dotnet run -c Release`, un minuto. Se cambia en el menú, en **Gráficos**.
 
 Los menús (principal y de pausa, con Esc) son los del juego de DOS, ampliados, y van con el teclado o el ratón: nueva partida, cargar,
-guardar, volumen, sensibilidad y teclas, y récords (los ocho mejores). En **Sensibilidad y teclas** se elige
+guardar, volumen, sensibilidad y teclas, gráficos (mejorados o clásicos) y récords (los ocho mejores). En **Sensibilidad y teclas** se elige
 la sensibilidad del ratón, con una barra, y el juego de teclas; en **Volumen**, los efectos y la música.
 
 | Acción | Teclas estándar | Teclas clásicas (las de DOS) |

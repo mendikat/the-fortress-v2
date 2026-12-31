@@ -62,7 +62,7 @@ public sealed partial class Game
             int level = r.ReadInt32(); if (level < 0 || level >= files.Length) return false;
             r.ReadInt32();
             LoadMap(level); born.Clear();
-            StateIO(new Io { R = r });
+            StateIO(new Io { R = r }); W.Solidify();
         }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { Debug.LogWarning(e.Message); return false; }
         oldX = X; oldY = Y; oldZ = Z; fvel = svel = stepDist = 0; standOn = null; hiz = Here.Ceil; loz = Here.Floor;
@@ -97,5 +97,8 @@ public sealed partial class Game
         io.V(ref FireTime); io.V(ref ReloadTime); io.V(ref Raise); io.V(ref PainFlash); io.V(ref DoubleTime);
         io.V(Have); io.V(Mag); io.V(Ammo); io.V(ref Weapon);
         if (Sect < 0 || Sect >= W.Sectors.Length || Weapon < 1 || Weapon > 9) throw new IOException("Partida estropeada");
+        // va al final: las partidas guardadas antes de existir este dato no lo traen
+        if (io.R != null && io.R.BaseStream.Position >= io.R.BaseStream.Length) UsedMouse = false; else io.V(ref UsedMouse);
+        if (io.R != null) mouseMoved = 0;
     }
 }

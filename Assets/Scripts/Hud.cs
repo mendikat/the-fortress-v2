@@ -17,6 +17,7 @@ public sealed class Hud
 
     void Pic(float x, float y, int pic, float zoom = 1, float bright = 1, int bottom = 200, bool center = false, int shade = 0, bool blend = false)
     {
+        if (Hd.On) { PicHd(x, y, pic, zoom, bright, bottom, center, shade, blend); return; }
         shade = Mathf.Clamp(shade, 0, BuildData.ShadeTab.Length / 256 - 1) * 256;
         var t = BuildData.Tiles[pic]; int w = Mathf.RoundToInt(t.W * zoom), h = Mathf.RoundToInt(t.H * zoom);
         int x0 = Mathf.RoundToInt(center ? x - w / 2f : x), y0 = Mathf.RoundToInt(center ? y - h / 2f : y);
@@ -38,7 +39,11 @@ public sealed class Hud
         foreach (char ch in s.ToUpperInvariant()) { int c = Chars.IndexOf(ch); if (c > 0) Pic(x, y, (white ? T.FONTW : T.FONT) + c); x += 6; }
     }
 
-    void Box(int x, int y, int w, int h, int color) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) Put(x + i, y + j, BuildData.Pal[color]); }
+    void Box(int x, int y, int w, int h, int color)
+    {
+        if (Hd.On) { Fill(new Rect(left + x * ux, y * uy, w * ux, h * uy), BuildData.Pal[color]); return; }
+         for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) Put(x + i, y + j, BuildData.Pal[color]);
+    }
 
     void Line(float x0, float y0, float x1, float y1, int color)
     {
@@ -51,6 +56,7 @@ public sealed class Hud
     public void Draw()
     {
         float sw = Screen.width, sh = Screen.height, w = Mathf.Min(sw, sh * 4 / 3), viewH = sh * 168 / 200;
+        if (Hd.On) { DrawHd(sw, sh, w, viewH); return; }
         if (frame != Time.frameCount) { frame = Time.frameCount; Array.Clear(px, 0, px.Length); Compose(); tex.SetPixels32(px); tex.Apply(false); }
         if (g.State != Game.Mode.Play && g.State != Game.Mode.Pause) Fill(new Rect(0, 0, sw, sh), Color.black);
         else
@@ -62,6 +68,51 @@ public sealed class Hud
             Fill(new Rect(0, viewH, sw, sh - viewH), new Color(0.1f, 0.1f, 0.11f));
         }
         GUI.DrawTexture(new Rect((sw - w) / 2, 0, w, sh), tex, ScaleMode.StretchToFill, true);
+    }
+
+    // ------------------------------------------------------------------ lo mismo, con las teselas a x4 y dibujado por la tarjeta gráfica
+    float left, ux, uy; bool armed, flame;
+
+    void PicHd(float x, float y, int pic, float zoom, float bright, int bottom, bool center, int shade, bool blend)
+    {
+        var t = BuildData.Tiles[pic]; float w = t.W * zoom, h = t.H * zoom; if (center) { x -= w / 2; y -= h / 2; }
+        float x0 = Mathf.Max(x, 0), x1 = Mathf.Min(x + w, 320), y0 = Mathf.Max(y, 0), y1 = Mathf.Min(y + h, bottom); if (x1 <= x0 || y1 <= y0) return;
+        var r = new Rect(left + x0 * ux, y0 * uy, (x1 - x0) * ux, (y1 - y0) * uy); var uv = Rect.MinMaxRect((x0 - x) / w, 1 - (y1 - y) / h, (x1 - x) / w, 1 - (y0 - y) / h);
+        if (armed)
+        {
+            var c = g.HandLight; Hd.Weapon.SetColor("_Tint", new Color(c.r, c.g, c.b, 1)); Hd.Weapon.SetFloat("_Own", flame ? 1 : 0); Graphics.DrawTexture(r, Hd.Tex(pic), uv, 0, 0, 0, 0, Color.white, Hd.Weapon); return;
+        }
+        float k = Mathf.Clamp01((1 - Mathf.Clamp(shade, 0, 32) / 32f) * bright); var old = GUI.color; GUI.color = new Color(k, k, k, blend ? 0.5f : 1); GUI.DrawTextureWithTexCoords(r, Hd.Tex(pic), uv, true); GUI.color = old;
+    }
+
+    void Bolt(float x0, float y0, float x1, float y1)      // un trozo de rayo: halo azul ancho y alma blanca
+    {
+        Vector2 a = new Vector2(left + x0 * ux, y0 * uy), b = new Vector2(left + x1 * ux, y1 * uy), n = (b - a).normalized; n = new Vector2(-n.y, n.x); Hd.Bolt.mainTexture = Texture2D.whiteTexture; Hd.Bolt.SetPass(0); GL.Begin(GL.TRIANGLES);
+        foreach (var (wide, c) in new[] { (5f, new Color(0.02f, 0.05f, 0.16f)), (2.6f, new Color(0.04f, 0.1f, 0.3f)), (1.2f, new Color(0.12f, 0.24f, 0.6f)), (0.5f, new Color(0.8f, 0.9f, 1)) })
+        {
+            var q = n * wide * uy * 0.5f; GL.Color(c); void V(Vector2 p) { GL.TexCoord2(0.5f, 0.5f); GL.Vertex3(p.x, p.y, 0); }
+            V(a - q); V(a + q); V(b + q); V(a - q); V(b + q); V(b - q);
+        }
+        GL.End();
+    }
+
+    void DrawHd(float sw, float sh, float w, float viewH)
+    {
+        left = (sw - w) / 2; ux = w / 320; uy = sh / 200; bool show = g.State == Game.Mode.Play || g.State == Game.Mode.Pause;
+        if (show)
+        {
+            GUI.DrawTexture(new Rect(0, 0, sw, viewH), Hd.Develop(), ScaleMode.StretchToFill, false);
+            if (g.PainFlash > 0) Fill(new Rect(0, 0, sw, viewH), new Color(0.75f, 0, 0, 0.3f));
+            if (g.State == Game.Mode.Pause) Fill(new Rect(0, 0, sw, viewH), new Color(0, 0, 0, 0.6f));
+            var old = GUI.color; GUI.color = new Color(0.26f, 0.25f, 0.24f); float m = sh - viewH; GUI.DrawTextureWithTexCoords(new Rect(0, viewH, sw, m), Hd.Tex(T.WALL_ASHLAR), new Rect(0, 0, sw / (m * 2), 0.5f), false); GUI.color = old;
+        }
+        else
+        {
+            Fill(new Rect(0, 0, sw, sh), Color.black);
+            if (g.State != Game.Mode.Ending && left > 1)            // a los lados, el mismo castillo en penumbra
+            { var old = GUI.color; GUI.color = new Color(0.22f, 0.22f, 0.24f); float cut = sw / sh > 1.6f ? 1.6f / (sw / sh) : 1; GUI.DrawTextureWithTexCoords(new Rect(0, 0, sw, sh), Hd.Tex(T.TITLE), new Rect(0, (1 - cut) / 2, 1, cut), false); GUI.color = old; }
+        }
+        Compose();
     }
 
     void Compose()
@@ -94,7 +145,7 @@ public sealed class Hud
             Text(160, 60, $"TIEMPO: {s / 60}:{s % 60:00}   BONO: {g.Bonus}", false, true);
             Text(160, 74, $"ENEMIGOS: {g.Kills} DE {g.NumEnemies}   BONO: {g.KillBonus}", false, true);
             Text(160, 88, $"ZONAS SECRETAS: {g.Secrets} DE {g.NumSecrets}", false, true);
-            Text(160, 102, "+1 VIDA", false, true); Text(160, 116, "PUNTOS: " + g.Score, true, true);
+            Text(160, 109, "PUNTOS: " + g.Score, true, true);
             if (g.Level + 1 < Game.LevelNames.Length) Text(160, 144, "SIGUIENTE: " + Game.LevelNames[g.Level + 1], false, true);
             else Text(160, 144, "¡LA FORTALEZA ES TUYA! ¡ERES LIBRE!", true, true);
             Text(160, 156, "PULSA ENTER", true, true);
@@ -150,7 +201,7 @@ public sealed class Hud
             if (Options.Records.Count == 0) Text(160, 90, "AÚN NO HAY NINGUNO", false, true);
             for (int i = 0; i < Options.Records.Count; i++) { var r = Options.Records[i]; Text(160, 56 + i * 12, $"{i + 1}.  {r.score:000000}  NIVEL {r.level + 1}  {r.date}", i == 0, true); }
         }
-        if (g.Menu == Game.Page.Pause && sel == 5) Text(160, 158, "TODAS LAS ARMAS E INVENCIBLE", false, true);
+        if (g.Menu == Game.Page.Pause && sel == 6) Text(160, 158, "TODAS LAS ARMAS E INVENCIBLE", false, true);
         if (g.Menu == Game.Page.Volume)
         {
             for (int i = 0; i < 2; i++)
@@ -220,7 +271,7 @@ public sealed class Hud
     void Weapon()
     {
         int w = g.Weapon;
-        float bob = g.Moving ? Mathf.Sin(g.LevelClock * 0.24f) * 8 : 0, x = wvx[w] + bob;
+        float bob = g.Moving ? Mathf.Sin((Hd.On ? g.SmoothClock : g.LevelClock) * 0.24f) * 8 : 0, x = wvx[w] + bob;
         float y = 168 - BuildData.Tiles[T.WV_XBOW + (w - 1) * 2].H - 10 + drop[w] + Mathf.Abs(bob) / 2;
         if (g.ReloadTime > 0) y += g.ReloadLeft * 3;
         y += g.Raise * 6; if (g.Health <= 0) y += 80;
@@ -233,7 +284,7 @@ public sealed class Hud
         if (w == Game.Knife) fire = g.FireTime > g.FireRate - 6;
         bool flash = fire && w != Game.XBow && w != Game.Knife;
         if (flash && w != Game.Tnt && w != Game.Bazooka) y += 3;
-        Pic(x, y, T.WV_XBOW + (w - 1) * 2 + (fire ? 1 : 0), 1, flash ? 1.2f : 1 - g.Here.FloorShade / 80f, 168);
+        flame = flash; armed = true; Pic(x, y, T.WV_XBOW + (w - 1) * 2 + (fire ? 1 : 0), 1, flash ? 1.2f : 1 - g.Here.FloorShade / 80f, 168); armed = false;
         if (w == Game.Tesla && fire && g.Health > 0)
             for (int j = 0; j < 2; j++)
             {
@@ -241,8 +292,10 @@ public sealed class Hud
                 for (int k = 1; k <= 7; k++)
                 {
                     float nx = Mathf.Lerp(ax, 160, k / 7f) + (k < 7 ? rng.Next(13) - 6 : 0), ny = Mathf.Lerp(ay, 84, k / 7f) + (k < 7 ? rng.Next(9) - 4 : 0);
-                    for (int o = -1; o <= 1; o += 2) { Line(px0 + o, py0, nx + o, ny, 152); Line(px0, py0 + o, nx, ny + o, 152); }
-                    Line(px0, py0, nx, ny, 241); px0 = nx; py0 = ny;
+                    if (Hd.On) Bolt(px0, py0, nx, ny);
+                    else for (int o = -1; o <= 1; o += 2) { Line(px0 + o, py0, nx + o, ny, 152); Line(px0, py0 + o, nx, ny + o, 152); }
+                    if (!Hd.On) Line(px0, py0, nx, ny, 241);
+                    px0 = nx; py0 = ny;
                 }
             }
         if (g.Health > 0) Pic(160, 84, T.CROSSHAIR, 1, 1, 168, true);

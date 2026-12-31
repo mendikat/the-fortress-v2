@@ -62,7 +62,7 @@ public sealed partial class Game : MonoBehaviour
     void AddScore(int n)
     {
         Score += n;
-        while (Score >= nextLife) { nextLife += 10000; if (Lives < 9) { Lives++; Say("¡VIDA EXTRA!"); } }
+        while (Score >= nextLife) { nextLife += 10000; if (Lives < 9 && !UsedMouse) { Lives++; Say("¡VIDA EXTRA!"); } }
     }
 
     // ------------------------------------------------------------------ partida y niveles
@@ -90,7 +90,7 @@ public sealed partial class Game : MonoBehaviour
     public void StartLevel(int n)
     {
         LoadMap(n);
-        Pieces = Kills = NumEnemies = Secrets = NumSecrets = LevelClock = 0; DoubleTime = 0;
+        Pieces = Kills = NumEnemies = Secrets = NumSecrets = LevelClock = 0; DoubleTime = 0; UsedMouse = false; mouseMoved = 0;
         foreach (var s in W.Sectors) if (s.Lotag == 5) NumSecrets++;
         InitEnemies();
         PlacePlayer();
@@ -151,25 +151,35 @@ public sealed partial class Game : MonoBehaviour
     public float EndingTime => Time.time - EndingStart;
     public void StartEnding() { CloseMenu(); Suspended = false; State = Mode.Ending; EndingStart = Time.time; Lock(true); sfx.Ending(); }
 
+    /// <summary>Con los gráficos mejorados la escena va a una imagen aparte, en HDR; con los clásicos, derecha a la pantalla.</summary>
+    void Target(bool show)
+    {
+        bool hd = Hd.On && show; cam.allowHDR = cam.allowMSAA = hd; cam.targetTexture = hd ? Hd.Scene(Screen.width, Screen.height * 168 / 200) : null;
+        cam.rect = hd ? new Rect(0, 0, 1, 1) : new Rect(0, 32 / 200f, 1, 168 / 200f); if (!Hd.On) Hd.Release();
+    }
+    public Color HandLight => view?.Hd != null ? view.Hd.Hand : Color.white;
+    /// <summary>El reloj del nivel, sin escalones entre un movimiento y otro.</summary>
+    public float SmoothClock => LevelClock + (State == Mode.Play ? Mathf.Clamp01(acc) : 0);
+
     void LateUpdate()
     {
         bool show = (State == Mode.Play || State == Mode.Pause) && W != null;
         cam.enabled = true; cam.cullingMask = show ? ~0 : 0;
-        if (!show) return;
+        Target(show); if (!show) return;
         // la cámara va entre el movimiento anterior y el actual, para que no dé tirones
         float k = State == Mode.Play ? Mathf.Clamp01(acc) : 1, a = Ang, p = Pitch;
         if (Underwater) { a += Sin(Clock * 3) * 8; p += Sin(Clock * 4 + 600) * 1.2f; }
         cam.transform.position = World.Pos(Mathf.Lerp(oldX, X, k), Mathf.Lerp(oldY, Y, k), Mathf.Lerp(oldZ, Z, k));
         float yaw = 90 + a * 360 / 2048;
         cam.transform.rotation = Quaternion.Euler(-p, yaw, 0); cam.fieldOfView = 60;
-        view.Draw(cam, yaw, Clock);
+        view.Draw(this, cam, yaw, Clock, k);
     }
 
     void OnGUI() { if (Event.current.type == EventType.Repaint) hud.Draw(); }
 
     void Tick()
     {
-        LevelClock++;
+        LevelClock++; foreach (var s in W.Sprites) { s.OldX = s.X; s.OldY = s.Y; s.OldZ = s.Z; s.Seen = true; }
         PlayerTick();
         Doors(); EnemiesTick(); Projectiles(); Effects(); Pickups(); ReloadTick();
         if (Health > 0) CheckSecret();
@@ -191,7 +201,7 @@ public sealed partial class Game : MonoBehaviour
     void Complete()
     {
         Bonus = Mathf.Max(0, (480 - LevelClock / Tps) * 5); KillBonus = Kills >= NumEnemies ? 500 : 0;
-        AddScore(Bonus + KillBonus); if (Lives < 7) Lives++;
+        AddScore(Bonus + KillBonus);
         sfx.StopLevel(); State = Mode.Complete; Lock(false);
     }
 
@@ -235,8 +245,9 @@ public sealed partial class Game : MonoBehaviour
             var s = W.Sectors[k]; float open = s.Floor - s.Hitag * 16;
             if (s.Lotag == 1)
             {
-                if (s.Ceil != open) sfx.Play("DOOR");
-                MoveDoor(k, open, 256); doorTime[k] = Tps * 4; return;
+                float goal = doorVel[k] > 0 ? doorGoal[k] : s.Ceil;         // abierta o abriéndose: insistir no repite el sonido
+                if (goal != open) { sfx.Play("DOOR"); MoveDoor(k, open, 256); }
+                doorTime[k] = Tps * 4; return;
             }
             if (s.Lotag == 2)
             {

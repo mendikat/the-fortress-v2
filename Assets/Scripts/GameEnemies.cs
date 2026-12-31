@@ -71,8 +71,8 @@ public sealed partial class Game
 
     // todos los que disparan pueden fallar, también de cerca
     bool Roll(float d, float b, float div, float lo) => R(256) < Mathf.Max(b - d / div, lo);
-    // la mitad de los proyectiles salen bien dirigidos; la otra mitad, claramente a un lado
-    float WildAim(int side) => R(2) == 0 ? R(32) - 16 : (side + R(110)) * (R(2) == 0 ? 1 : -1);
+    // tres de cada cinco proyectiles salen bien dirigidos; los otros, claramente a un lado
+    float WildAim(int side) => R(5) < 3 ? R(32) - 16 : (side + R(110)) * (R(2) == 0 ? 1 : -1);
 
     void EnemyRocket(Spr s, float a, float ahead, float up, float speed, int rep, float d)
     {
@@ -86,10 +86,10 @@ public sealed partial class Game
         sfx.At(eSound[s.Type], s.X, s.Y, s.Z);
         switch (s.Type)
         {
-            case Jailer: if (Roll(d, 140, 25, 12)) HurtPlayer(5 + R(6)); break;
-            case Guard: if (Roll(d, 140, 25, 10)) HurtPlayer(4 + R(4)); break;
-            case Soldier: if (Roll(d, 150, 25, 8)) for (int k = 0; k < 6; k++) if (Roll(d, 170, 20, 30)) HurtPlayer(3 + R(3)); break;
-            case Gunner: if (Roll(d, 90, 30, 6)) HurtPlayer(3 + R(3)); break;
+            case Jailer: if (Roll(d, 160, 28, 16)) HurtPlayer(5 + R(6)); break;
+            case Guard: if (Roll(d, 160, 28, 14)) HurtPlayer(4 + R(4)); break;
+            case Soldier: if (Roll(d, 170, 28, 12)) for (int k = 0; k < 6; k++) if (Roll(d, 180, 22, 36)) HurtPlayer(3 + R(3)); break;
+            case Gunner: if (Roll(d, 105, 33, 9)) HurtPlayer(3 + R(3)); break;
             case Captain: EnemyRocket(s, ToMe(s) + WildAim(90), 190, 400, 40, 24, d); break;
             case Lord:
                 if (s.Burst == 8 || s.Burst == 3)
@@ -97,7 +97,7 @@ public sealed partial class Game
                     float off = WildAim(150); sfx.At("ROCKET", s.X, s.Y, s.Z);
                     for (int k = -1; k <= 1; k++) EnemyRocket(s, ToMe(s) + k * 70 + off, 260, 560, 44, 30, d);
                 }
-                else if (Roll(d, 130, 30, 14)) HurtPlayer(4 + R(4));
+                else if (Roll(d, 145, 33, 18)) HurtPlayer(4 + R(4));
                 break;
             case Bomber:
                 float w = WildAim(90), a = ToMe(s) + w, sz = s.Z - 400 * 16; const float t = 35;      // vuela unos 35 movimientos

@@ -6,7 +6,7 @@ Un juego de acción en primera persona con aspecto de los años 90. Empiezas pre
 
 ## Objetivo del proyecto
 
-Esta es la versión en Unity de [The Fortress](https://github.com/mendikat/the-fortress), un juego para MS-DOS hecho sobre el motor Build de Ken Silverman. Busca llevar el mismo juego a Windows, sin emulador, y conservar su aspecto y su forma de jugar. Para ello lee directamente los mapas, dibujos, paleta y sonidos del original.
+Esta es la versión en Unity de [The Fortress](https://github.com/mendikat/the-fortress), un juego para MS-DOS hecho sobre el motor Build de Ken Silverman. Busca llevar el mismo juego a Windows, sin emulador, y conservar su forma de jugar y, si se quiere, también su aspecto original. Para ello lee directamente los mapas, dibujos, paleta y sonidos del original.
 
 Está en desarrollo.
 
@@ -15,6 +15,7 @@ Está en desarrollo.
 - Siete tipos de enemigos y un jefe final.
 - Zonas inundadas para nadar y bucear, con oxígeno limitado y pirañas.
 - Cinco ranuras para guardar la partida y tabla con los ocho mejores récords.
+- Dos aspectos, que se cambian desde el menú: gráficos mejorados o los del juego de MS-DOS.
 - Volumen, sensibilidad del ratón y dos juegos de teclas: estándar y clásicas.
 
 ## Galería
@@ -22,6 +23,8 @@ Está en desarrollo.
 ![Menú principal](docs/capturas/menu.png)
 
 ### Los niveles
+
+Con los gráficos mejorados:
 
 | | |
 |:---:|:---:|
@@ -42,7 +45,8 @@ Está en desarrollo.
 | | |
 |:---:|:---:|
 | ![Ametralladora](docs/capturas/ametralladora.png)<br>Ametralladora | ![Rayo tesla](docs/capturas/tesla.png)<br>Rayo tesla |
-| ![Zona inundada](docs/capturas/agua.png)<br>Zona inundada | ![Nivel superado](docs/capturas/nivel-superado.png)<br>Nivel superado |
+| ![Bazoka](docs/capturas/explosion.png)<br>Bazoka | ![Zona inundada](docs/capturas/agua.png)<br>Zona inundada |
+| ![Nivel superado](docs/capturas/nivel-superado.png)<br>Nivel superado | ![Gráficos clásicos](docs/capturas/clasicos.png)<br>El nivel 2 con los gráficos clásicos |
 
 ## Instalar
 
@@ -110,6 +114,13 @@ Las teclas se eligen en el menú, en *Sensibilidad y teclas*. Las clásicas son 
 
 Los menús van con las flechas, Intro y Esc, o con el ratón.
 
+### Gráficos
+
+En el menú principal y en el de pausa, *Gráficos* cambia entre dos aspectos en cualquier momento:
+
+- **Mejorados:** dibujos a cuatro veces la resolución y en color real, paredes con relieve, luces con sombras, luna en los exteriores, agua con reflejos y resplandor del fuego. Necesitan una tarjeta gráfica con DirectX 11.
+- **Clásicos:** la paleta de 256 colores y los píxeles del juego de MS-DOS.
+
 ### Armas
 
 Empiezas con el cuchillo y la ballesta. Las demás hay que encontrarlas.
@@ -133,7 +144,7 @@ Empiezas con el cuchillo y la ballesta. Las demás hay que encontrarlas.
 - La dinamita también te hiere a ti: lánzala y aléjate.
 - Desconfía de algunas paredes: puede haber una zona secreta detrás.
 - El doblador duplica el daño y la cadencia durante 30 segundos.
-- Tienes tres vidas. Ganas otra al superar un nivel y cada 10 000 puntos.
+- Tienes tres vidas. Ganas otra cada 10 000 puntos, pero no en los niveles en los que uses el ratón. Superar un nivel no da vidas.
 - Hay puntos extra por acabar un nivel en menos de ocho minutos y por eliminar a todos los enemigos.
 
 ## Estructura del proyecto
@@ -142,11 +153,13 @@ Empiezas con el cuchillo y la ballesta. Las demás hay que encontrarlas.
 |---|---|
 | `Assets/Scripts/` | El código del juego |
 | `Assets/Editor/` | El menú de compilación |
-| `Assets/Resources/` | Los sombreadores del mundo y del cielo |
+| `Assets/Resources/` | Los sombreadores; los que acaban en `HD` son los de los gráficos mejorados |
 | `Assets/StreamingAssets/fort/` | Mapas, dibujos, paleta y sonidos de la versión de MS-DOS |
+| `Assets/StreamingAssets/hd/` | Los dibujos en alta resolución, en un solo fichero |
+| `tools/arte-hd/` | El programa que genera ese fichero (necesita el SDK de .NET 10): `dotnet run -c Release` |
 | `docs/capturas/` | Las imágenes de este documento |
 
-Si cambian los recursos del juego de MS-DOS, copia los nuevos ficheros de su carpeta `run/` a `Assets/StreamingAssets/fort/`. Si además cambian los números de las teselas, hay que actualizar `Assets/Scripts/Tiles.cs` a partir de `game/TILES.H`.
+Si cambian los recursos del juego de MS-DOS, copia los nuevos ficheros de su carpeta `run/` a `Assets/StreamingAssets/fort/`. Si además cambian los números de las teselas, hay que actualizar `Assets/Scripts/Tiles.cs` a partir de `game/TILES.H` y volver a generar los dibujos en alta resolución; mientras no coincidan, el juego usa los gráficos clásicos.
 
 ## Créditos y licencia
 

@@ -23,16 +23,27 @@ public sealed partial class Game
     public void Jump() => jumpReq = true;
     public void PressUse() { if (Health > 0) Use(); Flush(); }
 
+    // quien juega un nivel con el ratón no gana en él vidas extra; un roce de la mesa (menos de unos 20 grados en total) no cuenta
+    public bool UsedMouse;
+    float mouseMoved;
+    public void NoteMouse(float moved, bool pressed)
+    {
+        mouseMoved += moved;
+        if (pressed || mouseMoved > 120) UsedMouse = true;
+    }
+
     void FrameInput()
     {
         if (Scripted) return;
         float m = Options.MouseScale;
-        Look(Input.GetKey, Time.deltaTime, Input.GetAxisRaw("Mouse X") * 11 * m, Input.GetAxisRaw("Mouse Y") * 2 * m);
+        float mx = Input.GetAxisRaw("Mouse X") * 11 * m, my = Input.GetAxisRaw("Mouse Y") * 2 * m;
+        Look(Input.GetKey, Time.deltaTime, mx, my);
         if (!Input.GetMouseButton(0)) waitFire = false;            // el clic del menú no dispara
         K = ReadKeys(Input.GetKey, Input.GetMouseButton(0) && !waitFire);
         if (Input.GetKeyDown(JumpKey)) jumpReq = true;
         if (Input.GetKeyDown(KeyCode.CapsLock)) { runLock = !runLock; Say(runLock ? "CORRER: SIEMPRE" : "CORRER: CON MAYÚSCULAS"); }
         if (Health <= 0) return;
+        NoteMouse(Mathf.Abs(mx) + Mathf.Abs(my) * 2048 / 360, (Input.GetMouseButton(0) && !waitFire) || Input.GetMouseButtonDown(1) || Input.mouseScrollDelta.y != 0);
         if (UseKey(Input.GetKeyDown) || Input.GetMouseButtonDown(1)) PressUse();
         if (Input.GetKeyDown(KeyCode.R)) StartReload();
         for (int i = 0; i < 9; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) Select(slotWeap[i + 1]);

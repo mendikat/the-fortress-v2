@@ -5,7 +5,8 @@ using System.IO;
 using UnityEngine;
 
 /// <summary>Prueba automática: Fortress.exe -prueba carpeta. Juega trozos del nivel 1 y guarda capturas y un informe.
-/// Con -solo capturas rehace las imágenes de docs/capturas, cada una con un arma. Con -solo menus, -solo juego o -solo niveles hace solo esa parte (así pueden ir varias a la vez).</summary>
+/// Con -solo capturas rehace las imágenes de docs/capturas, cada una con un arma. Con -solo menus, -solo juego o -solo niveles hace solo esa parte (así pueden ir varias a la vez).
+/// Con -solo ritmo mide los milisegundos por fotograma de cada nivel. -clasicos: todo con los gráficos del juego de DOS.</summary>
 public sealed class AutoTest : MonoBehaviour
 {
     Game g; string dir; StreamWriter log; int shots;
@@ -13,6 +14,7 @@ public sealed class AutoTest : MonoBehaviour
     void Awake()                                // con las opciones de fábrica y sin tocar las del jugador ni sus partidas
     {
         Options.Persist = false; Options.Effects = Options.Music = Options.MaxVol; Options.Sens = Options.DefSens; Options.Classic = false; Options.Records.Clear();
+        Options.Hd = Array.IndexOf(Environment.GetCommandLineArgs(), "-clasicos") < 0;
     }
 
     void Log(string s) { log.WriteLine(s); log.Flush(); }
@@ -42,6 +44,26 @@ public sealed class AutoTest : MonoBehaviour
         x = y = 0; return false;
     }
 
+    /// <summary>Anda y dispara contra cada mueble desde los cuatro lados: ni se entra en su caja ni la cruza un disparo.</summary>
+    void Boxes(int level)
+    {
+        int all = 0, bad = 0, sides = 0; string which = "";
+        foreach (var s in g.W.Sprites)
+        {
+            if (s.Stat != Stat.Decor && s.Stat != Stat.Chest || World.BoxOf(s.Pic).w == 0) continue;
+            all++;
+            foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            {
+                float b = dx != 0 ? s.BoxX : s.BoxY, d = b + 140, x = s.X - dx * d, y = s.Y - dy * d, feet = s.Z, z = s.Z - s.Height / 2; int k = g.W.SectAt(x, y);
+                if (k < 0 || g.W.Sectors[k].Floor != g.W.Sectors[s.Sect].Floor || !g.W.CanSee(x, y, z, s.X, s.Y, z)) continue;       // ese lado da a una pared
+                sides++; float x0 = x, y0 = y; g.W.Move(ref x, ref y, dx * d, dy * d, 100, feet, feet - 240 * 16, 96 * 16);
+                bool stop = Mathf.Max(Mathf.Abs(x - s.X), Mathf.Abs(y - s.Y)) > b + 60, shot = g.W.Ray(x0, y0, z, dx, dy, 0, 2000, true).Dist < 160;
+                if (!stop || !shot) { bad++; which += $" {s.Pic}{(stop ? "" : " se atraviesa")}{(shot ? "" : " no para el disparo")}"; }
+            }
+        }
+        Check($"nivel {level + 1}: cajas de los objetos", bad == 0 && sides > 0, $"{all} objetos, {sides} lados probados{which}");
+    }
+
     /// <summary>Recorre el mapa celda a celda con los choques del juego (andando, saltando y nadando, con las puertas abiertas).</summary>
     void Reach(int level)
     {
@@ -67,6 +89,9 @@ public sealed class AutoTest : MonoBehaviour
         }
         int got = 0, all = 0;
         foreach (var s in w.Sprites) if (s.Stat == Stat.Chest) { all++; foreach (int c in seen) if (Mathf.Abs((c % w.W + .5f) * C - s.X) + Mathf.Abs((c / w.W + .5f) * C - s.Y) < 300) { got++; break; } }
+        int things = 0, near = 0;                      // munición, armas y pociones, aunque la caja de un mueble quede cerca
+        foreach (var s in w.Sprites) if (s.Stat == Stat.Pickup) { things++; foreach (int c in seen) if (Mathf.Abs((c % w.W + .5f) * C - s.X) < 200 && Mathf.Abs((c / w.W + .5f) * C - s.Y) < 200) { near++; break; } }
+        Log($"      objetos para coger al alcance: {near} de {things}"); Boxes(level);
         Check($"nivel {level + 1}: se llega a todo", got == all && exit, $"{got} de {all} cofres, salida {(exit ? "sí" : "no")}, {seen.Count} celdas");
     }
 
@@ -81,6 +106,7 @@ public sealed class AutoTest : MonoBehaviour
         if (only == "" || only == "juego") yield return Play();
         if (only == "" || only == "niveles") yield return Levels();
         if (only == "capturas") yield return Gallery();
+        if (only == "ritmo") yield return Pace();
         Log("FIN"); Application.Quit();
     }
 
@@ -121,26 +147,27 @@ public sealed class AutoTest : MonoBehaviour
         float up = g.Pitch; held.Clear(); held.Add(KeyCode.Home); g.Look(k, 0.025f, 0, 0); Check("girar y mirar con las clásicas", turned < 500 && up > 20 && g.Pitch == 0, $"ángulo {turned:0}, mirada {up:0}");
         Go(Ok); Check("volver a estándar", !Options.Classic); Go(Down, Ok);
 
-        Go(Down, Ok); Check("abrir récords", g.Menu == Game.Page.Records); yield return Shot("menu-records-vacio"); Go(Ok, Up);
+        bool hd = Hd.On; Go(Down, Ok); Check("cambiar de gráficos", Hd.On != hd || !Hd.Available); yield return Shot("menu-graficos"); Go(Right); Check("y volver", Hd.On == hd);
+        Go(Down, Ok); Check("abrir récords", g.Menu == Game.Page.Records); yield return Shot("menu-records-vacio"); Go(Ok, Up, Up);
         Go(Up, Up, Up, Ok); yield return Shot("menu-cargar-vacio"); Go(Ok); Check("una ranura vacía no se carga", g.State == Game.Mode.Title && g.Menu == Game.Page.Load); Go(Esc);
         Go(Up, Ok); Check("empezar desde el menú", g.State == Game.Mode.Play && g.Menu == Game.Page.None);
         yield return Listen(2); Check("suena la música en el nivel", loud > 0.005f, $"{loud:0.000}");
 
         // guardar, estropearlo todo y cargar
-        g.NewGame(1); g.AllWeapons(); var w = g.W; var chest = w.Sprites.Find(s => s.Stat == Stat.Chest); chest.Stat = Stat.Decor; chest.Pic = T.CHEST_OPEN; g.Pieces = 1; g.Score = 777;
+        g.NewGame(1); g.AllWeapons(); var w = g.W; var chest = w.Sprites.Find(s => s.Stat == Stat.Chest); chest.Stat = Stat.Decor; chest.Pic = T.CHEST_OPEN; g.Pieces = 1; g.Score = 777; g.NoteMouse(0, true);
         foreach (var e in w.Sprites) if (e.Stat == Stat.Enemy) e.Timer = 100000;
         yield return Ticks(30); g.PauseGame(); yield return Shot("menu-pausa");
         float x = g.X, y = g.Y, ang = g.Ang; int n = w.Sprites.Count, clock = g.LevelClock, foes = w.Sprites.FindAll(s => s.Stat == Stat.Enemy).Count;
         Go(Down, Ok, Down, Ok); Check("guardar", g.State == Game.Mode.Play && File.Exists(Path.Combine(Game.SaveDir, "fort2.sav")));
         g.NewGame(4); yield return Ticks(20); g.PauseGame(); Go(Down, Down, Ok); yield return Shot("menu-cargar"); Go(Down, Ok);
-        w = g.W; Check("cargar", g.State == Game.Mode.Play && g.Level == 1 && Mathf.Abs(g.X - x) + Mathf.Abs(g.Y - y) < 1 && g.Ang == ang && g.Score == 777 && g.Pieces == 1 && g.LevelClock == clock && g.Have[Game.Tesla]
+        w = g.W; Check("cargar", g.State == Game.Mode.Play && g.Level == 1 && Mathf.Abs(g.X - x) + Mathf.Abs(g.Y - y) < 1 && g.Ang == ang && g.Score == 777 && g.Pieces == 1 && g.LevelClock == clock && g.UsedMouse && g.Have[Game.Tesla]
             && w.Sprites.Count == n && w.Sprites.FindAll(s => s.Stat == Stat.Enemy).Count == foes && w.Sprites.FindAll(s => s.Stat == Stat.Chest).Count == 3, $"nivel {g.Level + 1}, puntos {g.Score}, {w.Sprites.Count} objetos de {n}, {foes} enemigos");
         yield return Ticks(20); yield return Shot("partida-cargada");
-        g.PauseGame(); Go(Down, Down, Down, Down, Down, Ok); Check("modo desarrollador", g.DevMode); yield return Shot("menu-desarrollador"); Go(Ok); Go(Down, Ok); Check("abandonar", g.State == Game.Mode.Title && g.Menu == Game.Page.Main && Options.Record == 777);
+        g.PauseGame(); Go(Down, Down, Down, Down, Down, Down, Ok); Check("modo desarrollador", g.DevMode); yield return Shot("menu-desarrollador"); Go(Ok); Go(Down, Ok); Check("abandonar", g.State == Game.Mode.Title && g.Menu == Game.Page.Main && Options.Record == 777);
         Go(Down, Down, Ok, Down, Down, Ok); Check("guardar desde el menú principal", g.Menu == Game.Page.Main && File.Exists(Path.Combine(Game.SaveDir, "fort3.sav")));
         for (int i = 1; i <= 9; i++) Options.AddRecord(i * 200, i % 8);
         var rec = Options.Records; Check("tabla de récords", rec.Count == Options.MaxRecords && rec[0].score == 1800 && rec[5].score == 800 && rec[6].score == 777 && rec[7].score == 600, string.Join(" ", rec.ConvertAll(r => r.score)));
-        Go(Down, Down, Down, Ok); yield return Shot("menu-records"); Go(Ok); yield return Shot("menu-guardada");
+        Go(Down, Down, Down, Down, Ok); yield return Shot("menu-records"); Go(Ok); yield return Shot("menu-guardada");
 
         // el final, a saltos
         g.StartEnding(); yield return Listen(2); Check("suena la canción del final", loud > 0.002f, $"{loud:0.000}");
@@ -173,6 +200,8 @@ public sealed class AutoTest : MonoBehaviour
         {
             g.NewGame(); yield return Ticks(16); Arm(weapon); g.MessageUntil = 0; g.K.Fire = true; yield return Ticks(3); yield return Picture(name); g.K = default;
         }
+        g.NewGame(2); yield return Ticks(16); Arm(Game.Bazooka); g.Ang += 110; g.MessageUntil = 0; g.K.Fire = true; yield return Ticks(3); g.K = default;
+        for (int i = 0; i < 400 && !g.W.Sprites.Exists(s => s.Pic == T.EXPLO2); i++) { g.Health = 100; yield return null; } yield return Picture("explosion");
         g.NewGame(); var w = g.W; int exit = Array.FindIndex(w.Sectors, s => s.Lotag == 3);
         for (int i = 0; i < w.W * w.H; i++) if (w.CellSect(i % w.W, i / w.W) == exit) { Go((i % w.W + .5f) * 256, (i / w.W + .5f) * 256, 0); break; }
         yield return Ticks(4); yield return Picture("nivel-superado");
@@ -217,7 +246,7 @@ public sealed class AutoTest : MonoBehaviour
             if (e.Type == Game.Piranha || seen.Contains(e.Type) || !Near(e, 620, out float ex, out float ey)) continue;
             seen.Add(e.Type); e.Timer = 100000; Go(ex, ey, Face(e.X - ex, e.Y - ey)); yield return Shot("enemigo-" + e.Type);
             g.Pitch = -Mathf.Atan2(e.Z - e.Height * .5f - g.Z, 16 * Mathf.Sqrt((e.X - g.X) * (e.X - g.X) + (e.Y - g.Y) * (e.Y - g.Y))) * Mathf.Rad2Deg;
-            int hp = e.Hp; g.Mag[1] = 8; int mag = 8; g.FireTime = g.ReloadTime = g.Raise = 0; g.Ang = Face(e.X - g.X, e.Y - g.Y); var ray = w.Ray(g.X, g.Y, g.Z, Mathf.Cos(g.Ang * Mathf.PI / 1024), Mathf.Sin(g.Ang * Mathf.PI / 1024), -Mathf.Tan(g.Pitch * Mathf.Deg2Rad) * 16, 60000, true);
+            int hp = e.Hp; g.Weapon = Game.XBow; g.Mag[1] = 8; int mag = 8; g.FireTime = g.ReloadTime = g.Raise = 0; g.Ang = Face(e.X - g.X, e.Y - g.Y); var ray = w.Ray(g.X, g.Y, g.Z, Mathf.Cos(g.Ang * Mathf.PI / 1024), Mathf.Sin(g.Ang * Mathf.PI / 1024), -Mathf.Tan(g.Pitch * Mathf.Deg2Rad) * 16, 60000, true);
             string what = ray.Sprite == e ? "él" : ray.Sprite != null ? $"otro objeto (tesela {ray.Sprite.Pic}, {ray.Sprite.Stat})" : "la pared";
             g.K.Fire = true; yield return Ticks(3); g.K = default;
             Check($"disparar al enemigo {e.Type}", ray.Sprite == e ? e.Hp < hp : e.Hp == hp, $"vida {hp} -> {e.Hp}, delante está {what} a {ray.Dist:0}, flechas gastadas {mag - g.Mag[1]}"); e.Timer = 0; yield return Ticks(30);
@@ -267,8 +296,29 @@ public sealed class AutoTest : MonoBehaviour
         int gate = Array.FindIndex(w.Sectors, s => s.Lotag == 2), exit = Array.FindIndex(w.Sectors, s => s.Lotag == 3);
         g.AllWeapons(); foreach (var s in w.Sprites.FindAll(s => s.Stat == Stat.Chest)) { g.Health = 100; if (!Near(s, 420, out float sx, out float sy)) { Log("      cofre sin sitio en seco"); continue; } Go(sx, sy, Face(s.X - sx, s.Y - sy)); g.PressUse(); yield return Ticks(2); }
         Check("piezas", g.Pieces == 4, g.Pieces + " de 4"); Check("hay portón y salida", gate >= 0 && exit >= 0);
-        for (int i = 0; i < w.W * w.H; i++) if (w.CellSect(i % w.W, i / w.W) == exit) { Go((i % w.W + .5f) * 256, (i / w.W + .5f) * 256, 0); break; }
-        yield return Ticks(4); Check("acabar el nivel", g.State == Game.Mode.Complete); yield return Shot("nivel-superado");
+        void ToExit() { for (int i = 0; i < w.W * w.H; i++) if (w.CellSect(i % w.W, i / w.W) == exit) { Go((i % w.W + .5f) * 256, (i / w.W + .5f) * 256, 0); break; } }
+        int lives = g.Lives; ToExit();
+        yield return Ticks(4); Check("acabar el nivel", g.State == Game.Mode.Complete); Check("superar un nivel no da vidas", g.Lives == lives, $"{lives} -> {g.Lives}"); yield return Shot("nivel-superado");
+        g.NewGame(); w = g.W; g.Score = 9999; ToExit(); yield return Ticks(4); Check("sin ratón, vida extra por puntos", g.State == Game.Mode.Complete && !g.UsedMouse && g.Lives == 4, $"vidas {g.Lives}, puntos {g.Score}");
+
+        // con el ratón tampoco la hay por los 10 000 puntos
+        g.NewGame(); w = g.W; g.NoteMouse(50, false); Check("un roce del ratón no cuenta", !g.UsedMouse); g.NoteMouse(100, false); g.Score = 9999; ToExit();
+        yield return Ticks(4); Check("con ratón, sin vida extra", g.State == Game.Mode.Complete && g.UsedMouse && g.Score >= 10000 && g.Lives == 3, $"vidas {g.Lives}, puntos {g.Score}"); yield return Shot("nivel-superado-raton");
+    }
+
+    IEnumerator Pace()                          // milisegundos por fotograma, dando una vuelta desde varios sitios de cada nivel
+    {
+        QualitySettings.vSyncCount = 0; Log($"{SystemInfo.graphicsDeviceName}, {Screen.width}x{Screen.height}, mejorados: {Hd.On}");
+        for (int n = 0; n < 8; n++)
+        {
+            float load = Time.realtimeSinceStartup; g.NewGame(n); yield return null; yield return null; load = Time.realtimeSinceStartup - load; g.DevMode = true; float sum = 0, worst = 0; int frames = 0; var spots = g.W.Sprites.FindAll(s => s.Stat == Stat.Pickup || s.Stat == Stat.Chest);
+            for (int i = 0; i < 6; i++)
+            {
+                if (i > 0) { var s = spots[i * (spots.Count - 1) / 5]; Go(s.X, s.Y, 0); } yield return null; yield return null;
+                for (int k = 0; k < 24; k++) { g.Health = 100; g.Ang = k * 2048 / 24; yield return null; float d = Time.unscaledDeltaTime * 1000; sum += d; worst = Mathf.Max(worst, d); frames++; }
+            }
+            Log($"nivel {n + 1}: {sum / frames:0.0} ms de media, {worst:0.0} el peor, {load * 1000:0} ms en cargar"); g.DevMode = false;
+        }
     }
 
     IEnumerator Levels()

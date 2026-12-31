@@ -7,6 +7,7 @@
 /[Uu]ser[Ss]ettings/
 /[Mm]emoryCaptures/
 *.csproj
+!/tools/arte-hd/arte-hd.csproj
 *.sln
 *.slnx
 *.user

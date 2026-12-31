@@ -37,6 +37,8 @@ public sealed class LevelView
     readonly World w;
     readonly Builder fixedPart = new Builder(), moving = new Builder();
     public bool Dirty;
+    public HdView Hd;                      // null: los gráficos del juego de DOS
+    readonly Dictionary<Material, int> pics = new Dictionary<Material, int>();     // de qué tesela es cada material
     static Mesh quad;
     readonly MaterialPropertyBlock mpb = new MaterialPropertyBlock();
     static readonly int IdExtra = Shader.PropertyToID("_Extra"), IdBias = Shader.PropertyToID("_Bias");
@@ -54,7 +56,7 @@ public sealed class LevelView
             };
     }
 
-    public void Dispose() { Object.Destroy(fixedPart.Mesh); Object.Destroy(moving.Mesh); }
+    public void Dispose() { Hd?.Dispose(); Object.Destroy(fixedPart.Mesh); Object.Destroy(moving.Mesh); }
 
     // texturas a 8 unidades por píxel
     void WallQuad(Builder b, int pic, int shade, Wall p, Wall q, float top, float bottom, float zero)
@@ -62,13 +64,13 @@ public sealed class LevelView
         if (bottom <= top) return;
         var t = BuildData.Tiles[pic];
         float len = (Mathf.Abs(q.X - p.X) + Mathf.Abs(q.Y - p.Y)) / 8f / t.W, v0 = (top - zero) / 128 / t.H, v1 = (bottom - zero) / 128 / t.H;
-        b.Quad(BuildData.Mat(pic), shade, World.Pos(p.X, p.Y, top), World.Pos(q.X, q.Y, top), World.Pos(q.X, q.Y, bottom), World.Pos(p.X, p.Y, bottom),
+        pics[BuildData.Mat(pic)] = pic; b.Quad(BuildData.Mat(pic), shade, World.Pos(p.X, p.Y, top), World.Pos(q.X, q.Y, top), World.Pos(q.X, q.Y, bottom), World.Pos(p.X, p.Y, bottom),
             new Vector2(0, v0), new Vector2(len, v0), new Vector2(len, v1), new Vector2(0, v1));
     }
 
     void Flat(Builder b, Material m, int pic, int shade, int cx0, int cx1, int cy, float z)
     {
-        const int C = World.Cell; var t = BuildData.Tiles[pic];
+        pics[m] = m == BuildData.Sky() ? -1 : pic; const int C = World.Cell; var t = BuildData.Tiles[pic];
         float x0 = cx0 * C, x1 = cx1 * C, y0 = cy * C, y1 = y0 + C, ku = 1f / 8 / t.W, kv = 1f / 8 / t.H;
         b.Quad(m, shade, World.Pos(x0, y0, z), World.Pos(x1, y0, z), World.Pos(x1, y1, z), World.Pos(x0, y1, z),
             new Vector2(x0 * ku, y0 * kv), new Vector2(x1 * ku, y0 * kv), new Vector2(x1 * ku, y1 * kv), new Vector2(x0 * ku, y1 * kv));
@@ -108,9 +110,12 @@ public sealed class LevelView
         b.Finish();
     }
 
-    public void Draw(Camera cam, float yaw, long clock)
+    /// <summary>ahead: cuánto se ha avanzado hacia el movimiento siguiente (solo lo usan los gráficos mejorados).</summary>
+    public void Draw(Game g, Camera cam, float yaw, long clock, float ahead)
     {
-        if (Dirty) { Dirty = false; Build(moving, true); }
+        if (Dirty) { Dirty = false; Build(moving, true); Hd?.Refresh(); }
+        if (global::Hd.On != (Hd != null)) { Hd?.Dispose(); Hd = global::Hd.On ? new HdView(w) : null; }
+        if (Hd != null) { DrawHd(g, cam, yaw, clock, ahead); return; }
         foreach (var b in new[] { fixedPart, moving })
             for (int i = 0; i < b.Mats.Length; i++) Graphics.DrawMesh(b.Mesh, Matrix4x4.identity, b.Mats[i], 0, cam, i);
         var face = Quaternion.Euler(0, yaw, 0);
@@ -126,5 +131,36 @@ public sealed class LevelView
             mpb.SetFloat(IdExtra, s.Shade); mpb.SetFloat(IdBias, (s.Cstat & 48) != 0 ? -1 : 0);
             Graphics.DrawMesh(quad, Matrix4x4.TRS(pos, rot, new Vector3(sx, sy, 1)), BuildData.Mat(pic, (s.Cstat & 2) != 0), 0, cam, 0, mpb);
         }
+    }
+
+    static readonly int IdPivot = Shader.PropertyToID("_Pivot"), IdPlane = Shader.PropertyToID("_Plane");
+
+    void DrawHd(Game g, Camera cam, float yaw, long clock, float ahead)
+    {
+        Hd.Prepare(g, cam, Time.time);
+        foreach (var b in new[] { fixedPart, moving })
+            for (int i = 0; i < b.Mats.Length; i++) { int pic = pics[b.Mats[i]]; Graphics.DrawMesh(b.Mesh, Matrix4x4.identity, pic < 0 ? global::Hd.Sky : global::Hd.Mat(pic, false), 0, cam, i, null, false, false); }
+        var face = Quaternion.Euler(0, yaw, 0);
+        foreach (var s in w.Sprites)
+        {
+            if (s.Dead) continue;
+            int pic = BuildData.Anim(s.Pic, clock); var t = BuildData.Tiles[pic]; bool flat = (s.Cstat & 48) == 32, wall = (s.Cstat & 48) == 16, water = pic >= T.WATER && pic <= T.WATERS3;
+            float z = s.Rep / 4f * World.Scale, sx = t.W * z * ((s.Cstat & 4) != 0 ? -1 : 1), sy = t.H * z, x = s.X, y = s.Y, h = s.Z;
+            if (s.Seen && Mathf.Abs(s.X - s.OldX) + Mathf.Abs(s.Y - s.OldY) < 400) { x = Mathf.Lerp(s.OldX, x, ahead); y = Mathf.Lerp(s.OldY, y, ahead); h = Mathf.Lerp(s.OldZ, h, ahead); }      // entre dos movimientos, sin tirones
+            var pos = World.Pos(x, y, h); Quaternion rot;
+            if (flat) { rot = Quaternion.Euler(90, 0, 0); pos -= rot * new Vector3(0, sy / 2, 0); if (!water) pos.y += 0.006f; }
+            else if (wall) rot = Quaternion.Euler(0, s.Ang * 360 / 2048 - 90, 0);
+            else rot = face;
+            if (!flat && !wall && s.Stat == Stat.Effect)
+            {   // más cerca de la cámara y más pequeño en la misma proporción: se ve igual, pero la pared y el techo no lo cortan
+                if (pic >= T.EXPLO0 && pic <= T.EXPLO5 && s.Sect >= 0 && s.Sect < w.Sectors.Length && !w.Sectors[s.Sect].Sky) pos.y = Mathf.Min(pos.y, World.Pos(x, y, w.Sectors[s.Sect].Ceil).y - sy * 0.9f);
+                var eye = cam.transform.position; float k = Mathf.Max(0.5f, 1 - (pic >= T.EXPLO0 && pic <= T.EXPLO5 ? 1.2f : 0.25f) / Mathf.Max(0.1f, (pos - eye).magnitude));
+                pos = eye + (pos - eye) * k; sx *= k; sy *= k;
+            }
+            mpb.SetFloat(IdExtra, s.Shade); mpb.SetFloat(IdPlane, flat || wall ? 1 : 0); mpb.SetVector(IdPivot, flat || wall ? new Vector3(pos.x, -999, pos.z) : pos);
+            if (flat || water || !Decor3D.Draw(s, pic, cam, pos, z, face, quad)) Graphics.DrawMesh(quad, Matrix4x4.TRS(pos, rot, new Vector3(sx, sy, 1)), global::Hd.Mat(pic, (s.Cstat & 2) != 0), 0, cam, 0, mpb, false, false);
+            if (!flat && !wall && s.Stat != Stat.Effect && pic != T.ROCKET && !(pic >= T.TORCH && pic <= T.TORCH3)) Hd.Shadows(cam, quad, s, pos, pic, sx, sy);
+        }
+        Hd.Sparks(cam, Time.time);
     }
 }

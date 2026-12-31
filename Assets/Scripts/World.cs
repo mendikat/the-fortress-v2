@@ -24,9 +24,14 @@ public sealed class Spr
     public bool Dead;                      // borrado: sale de la lista al acabar el movimiento
     public int Hp, Timer, State, Cool, Type, Burst;       // enemigos, proyectiles y efectos
     public Spr Owner;
+    public float OldX, OldY, OldZ; public bool Seen;      // dónde estaba en el movimiento anterior
     public float Height => BuildData.Tiles[Pic].H * Rep * 4f;      // en z
     public float HalfWidth => BuildData.Tiles[Pic].W * Rep / 8f;
     public bool Face => (Cstat & 48) == 0;
+    public int Turn;                       // hacia dónde mira un mueble: 0 +x, 1 +y, 2 -x, 3 -y
+    public float SizeX, SizeY;             // media caja de un mueble en el mapa; 0: se usa Clip
+    public float BoxX => SizeX > 0 ? SizeX : Clip * 4 - 28;     // lo que choca, algo más estrecho que en Build
+    public float BoxY => SizeY > 0 ? SizeY : Clip * 4 - 28;
 }
 
 /// <summary>
@@ -97,6 +102,42 @@ public sealed class World
         for (int k = 0; k < Sectors.Length; k++)
             for (int i = Sectors[k].Wall0; i < Sectors[k].Wall0 + Sectors[k].Walls; i++)
                 if (Walls[i].NextSector >= 0 && (Walls[i].Cstat & 1) != 0) { barred.Add(k << 16 | Walls[i].NextSector); barred.Add(Walls[i].NextSector << 16 | k); }
+        Solidify();
+    }
+
+    /// <summary>Media caja de cada objeto, a lo ancho y a lo hondo, ajustada a su modelo; en árboles y maniquíes, la del tronco. 0: se atraviesa (hierbas, huesos, setas y lo que cuelga).</summary>
+    public static (int w, int d) BoxOf(int pic) => pic switch
+    {
+        T.CHEST or T.CHEST_OPEN => (116, 76), T.BARREL => (108, 108), T.D_TABLE => (232, 124), T.D_CAULDRON => (124, 124), T.D_SACKS => (156, 116), T.D_CRATE => (156, 156), T.D_STOOL => (64, 64), T.D_BED => (204, 120),
+        T.D_CANDLES => (60, 60), T.D_ANVIL => (124, 80), T.D_STATUE => (132, 114), T.D_COFFIN => (136, 68), T.D_CROSS => (100, 48), T.D_TREE => (92, 92), T.D_CART => (204, 116), T.D_ORE => (124, 124), T.D_STALAG => (112, 96),
+        T.D_HAY => (184, 160), T.D_URN => (78, 78), T.D_PEW => (232, 72), T.D_ALTAR => (244, 124), T.D_RACK => (248, 116), T.D_MAIDEN => (136, 132), T.D_DUMMY => (76, 76), _ => (0, 0)
+    };
+
+    float Free(Spr s, int q) => Ray(s.X, s.Y, s.Z - 24 * 16, q == 0 ? 1 : q == 2 ? -1 : 0, q == 1 ? 1 : q == 3 ? -1 : 0, 0, 2048, false).Dist;
+
+    /// <summary>Coloca los objetos y les da su caja, que para a quien anda y a los disparos. También tras cargar una partida, por si es de antes de que la tuvieran.</summary>
+    public void Solidify()
+    {
+        foreach (var s in Sprites)
+        {
+            if (s.Stat != Stat.Chest && s.Stat != Stat.Decor || !s.Face) continue;
+            var (w, d) = BoxOf(s.Pic); if (w == 0) continue;
+            // la espalda, a la pared más cercana; los bancos, hacia el altar
+            int back = 0; float best = float.MaxValue; for (int q = 0; q < 4; q++) { float f = Free(s, q); if (f < best - 1) { best = f; back = q; } }
+            s.Turn = (back + 2) & 3;
+            if (s.Pic == T.D_PEW)
+            {
+                Spr altar = null; float near = 16 * Cell; foreach (var o in Sprites) if (o.Pic == T.D_ALTAR) { float r = Mathf.Max(Mathf.Abs(o.X - s.X), Mathf.Abs(o.Y - s.Y)); if (r < near) { near = r; altar = o; } }
+                if (altar != null) { float ax = altar.X - s.X, ay = altar.Y - s.Y; s.Turn = Mathf.Abs(ax) > Mathf.Abs(ay) ? ax > 0 ? 0 : 2 : ay > 0 ? 1 : 3; }
+            }
+            bool along = (s.Turn & 1) == 0; s.SizeX = along ? d : w; s.SizeY = along ? w : d; s.Cstat |= 257;
+            for (int q = 0; q < 4; q++)                                                       // que no se meta en la pared: se aparta lo justo, si al otro lado hay sitio
+            {
+                float need = (q & 1) == 0 ? s.SizeX : s.SizeY, f = Free(s, q), over = need + 4 - f; if (over <= 0 || Free(s, (q + 2) & 3) < need + over) continue;
+                float nx = s.X + (q == 0 ? -over : q == 2 ? over : 0), ny = s.Y + (q == 1 ? -over : q == 3 ? over : 0); int k = SectAt(nx, ny);
+                if (k >= 0 && Sectors[k].Floor == Sectors[Mathf.Clamp(s.Sect, 0, Sectors.Length - 1)].Floor && Sectors[k].Lotag == Sectors[s.Sect].Lotag) { s.X = nx; s.Y = ny; s.Sect = k; }
+            }
+        }
     }
 
     public int CellSect(int cx, int cy) => cx < 0 || cy < 0 || cx >= W || cy >= H ? -1 : grid[cy * W + cx];
@@ -128,8 +169,7 @@ public sealed class World
         foreach (var s in Sprites)
         {
             if ((s.Cstat & 1) == 0 || s == self || s.Dead) continue;
-            float r = half + s.Clip * 4 - 28;                                              // un poco más estrecho que en Build
-            if (Mathf.Abs(x - s.X) >= r || Mathf.Abs(y - s.Y) >= r) continue;
+            if (Mathf.Abs(x - s.X) >= half + s.BoxX || Mathf.Abs(y - s.Y) >= half + s.BoxY) continue;
             float top = s.Z - s.Height;
             if (top >= feet - step || s.Z <= head) continue;                               // se pasa por encima o por debajo
             if ((x - s.X) * (x - s.X) + (y - s.Y) * (y - s.Y) >= (ox - s.X) * (ox - s.X) + (oy - s.Y) * (oy - s.Y)) continue;     // se aleja
@@ -169,8 +209,8 @@ public sealed class World
         foreach (var s in Sprites)
         {
             if ((s.Cstat & 1) == 0 || s == self || s.Dead) continue;
-            float r = half + s.Clip * 4 - 28, top = s.Z - s.Height;
-            if (Mathf.Abs(x - s.X) < r && Mathf.Abs(y - s.Y) < r && top >= feet - step && top < floor) { floor = top; on = s; }
+            float top = s.Z - s.Height;
+            if (Mathf.Abs(x - s.X) < half + s.BoxX && Mathf.Abs(y - s.Y) < half + s.BoxY && top >= feet - step && top < floor) { floor = top; on = s; }
         }
     }
 
@@ -204,6 +244,13 @@ public sealed class World
             foreach (var s in Sprites)
             {
                 if ((s.Cstat & 256) == 0 || s.Dead || !s.Face) continue;
+                if (s.Stat == Stat.Decor || s.Stat == Stat.Chest)                              // los objetos tienen volumen; los enemigos, el ancho del dibujo
+                {
+                    float near = 0, far = h.Dist;
+                    if (Slab(s.X - s.BoxX - x, s.X + s.BoxX - x, dx, ref near, ref far) && Slab(s.Y - s.BoxY - y, s.Y + s.BoxY - y, dy, ref near, ref far)
+                        && Slab(s.Z - s.Height - z, s.Z - z, slope, ref near, ref far) && near > 0) { h.Dist = near; h.Sprite = s; h.Any = true; }
+                    continue;
+                }
                 float px = s.X - x, py = s.Y - y, along = px * dx + py * dy;
                 if (along <= 0 || along >= h.Dist || Mathf.Abs(px * dy - py * dx) > s.HalfWidth) continue;
                 float zz = z + slope * along;
@@ -212,6 +259,14 @@ public sealed class World
             }
         h.X = x + dx * h.Dist; h.Y = y + dy * h.Dist; h.Z = z + slope * h.Dist; h.Sect = SectAt(h.X, h.Y);
         return h;
+    }
+
+    /// <summary>Recorta el tramo near..far del rayo a lo que cae entre a y b en un eje; falso si no queda nada.</summary>
+    static bool Slab(float a, float b, float d, ref float near, ref float far)
+    {
+        if (Mathf.Abs(d) < 1e-6f) return a < 0 && b > 0;
+        a /= d; b /= d;
+        near = Mathf.Max(near, Mathf.Min(a, b)); far = Mathf.Min(far, Mathf.Max(a, b)); return near < far;
     }
 
     public bool CanSee(float x0, float y0, float z0, float x1, float y1, float z1)

@@ -19,10 +19,17 @@ public sealed partial class Game
 
     public const int SliderX = 100, SliderW = 120;              // la barra de la sensibilidad, en el lienzo de 320x200
 
+    static string Graphic => "GRÁFICOS: " + (Hd.On ? "MEJORADOS" : "CLÁSICOS");
+    void ToggleGraphics()
+    {
+        if (!Hd.Available) { sfx.Play("LOCKED"); Warn("FALTA HD/ARTE.HD O DIRECTX 11"); return; }
+        Options.Hd = !Options.Hd; Options.Save();
+    }
+
     public string[] MenuItems => Menu switch
     {
-        Page.Main => new[] { "NUEVA PARTIDA", "CARGAR PARTIDA", "GUARDAR PARTIDA", "VOLUMEN", "SENSIBILIDAD Y TECLAS", "RÉCORDS", "SALIR" },
-        Page.Pause => new[] { "CONTINUAR", "GUARDAR PARTIDA", "CARGAR PARTIDA", "VOLUMEN", "SENSIBILIDAD Y TECLAS", "DESARROLLADOR: " + (DevMode ? "SÍ" : "NO"), "ABANDONAR" },
+        Page.Main => new[] { "NUEVA PARTIDA", "CARGAR PARTIDA", "GUARDAR PARTIDA", "VOLUMEN", "SENSIBILIDAD Y TECLAS", Graphic, "RÉCORDS", "SALIR" },
+        Page.Pause => new[] { "CONTINUAR", "GUARDAR PARTIDA", "CARGAR PARTIDA", "VOLUMEN", "SENSIBILIDAD Y TECLAS", Graphic, "DESARROLLADOR: " + (DevMode ? "SÍ" : "NO"), "ABANDONAR" },
         Page.Volume => new[] { "EFECTOS", "MÚSICA", "VOLVER" },
         Page.Controls => new[] { "SENSIBILIDAD", "TECLAS: " + (Options.Classic ? "CLÁSICAS" : "ESTÁNDAR"), "VOLVER" },
         Page.Records => new[] { "VOLVER" },
@@ -34,8 +41,8 @@ public sealed partial class Game
         Page.Main => "THE FORTRESS", Page.Pause => "PAUSA", Page.Volume => "VOLUMEN", Page.Controls => "CONTROLES", Page.Load => "CARGAR PARTIDA", Page.Records => "RÉCORDS", _ => "GUARDAR PARTIDA"
     };
     /// <summary>El borde de arriba de cada opción.</summary>
-    public int RowY(int i) => Menu switch { Page.Main => 57 + i * 15, Page.Records => 154, Page.Pause => 55 + i * 14, Page.Volume => 56 + i * 40, Page.Controls => i == 0 ? 54 : i == 1 ? 93 : 151, _ => 62 + i * 16 };
-    int RowH(int i) => Menu switch { Page.Main => 15, Page.Records => 14, Page.Pause => 14, Page.Volume => i < 2 ? 36 : 14, Page.Controls => i == 0 ? 36 : 14, _ => 16 };
+    public int RowY(int i) => Menu switch { Page.Main => 55 + i * 13, Page.Records => 154, Page.Pause => 52 + i * 13, Page.Volume => 56 + i * 40, Page.Controls => i == 0 ? 54 : i == 1 ? 93 : 151, _ => 62 + i * 16 };
+    int RowH(int i) => Menu switch { Page.Main => 13, Page.Records => 14, Page.Pause => 13, Page.Volume => i < 2 ? 36 : 14, Page.Controls => i == 0 ? 36 : 14, _ => 16 };
 
     public void Open(Page p)
     {
@@ -78,6 +85,7 @@ public sealed partial class Game
         if (Menu == Page.Volume && Sel < 2) SetVolume(Sel, (Sel == 0 ? Options.Effects : Options.Music) + d);
         else if (Menu == Page.Controls && Sel == 0) Options.Sens = Mathf.Clamp(Options.Sens + d, 1, Options.MaxSens);
         else if (Menu == Page.Controls && Sel == 1) Options.Classic = !Options.Classic;
+        else if ((Menu == Page.Main || Menu == Page.Pause) && Sel == 5) ToggleGraphics();
     }
 
     void SetVolume(int which, int v)
@@ -95,7 +103,7 @@ public sealed partial class Game
             case Page.Main:
                 if (Sel == 0) NewGame(); else if (Sel == 1) Open(Page.Load); 
                 else if (Sel == 2) { if (Suspended) Open(Page.Save); else { sfx.Play("LOCKED"); Warn("NO HAY NINGUNA PARTIDA EN CURSO"); } }
-                else if (Sel == 3) Open(Page.Volume); else if (Sel == 4) Open(Page.Controls); else if (Sel == 5) Open(Page.Records); else Application.Quit();
+                else if (Sel == 3) Open(Page.Volume); else if (Sel == 4) Open(Page.Controls); else if (Sel == 5) ToggleGraphics(); else if (Sel == 6) Open(Page.Records); else Application.Quit();
                 break;
             case Page.Pause:
                 if (Sel == 0) Resume();
@@ -103,7 +111,8 @@ public sealed partial class Game
                 else if (Sel == 2) Open(Page.Load);
                 else if (Sel == 3) Open(Page.Volume);
                 else if (Sel == 4) Open(Page.Controls);
-                else if (Sel == 5) ToggleDev();
+                else if (Sel == 5) ToggleGraphics();
+                else if (Sel == 6) ToggleDev();
                 else ToTitle();
                 break;
             case Page.Volume: if (Sel == 2) Back(); break;
