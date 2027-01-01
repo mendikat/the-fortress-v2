@@ -338,7 +338,7 @@ public sealed class Hud
 
     static int Wave(long t) => Mathf.FloorToInt(2 * Mathf.Sin((t & 2047) * Mathf.PI / 1024) * 0.999f); // de -2 a 1
 
-    void BigText(int y, string s, bool lit, int shade, int bottom) // centrado; y: borde de arriba de las letras, sin contar el acento
+    void BigText(int y, string s, bool lit, int shade, int bottom, int mid = 160) // centrado; y: borde de arriba de las letras, sin contar el acento
     {
         int w = 0;
         foreach (char ch in s)
@@ -346,7 +346,7 @@ public sealed class Hud
             int c = BigChars.IndexOf(ch);
             w += c < 0 ? 6 : BuildData.Tiles[T.BIGFONT + c].W - 1;
         }
-        int x = 160 - w / 2;
+        int x = mid - w / 2;
         foreach (char ch in s)
         {
             int c = BigChars.IndexOf(ch);
@@ -375,8 +375,142 @@ public sealed class Hud
             "RE/AV PÁG: MIRAR   R: RECARGAR",
         };
 
+    /// <summary>El mapa del nivel, en grande, con su panel al lado.</summary>
+    void MapScreen(long t)
+    {
+        const int mid = 259;
+        var m = g.SeenMap;
+        var a = m.Area;
+        var b = g.MapBox;
+        var old = GUI.color;
+        bool here = g.SeenLevel == g.Level;
+        float k = b.height * uy / a.height, // lo que mide una celda en la pantalla
+            pulse = 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 5);
+        var box = new Rect(left + b.x * ux, b.y * uy, a.width * k, a.height * k);
+        Fill(new Rect(box.x - uy, box.y - uy, box.width + 2 * uy, box.height + 2 * uy), MiniMap.Frame);
+        Fill(box, new Color(0.03f, 0.035f, 0.055f));
+        GUI.color = Color.white;
+        float mw = g.SeenWorld.W,
+            mh = g.SeenWorld.H;
+        // el margen puede salirse del plano: se dibuja solo lo que hay
+        float u0 = Mathf.Max(a.xMin, 0),
+            u1 = Mathf.Min(a.xMax, mw),
+            v0 = Mathf.Max(a.yMin, 0),
+            v1 = Mathf.Min(a.yMax, mh);
+        GUI.DrawTextureWithTexCoords(
+            new Rect(box.x + (u0 - a.x) * k, box.y + (v0 - a.y) * k, (u1 - u0) * k, (v1 - v0) * k),
+            m.Tex,
+            Rect.MinMaxRect(u0 / mw, 1 - v1 / mh, u1 / mw, 1 - v0 / mh),
+            true
+        );
+        void Disc(Vector2 p, Texture tex, float r, Color c)
+        {
+            GUI.color = c;
+            GUI.DrawTexture(new Rect(p.x - r * uy, p.y - r * uy, 2 * r * uy, 2 * r * uy), tex, ScaleMode.ScaleToFit, true);
+        }
+        Vector2 At(float cx, float cy) => new Vector2(box.x + (cx - a.x) * k, box.y + (cy - a.y) * k);
+        Vector2 Key(int y) => new Vector2(left + (mid - 45) * ux, (y + 4) * uy);
+        void Chest(Vector2 p)
+        {
+            Disc(p, Halo, 6 * pulse, new Color(1, 0.75f, 0.2f, 0.75f));
+            Disc(p, Hd.Tex(T.PIECE), 3.6f, Color.white);
+        }
+        void Exit(Vector2 p)
+        {
+            Disc(p, Halo, 9 * pulse, new Color(1, 0.4f, 0.1f, 1));
+            Disc(p, Halo, 3, Color.white);
+        }
+        void Target(Vector2 p)
+        {
+            Disc(p, Halo, 7 * pulse, new Color(0.2f, 1, 0.9f, 0.8f));
+            Disc(p, MiniMap.Pin, 4, Color.white);
+        }
+        void Player(Vector2 p, float ang)
+        {
+            var was = GUI.matrix;
+            GUIUtility.RotateAroundPivot(ang * 360 / 2048, p);
+            Disc(p, MiniMap.Arrow, 4, Color.white);
+            GUI.matrix = was;
+        }
+        bool exit = g.DevMode || g.Pieces >= Game.NumPieces;
+        foreach (var s in g.SeenWorld.Sprites)
+            if (s.Stat == Stat.Chest && !s.Dead)
+                Chest(At(s.X / World.Cell, s.Y / World.Cell));
+        if (exit)
+            Exit(At(m.ExitX + 0.5f, m.ExitY + 0.5f));
+        if (g.TargetLevel == g.SeenLevel)
+            Target(At(g.TargetX, g.TargetY));
+        if (here)
+            Player(At(g.X / World.Cell, g.Y / World.Cell), g.Ang);
+        // la marca: una cruz con el centro libre
+        {
+            var p = At(g.MarkX, g.MarkY);
+            var c = new Color(0.3f, 1, 0.9f, pulse);
+            foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                Fill(
+                    new Rect(
+                        p.x + (dx * 4.5f - (dx != 0 ? 2.5f : 0.5f)) * uy,
+                        p.y + (dy * 4.5f - (dy != 0 ? 2.5f : 0.5f)) * uy,
+                        (dx != 0 ? 5 : 1) * uy,
+                        (dy != 0 ? 5 : 1) * uy
+                    ),
+                    c
+                );
+        }
+
+        float canvas = left;
+        left += (Game.MapMid - mid) * ux; // el panel, pegado a la derecha de la pantalla
+        BigText(12, g.MenuTitle, false, 3, 168, mid);
+        var name = Game.LevelNames[g.SeenLevel].Split(new[] { ": " }, StringSplitOptions.None);
+        Text(mid, 30, name[0], true, true);
+        int cut = name[1].Length > 18 ? name[1].LastIndexOf(' ', 18) : -1; // en dos líneas si no cabe
+        Text(mid, 41, cut < 0 ? name[1] : name[1].Substring(0, cut), false, true);
+        if (cut >= 0)
+            Text(mid, 50, name[1].Substring(cut + 1), false, true);
+        int row = 62;
+        if (here)
+        {
+            Player(Key(row), 0);
+            GUI.color = old;
+            Text(mid - 35, row, "TÚ", false, false);
+            row += 10;
+        }
+        Chest(Key(row));
+        GUI.color = old;
+        Text(mid - 35, row, here ? $"COFRES: {Game.NumPieces - g.Pieces}" : "COFRES", false, false);
+        row += 10;
+        if (exit)
+        {
+            Exit(Key(row));
+            GUI.color = old;
+            Text(mid - 35, row, "SALIDA", false, false);
+            row += 10;
+        }
+        if (g.TargetLevel == g.SeenLevel)
+        {
+            Target(Key(row));
+            GUI.color = old;
+            Text(mid - 35, row, "DESTINO", false, false);
+        }
+        GUI.color = old;
+        var items = g.MenuItems;
+        for (int i = 0; i < items.Length; i++)
+        {
+            bool on = i == g.Sel;
+            Text(mid, g.RowY(i), on || (g.DevMode && i == 0) ? $"< {items[i]} >" : items[i], on, true);
+        }
+        Text(mid, 148, "ELIGE EL SITIO CON", false, true);
+        Text(mid, 157, "UN CLIC O CON WASD", false, true);
+        left = canvas;
+    }
+
     void MenuScreen(long t, int bottom)
     {
+        if (g.Menu == Game.Page.Map)
+        {
+            MapScreen(t);
+            return;
+        }
         Pic(0, 0, T.MENUHOOD, 1, 1, bottom);
         for (int i = 0; i < 6; i++) // pavesas que suben despacio y se apagan
         {
@@ -421,7 +555,7 @@ public sealed class Hud
                 Text(160, 56 + i * 12, $"{i + 1}.  {r.score:000000}  NIVEL {r.level + 1}  {r.date}", i == 0, true);
             }
         }
-        if (g.Menu == Game.Page.Pause && sel == 5)
+        if (g.Menu == Game.Page.Pause && sel == 6)
             Text(160, 158, "TODAS LAS ARMAS E INVENCIBLE", false, true);
         if (g.Menu == Game.Page.Volume)
         {
@@ -664,6 +798,11 @@ public sealed class Hud
         {
             Mark(m.ExitX + 0.5f, m.ExitY + 0.5f, Halo, 9 * pulse, new Color(1, 0.4f, 0.1f, 1));
             Mark(m.ExitX + 0.5f, m.ExitY + 0.5f, Halo, 3, Color.white);
+        }
+        if (g.TargetLevel == g.Level)
+        {
+            Mark(g.TargetX, g.TargetY, Halo, 7 * pulse, new Color(0.2f, 1, 0.9f, 0.8f));
+            Mark(g.TargetX, g.TargetY, MiniMap.Pin, 4, Color.white);
         }
         var back = GUI.matrix;
         GUIUtility.RotateAroundPivot(g.Ang * 360 / 2048, mid);

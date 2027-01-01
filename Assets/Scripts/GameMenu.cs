@@ -15,6 +15,7 @@ public sealed partial class Game
         Load,
         Save,
         Records,
+        Map,
     }
 
     public enum Nav
@@ -70,6 +71,7 @@ public sealed partial class Game
             Page.Pause => new[]
             {
                 "CONTINUAR",
+                "MAPA",
                 "GUARDAR PARTIDA",
                 "CARGAR PARTIDA",
                 "VOLUMEN",
@@ -79,10 +81,15 @@ public sealed partial class Game
             },
             Page.Volume => new[] { "EFECTOS", "MÚSICA", "VOLVER" },
             Page.Controls => new[] { "SENSIBILIDAD", "TECLAS: " + (Options.Classic ? "CLÁSICAS" : "ESTÁNDAR"), "VOLVER" },
+            Page.Map => DevMode
+                ? new[] { "NIVEL " + (SeenLevel + 1), "TELETRANSPORTAR", TargetItem, "VOLVER" }
+                : new[] { TargetItem, "VOLVER" },
             Page.Records => new[] { "VOLVER" },
             Page.Load or Page.Save => Slots,
             _ => Array.Empty<string>(),
         };
+    string TargetItem => OnTarget ? "QUITAR DESTINO" : "FIJAR DESTINO";
+
     public string MenuTitle =>
         Menu switch
         {
@@ -92,6 +99,7 @@ public sealed partial class Game
             Page.Controls => "CONTROLES",
             Page.Load => "CARGAR PARTIDA",
             Page.Records => "RÉCORDS",
+            Page.Map => "MAPA",
             _ => "GUARDAR PARTIDA",
         };
 
@@ -101,7 +109,8 @@ public sealed partial class Game
         {
             Page.Main => 55 + i * 15,
             Page.Records => 154,
-            Page.Pause => 52 + i * 15,
+            Page.Pause => 51 + i * 13,
+            Page.Map => (DevMode ? 105 : 116) + i * 10,
             Page.Volume => 56 + i * 40,
             Page.Controls => i == 0 ? 54
             : i == 1 ? 93
@@ -114,7 +123,8 @@ public sealed partial class Game
         {
             Page.Main => 15,
             Page.Records => 14,
-            Page.Pause => 15,
+            Page.Pause => 13,
+            Page.Map => 10,
             Page.Volume => i < 2 ? 36 : 14,
             Page.Controls => i == 0 ? 36 : 14,
             _ => 16,
@@ -132,12 +142,15 @@ public sealed partial class Game
         if (p == Page.Load || p == Page.Save)
             for (int i = 0; i < NumSlots; i++)
                 Slots[i] = SlotText(i);
+        if (p == Page.Map)
+            SeeLevel(Level);
     }
 
     void Back()
     {
         if (Menu == Page.Volume || Menu == Page.Controls)
             Options.Save();
+        DropSeen();
         if (preview)
         {
             preview = false;
@@ -157,6 +170,7 @@ public sealed partial class Game
 
     void CloseMenu()
     {
+        DropSeen();
         Menu = Page.None;
         back.Clear();
         dragging = false;
@@ -214,6 +228,8 @@ public sealed partial class Game
             Options.Sens = Mathf.Clamp(Options.Sens + d, 1, Options.MaxSens);
         else if (Menu == Page.Controls && Sel == 1)
             Options.Classic = !Options.Classic;
+        else if (Menu == Page.Map && DevMode && Sel == 0)
+            SeeLevel((SeenLevel + d + files.Length) % files.Length);
     }
 
     void SetVolume(int which, int v)
@@ -268,6 +284,8 @@ public sealed partial class Game
                 if (Sel == 0)
                     Resume();
                 else if (Sel == 1)
+                    Open(Page.Map);
+                else if (Sel == 2)
                 {
                     if (Health > 0)
                         Open(Page.Save);
@@ -278,13 +296,13 @@ public sealed partial class Game
                         Say("NO SE PUEDE GUARDAR ESTANDO MUERTO");
                     }
                 }
-                else if (Sel == 2)
-                    Open(Page.Load);
                 else if (Sel == 3)
-                    Open(Page.Volume);
+                    Open(Page.Load);
                 else if (Sel == 4)
-                    Open(Page.Controls);
+                    Open(Page.Volume);
                 else if (Sel == 5)
+                    Open(Page.Controls);
+                else if (Sel == 6)
                     ToggleDev();
                 else
                     ToTitle();
@@ -301,6 +319,17 @@ public sealed partial class Game
                 break;
             case Page.Records:
                 Back();
+                break;
+            case Page.Map:
+                int item = DevMode ? Sel : Sel + 2;
+                if (item == 0)
+                    Change(1);
+                else if (item == 1)
+                    Teleport();
+                else if (item == 2)
+                    SetTarget();
+                else
+                    Back();
                 break;
             case Page.Save:
                 bool ok = SaveGame(Sel);
@@ -366,6 +395,8 @@ public sealed partial class Game
     {
         if (Scripted)
             return;
+        if (Menu == Page.Map)
+            MarkKeys();
         if (Down(KeyCode.UpArrow))
             Navigate(Nav.Up);
         else if (Down(KeyCode.DownArrow))
@@ -410,15 +441,24 @@ public sealed partial class Game
         {
             if (!moved && !click)
                 return;
+            if (Menu == Page.Map && click && MarkWith(x, y))
+                return;
+            float x0 = Menu == Page.Map ? MapMid - 59 : 60,
+                x1 = Menu == Page.Map ? MapMid + 59 : 260;
             int hit = -1;
             for (int i = 0; i < MenuItems.Length; i++)
-                if (x > 60 && x < 260 && y >= RowY(i) - 2 && y < RowY(i) - 2 + RowH(i))
+                if (x > x0 && x < x1 && y >= RowY(i) - 2 && y < RowY(i) - 2 + RowH(i))
                     hit = i;
             if (hit < 0)
                 return;
             Sel = hit;
             if (!click)
                 return;
+            if (Menu == Page.Map && DevMode && Sel == 0) // a cada lado, su flecha
+            {
+                Change(x < (x0 + x1) / 2 ? -1 : 1);
+                return;
+            }
             bool bar = (Menu == Page.Controls && Sel == 0) || (Menu == Page.Volume && Sel < 2);
             if (!bar)
             {

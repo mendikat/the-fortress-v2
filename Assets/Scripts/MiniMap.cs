@@ -12,6 +12,7 @@ public sealed class MiniMap
     static Texture2D arrow;
     public int ExitX,
         ExitY; // la sala de salida, en celdas
+    public readonly RectInt Area; // las celdas dibujadas, con una de margen
 
     public MiniMap(World world)
     {
@@ -20,6 +21,10 @@ public sealed class MiniMap
         int n = 0;
         float x = 0,
             y = 0;
+        int x0 = w.W,
+            y0 = w.H,
+            x1 = 0,
+            y1 = 0;
         for (int i = 0; i < px.Length; i++)
         {
             int cx = i % w.W,
@@ -52,7 +57,12 @@ public sealed class MiniMap
             if (edge && s.Lotag == 0)
                 c = new Color32((byte)(c.r + 50), (byte)(c.g + 50), (byte)(c.b + 50), 245);
             px[i] = c;
+            x0 = Mathf.Min(x0, cx);
+            y0 = Mathf.Min(y0, cy);
+            x1 = Mathf.Max(x1, cx);
+            y1 = Mathf.Max(y1, cy);
         }
+        Area = new RectInt(x0 - 1, y0 - 1, x1 - x0 + 3, y1 - y0 + 3);
         if (n > 0)
         {
             ExitX = (int)(x / n);
@@ -74,6 +84,34 @@ public sealed class MiniMap
             tex.SetPixels32(t);
             tex.Apply(false, true);
             return tex;
+        }
+    }
+
+    static Texture2D pin;
+
+    /// <summary>El rombo del destino, con el centro claro.</summary>
+    public static Texture2D Pin
+    {
+        get
+        {
+            if (pin != null)
+                return pin;
+            const int N = 32;
+            var p = new Color32[N * N];
+            for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                float d = Mathf.Abs(x + 0.5f - N / 2) + Mathf.Abs(y + 0.5f - N / 2);
+                p[y * N + x] =
+                    d < 5 ? new Color32(255, 255, 255, 255)
+                    : d < 12 ? new Color32(40, 225, 205, 255)
+                    : d < 16 ? new Color32(10, 30, 34, 255)
+                    : new Color32(0, 0, 0, 0);
+            }
+            pin = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            pin.SetPixels32(p);
+            pin.Apply();
+            return pin;
         }
     }
 

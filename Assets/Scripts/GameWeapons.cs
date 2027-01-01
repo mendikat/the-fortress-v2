@@ -251,8 +251,18 @@ public sealed partial class Game
             HurtEnemy(e, dmg);
             return;
         }
+        bool flesh = e != null && e.Stat == Stat.Corpse;
         if (!zap || (LevelClock & 3) == 0)
-            Spawn(h.X - dx * 32, h.Y - dy * 32, h.Z + (zap ? 256 : 128), zap ? T.ZAP0 : T.PUFF0, Stat.Effect, zap ? 28 : 20);
+            Spawn(
+                h.X - dx * 32,
+                h.Y - dy * 32,
+                h.Z + (zap ? 256 : 128),
+                zap ? T.ZAP0
+                    : flesh ? T.BLOOD0
+                    : T.PUFF0,
+                Stat.Effect,
+                zap ? 28 : 20
+            );
         if (Weapon == XBow)
             sfx.At("BOLTHIT", h.X, h.Y, h.Z);
         if (zap && (LevelClock & 7) == 0)
@@ -283,6 +293,11 @@ public sealed partial class Game
                 : hp[e.Type] * (40 + R(16)) / 100 + 1;
             HurtEnemy(e, DoubleTime > 0 ? d * 2 : d);
             return;
+        }
+        if (e != null && e.Stat == Stat.Corpse)
+        {
+            Spawn(h.X, h.Y, h.Z, T.BLOOD0, Stat.Effect, 20);
+            sfx.At("KNIFEHIT", h.X, h.Y, h.Z);
         }
         if (e != null)
             return;

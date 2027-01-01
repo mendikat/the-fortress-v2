@@ -7,6 +7,7 @@ using UnityEngine;
 /// <summary>Prueba automática: Fortress.exe -prueba carpeta. Juega trozos del nivel 1 y guarda capturas y un informe.
 /// Con -solo capturas rehace las imágenes de docs/capturas, cada una con un arma. Con -solo menus, -solo juego, -solo niveles, -solo poderes o -solo secretos
 /// hace solo esa parte (así pueden ir varias a la vez).
+/// Con -solo muertos, cómo caen los enemigos y la caja de sus cuerpos.
 /// Con -solo ataud, la escena del principio, paso a paso.
 /// Con -solo efectos fotografía paso a paso una explosión y el tesla. Con -solo tormenta, los relámpagos y la niebla de los
 /// niveles al raso. Con -solo ritmo mide los milisegundos por fotograma de cada nivel.</summary>
@@ -475,6 +476,8 @@ public sealed class AutoTest : MonoBehaviour
             yield return Menus();
         if (only == "" || only == "juego")
             yield return Play();
+        if (only == "" || only == "muertos")
+            yield return Corpses();
         if (only == "" || only == "ataud")
             yield return Casket();
         if (only == "" || only == "niveles")
@@ -673,12 +676,12 @@ public sealed class AutoTest : MonoBehaviour
         int n = w.Sprites.Count,
             clock = g.LevelClock,
             foes = w.Sprites.FindAll(s => s.Stat == Stat.Enemy).Count;
-        Go(Down, Ok, Down, Ok);
+        Go(Down, Down, Ok, Down, Ok);
         Check("guardar", g.State == Game.Mode.Play && File.Exists(Path.Combine(Game.SaveDir, "fort2.sav")));
         g.NewGame(4);
         yield return Ticks(20);
         g.PauseGame();
-        Go(Down, Down, Ok);
+        Go(Down, Down, Down, Ok);
         yield return Shot("menu-cargar");
         Go(Down, Ok);
         w = g.W;
@@ -715,22 +718,116 @@ public sealed class AutoTest : MonoBehaviour
         File.WriteAllBytes(Slot(5), older.ToArray());
         g.PauseGame();
         var before = g.W;
-        Go(Down, Down, Ok, Down, Down, Down, Ok);
+        Go(Down, Down, Down, Ok, Down, Down, Down, Ok);
         Check("si el mapa ha cambiado, avisa y no carga", g.W == before && g.Menu == Game.Page.Load && g.Notice.Contains("MAPA"), g.Notice);
         yield return Shot("menu-mapa-cambiado");
         g.NewGame(4);
         yield return Ticks(20);
         g.PauseGame();
-        Go(Down, Down, Ok, Down, Down, Down, Down, Ok);
+        Go(Down, Down, Down, Ok, Down, Down, Down, Down, Ok);
         Check("cargar una partida sin huella", g.State == Game.Mode.Play && g.Level == 1 && g.Score == 777 && g.W.Sprites.Count == n);
 
         Check("F10 no hace nada fuera del modo desarrollador", !g.EndingKey(c => true));
         g.PauseGame();
+        Go(Down, Ok);
+        Check("mapa grande", g.Menu == Game.Page.Map && g.MenuItems.Length == 2 && g.SeenMap == g.Map);
+        float mark = g.MarkX,
+            px = g.X,
+            py = g.Y;
+        g.Pointer(g.MapBox.center.x, g.MapBox.center.y, true, true, true);
+        Check("la marca se mueve con el ratón, sin fijar nada", g.MarkX != mark && g.TargetLevel < 0);
+        Go(Ok);
+        Check(
+            "fijar un destino, sin moverse del sitio",
+            g.Menu == Game.Page.Map && g.TargetLevel == g.Level && g.TargetX == g.MarkX && g.TargetY == g.MarkY && g.X == px && g.Y == py
+        );
+        yield return Shot("menu-mapa");
+        Go(Ok);
+        Check("quitar el destino", g.TargetLevel < 0);
+        Go(Ok, Esc);
+        Check("del mapa a la pausa", g.Menu == Game.Page.Pause && g.Sel == 1);
+        Go(Esc);
+        yield return Ticks(20);
+        Check("el destino lejano sigue puesto", g.TargetLevel == g.Level);
+        yield return Shot("destino-lejos");
+        g.TargetX = g.X / World.Cell + 12;
+        g.TargetY = g.Y / World.Cell + 5;
+        yield return Shot("destino-cerca");
+        g.TargetX = g.X / World.Cell + 1;
+        g.TargetY = g.Y / World.Cell;
+        yield return Ticks(6);
+        Check("al llegar, el destino se quita", g.TargetLevel < 0);
+        g.PauseGame();
+        Go(Down);
         Go(Down, Down, Down, Down, Down, Ok);
         Check("modo desarrollador", g.DevMode);
         Check("F10 lleva al final en modo desarrollador", g.EndingKey(c => c == KeyCode.F10) && !g.EndingKey(c => c == KeyCode.F));
         yield return Shot("menu-desarrollador");
-        Go(Ok);
+        // a unos cuantos sitios de cada nivel: se aparece de pie, cerca de la marca, y se puede andar
+        Go(Esc);
+        for (int i = 0; i < 8; i++)
+        {
+            int to = (g.Level + 1) % 8,
+                bad = 0;
+            string why = "";
+            float worst = 0;
+            for (int j = 0; j < 6; j++)
+            {
+                int score = g.Score;
+                g.PauseGame();
+                Go(Down, Ok);
+                if (j == 0)
+                    Go(Right);
+                var b = g.MapBox;
+                if (j > 0) // la primera vez, a la entrada del nivel
+                    g.Pointer(b.x + b.width * (j * 0.37f % 1), b.y + b.height * (j * 0.23f % 1), true, true, true);
+                float mx = g.MarkX,
+                    my = g.MarkY;
+                if (j == 1)
+                    yield return Shot("menu-mapa-nivel" + (to + 1));
+                if (j == 1) // el destino puede estar en otro sitio que el jugador, y teletransportarse lleva a él
+                    Go(Down, Down, Ok, Up, Ok);
+                else
+                    Go(Down, Ok);
+                float off = Dist(g.X / World.Cell - mx, g.Y / World.Cell - my);
+                worst = Mathf.Max(worst, off);
+                float z = g.Z;
+                var from = new Vector2(g.X, g.Y);
+                yield return Ticks(20);
+                if (
+                    g.State != Game.Mode.Play
+                    || g.Menu != Game.Page.None
+                    || g.Waking
+                    || g.Level != to
+                    || g.Score < score
+                    || g.SeenMap != null
+                    || g.Health != 100
+                    || g.W.SectAt(g.X, g.Y) != g.Sect
+                    || g.Here.Depth > 0
+                    || Mathf.Abs(g.Z - z) > 64 * 16
+                    || Dist(g.X - from.x, g.Y - from.y) > 64
+                    || (j == 0 && off > 4)
+                )
+                {
+                    bad++;
+                    why +=
+                        $" [{j}: {g.State} {g.Menu} nivel {g.Level + 1}, salud {g.Health}, agua {g.Here.Depth}, sector {g.Sect}/{g.W.SectAt(g.X, g.Y)}, baja {(g.Z - z) / 16:0}, corre {Dist(g.X - from.x, g.Y - from.y):0}, a {off:0.0} de la marca, en {g.X / 256:0.0},{g.Y / 256:0.0}]";
+                }
+                if (j == 2)
+                    yield return Shot("teletransporte-nivel" + (to + 1));
+            }
+            Check($"teletransporte en el nivel {to + 1}", bad == 0, $"{bad} malos de 6, el más apartado a {worst:0.0} celdas{why}");
+        }
+        g.PauseGame();
+        Go(Down, Ok);
+        g.Pointer(Game.MapMid - 30, g.RowY(0) + 3, true, true, true);
+        int prev = g.SeenLevel;
+        g.Pointer(Game.MapMid + 30, g.RowY(0) + 3, true, true, true);
+        g.Pointer(Game.MapMid + 30, g.RowY(0) + 3, true, true, true);
+        Check("elegir el nivel con el ratón", prev == (g.Level + 7) % 8 && g.SeenLevel == (g.Level + 1) % 8);
+        Go(Esc);
+        g.Score = 777;
+        Go(Down, Down, Down, Down, Down, Ok);
         Go(Down, Ok);
         Check("abandonar", g.State == Game.Mode.Title && g.Menu == Game.Page.Main && Options.Record == 777);
         Go(Down, Down, Ok, Down, Down, Ok);
@@ -1080,7 +1177,7 @@ public sealed class AutoTest : MonoBehaviour
             yield return null;
             top = Mathf.Max(top, z - g.Z);
         }
-        Check("saltar", top > 150 * 16, $"{top / 16:0} unidades");
+        Check("saltar", top > 300 * 16, $"{top / 16:0} unidades");
         yield return Ticks(30);
 
         // una puerta: se abre, se cruza y se cierra sola
@@ -1321,6 +1418,130 @@ public sealed class AutoTest : MonoBehaviour
     }
 
     /// <summary>El despertar en el ataúd: fotos de cada momento, y que al acabar se queda de pie, libre y con el ataúd cerrado.</summary>
+    /// <summary>Mata a uno de cada tipo: cae, queda tendido con volumen, para los disparos y se le pisa por encima.</summary>
+    IEnumerator Corpses()
+    {
+        g.NewGame();
+        yield return Ticks(20);
+        var w = g.W;
+        Scenic(1);
+        float x0 = g.X,
+            y0 = g.Y,
+            a0 = g.Ang;
+        var foes = w.Sprites.FindAll(s => s.Stat == Stat.Enemy && s.Type != Game.Piranha);
+        foreach (var e in foes)
+        {
+            e.Timer = 100000;
+            e.Cstat &= ~257; // que ninguno se ponga delante del que toca
+        }
+        var spare = new Queue<Spr>(foes);
+        for (int type = 0; type < 7; type++)
+        {
+            var e = spare.Dequeue();
+            e.Cstat |= 257;
+            e.Type = type;
+            e.Rep =
+                type == Game.Lord ? 46
+                : type == Game.Captain ? 31
+                : 28;
+            e.Pic = T.JAILER + type * 11;
+            e.Hp = 1;
+            float c = Mathf.Cos(a0 * Mathf.PI / 1024),
+                n = Mathf.Sin(a0 * Mathf.PI / 1024);
+            e.X = x0 + c * 620;
+            e.Y = y0 + n * 620;
+            e.Sect = w.SectAt(e.X, e.Y);
+            e.Z = w.Sectors[e.Sect].Floor;
+            e.Ang = a0 + 1024;
+            Go(x0, y0, a0, -14);
+            Arm(Game.Pistol);
+            g.MessageUntil = 0;
+            yield return Ticks(2);
+            g.Pitch = -Mathf.Atan2(e.Z - e.Height * .5f - g.Z, 16 * 620) * Mathf.Rad2Deg;
+            g.K.Fire = true;
+            yield return Ticks(2);
+            g.K = default;
+            g.Pitch = -20;
+            yield return Ticks(7);
+            if (type is Game.Jailer or Game.Gunner or Game.Lord)
+            {
+                Time.timeScale = 0;
+                yield return Shot("cae-" + type);
+                Time.timeScale = 1;
+            }
+            yield return Ticks(110);
+            Check($"muerto {type}: queda tendido", e.Stat == Stat.Corpse && e.Lying, $"{e.Stat}, estado {e.State}, vida {e.Hp}");
+            yield return Shot("muerto-" + type);
+            float ec = Mathf.Cos(e.Ang * Mathf.PI / 1024),
+                en = Mathf.Sin(e.Ang * Mathf.PI / 1024);
+            int bad = 0;
+            for (int u = -2; u <= 2; u++)
+            for (int v = -1; v <= 1; v++)
+                if (!w.Bare(e.X + ec * u * e.SizeX / 2 - en * v * e.SizeY, e.Y + en * u * e.SizeX / 2 + ec * v * e.SizeY, e.Z))
+                    bad++;
+            Check($"muerto {type}: no se mete en la pared", bad == 0, $"{bad} puntos de 15");
+            // de lado, a media altura: el disparo da en él; por encima, pasa
+            float sx = e.X - en * 200,
+                sy = e.Y + ec * 200;
+            Spr Hit(float up) => w.Ray(sx, sy, e.Z - up, en, -ec, 0, 400, true).Sprite;
+            Check($"muerto {type}: para los disparos", Hit(e.Height / 2) == e && Hit(e.Height * 1.5f) != e);
+            // se cruza andando: los pies suben a su altura
+            Go(sx, sy, Face(en, -ec), -40);
+            float low = g.Z,
+                top = 0;
+            yield return Shot("muerto-lado-" + type);
+            g.K.F = true;
+            for (float t = 0; t < 1.4f; t += Time.deltaTime)
+            {
+                top = Mathf.Max(top, low - g.Z);
+                yield return null;
+            }
+            g.K = default;
+            Check($"muerto {type}: se le pisa", Mathf.Abs(top - e.Height) < 64, $"sube {top / 16:0} de {e.Height / 16:0}");
+            e.Dead = true;
+            yield return Ticks(4);
+            w.Index();
+        }
+        // partidas: el cuerpo vuelve con su caja
+        var one = spare.Dequeue();
+        one.Hp = 1;
+        one.Cstat |= 257;
+        Near(one, 500, out float mx, out float my);
+        Go(mx, my, Face(one.X - mx, one.Y - my));
+        g.Pitch = -Mathf.Atan2(one.Z - one.Height * .5f - g.Z, 16 * Dist(one.X - mx, one.Y - my)) * Mathf.Rad2Deg;
+        Arm(Game.Pistol);
+        g.K.Fire = true;
+        yield return Ticks(3);
+        g.K = default;
+        yield return Ticks(40);
+        yield return Shot("muerto-en-su-sitio");
+        bool saved = one.Stat == Stat.Corpse && g.SaveGame(0) && g.LoadGame(0);
+        var again = g.W.Sprites.Find(s => s.Stat == Stat.Corpse);
+        Check(
+            "el cuerpo vuelve al cargar la partida",
+            saved && again != null && again.Lying && (again.Cstat & 257) == 257 && again.X == one.X && again.Ang == one.Ang
+        );
+        // las pirañas flotan panza arriba
+        var fish = g.W.Sprites.Find(s => s.Stat == Stat.Enemy && s.Type == Game.Piranha);
+        Go(fish.X, fish.Y, 0);
+        g.Z = g.Here.WaterZ - 2000;
+        yield return Ticks(50);
+        fish.X = g.X + 260;
+        fish.Y = g.Y;
+        if (g.W.SectAt(fish.X, fish.Y) != g.Sect)
+            fish.X = g.X - 260;
+        fish.Z = g.Z + 200;
+        fish.Hp = 1;
+        g.Ang = Face(fish.X - g.X, 0);
+        g.Pitch = -Mathf.Atan2(fish.Z - fish.Height * .5f - g.Z, 16 * 260) * Mathf.Rad2Deg;
+        g.K.Fire = true;
+        yield return Ticks(2);
+        g.K = default;
+        yield return Ticks(40);
+        yield return Shot("muerto-7");
+        Check("piraña muerta", fish.Stat == Stat.Corpse && (fish.Cstat & 257) == 256, $"{fish.Stat}, vida {fish.Hp}");
+    }
+
     IEnumerator Casket()
     {
         yield return new WaitForSeconds(0.6f);

@@ -9,7 +9,7 @@ public sealed partial class Game
         CrouchEye = 232 * 16,
         SwimBody = 232 * 16,
         FloatEye = 48 * 16,
-        JumpVel = 704;
+        JumpVel = 864; // sube 338 unidades; tools/maps comprueba que así no se pueda saltar nada que no se deba
     public const int AirMax = Tps * 20;
 
     public float X,
@@ -325,7 +325,7 @@ public sealed partial class Game
     void Footstep(float mul)
     {
         string kind =
-            standOn != null ? "WSTEP"
+            standOn != null ? (standOn.Stat == Stat.Corpse ? "MSTEP" : "WSTEP")
             : Here.Depth > 0 ? "SWIM"
             : Here.FloorPic switch
             {

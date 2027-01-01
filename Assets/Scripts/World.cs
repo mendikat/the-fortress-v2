@@ -77,14 +77,52 @@ public sealed class Spr
         OldY,
         OldZ;
     public bool Seen;
-    public float Height => BuildData.Tiles[Pic].H * Rep * 4f; // en z
+    public float Height => Lying ? Mathf.Min(BodyTall * Rep * 4, 92 * 16f) : BuildData.Tiles[Pic].H * Rep * 4f; // en z
     public float HalfWidth => BuildData.Tiles[Pic].W * Rep / 8f;
     public bool Face => (Cstat & 48) == 0;
     public int Turn; // hacia dónde mira un mueble: 0 +x, 1 +y, 2 -x, 3 -y
     public float SizeX,
         SizeY; // media caja de un mueble en el mapa; 0: se usa Clip
-    public float BoxX => SizeX > 0 ? SizeX : Clip * 4 - 28; // lo que choca, algo más estrecho que en Build
-    public float BoxY => SizeY > 0 ? SizeY : Clip * 4 - 28;
+    public float BoxX =>
+        Lying ? Mathf.Abs(Cos) * SizeX + Mathf.Abs(Sin) * SizeY
+        : SizeX > 0 ? SizeX
+        : Clip * 4 - 28; // lo que choca, algo más estrecho que en Build
+    public float BoxY =>
+        Lying ? Mathf.Abs(Sin) * SizeX + Mathf.Abs(Cos) * SizeY
+        : SizeY > 0 ? SizeY
+        : Clip * 4 - 28;
+
+    // el cuerpo de un enemigo muerto, en píxeles de la tesela: media talla, media anchura y grosor. Su caja va girada: SizeX, a
+    // lo largo de Ang (hacia la cabeza), y SizeY, a lo ancho. Se puede pisar: no es más alta que un escalón
+    public const float BodyLong = 39,
+        BodyWide = 13,
+        BodyTall = 12;
+    public bool Lying => Stat == Stat.Corpse && SizeX > 0;
+    float Cos => Mathf.Cos(Ang * Mathf.PI / 1024);
+    float Sin => Mathf.Sin(Ang * Mathf.PI / 1024);
+
+    /// <summary>Pasa un punto o una dirección, respecto al centro, a los ejes de la caja.</summary>
+    public (float x, float y) Local(float dx, float dy) => Lying ? (dx * Cos + dy * Sin, dy * Cos - dx * Sin) : (dx, dy);
+
+    /// <summary>¿Está el punto a menos de m de la caja?</summary>
+    public bool Near(float x, float y, float m)
+    {
+        if (!Lying)
+            return Mathf.Abs(x - X) < m + BoxX && Mathf.Abs(y - Y) < m + BoxY;
+        var (a, b) = Local(x - X, y - Y);
+        return Mathf.Abs(a) < m + SizeX && Mathf.Abs(b) < m + SizeY;
+    }
+
+    /// <summary>Un enemigo que ya ha caído: desde ahora para los disparos y se le pisa. Las pirañas, que flotan, solo lo primero.</summary>
+    public void Lay()
+    {
+        Cstat |= 256;
+        if (Type == Game.Piranha)
+            return;
+        Cstat |= 1;
+        SizeX = BodyLong * Rep / 4f;
+        SizeY = BodyWide * Rep / 4f;
+    }
 }
 
 /// <summary>
@@ -498,6 +536,9 @@ public sealed class World
             }
         }
         Untangle();
+        foreach (var s in Sprites)
+            if (s.Stat == Stat.Corpse)
+                s.Lay();
         Index();
     }
 
@@ -640,7 +681,19 @@ public sealed class World
         Lane = Game.Half + Slim + 6;
 
     static float Body(Spr s, Spr self, float half) =>
-        self == null && (s.Stat == Stat.Decor || s.Stat == Stat.Chest) ? Mathf.Min(half, Slim) : half;
+        s.Lying || self == null && (s.Stat == Stat.Decor || s.Stat == Stat.Chest) ? Mathf.Min(half, Slim) : half;
+
+    /// <summary>¿Cabe ahí algo tendido a la altura floor? Ni pared, ni escalón, ni puerta, ni mueble.</summary>
+    public bool Bare(float x, float y, float floor)
+    {
+        int k = SectAt(x, y);
+        if (k < 0 || Sectors[k].Moves || Mathf.Abs(Sectors[k].Floor - floor) > 64)
+            return false;
+        foreach (var s in Still(x, y))
+            if (!s.Lying && !s.Dead && (s.Cstat & 1) != 0 && s.Near(x, y, 0))
+                return false;
+        return true;
+    }
 
     bool Blocked(float x, float y, float ox, float oy, float half, float feet, float head, float step, int cur, Spr self)
     {
@@ -664,7 +717,7 @@ public sealed class World
                 if ((s.Cstat & 1) == 0 || s == self || s.Dead)
                     continue;
                 float b = Body(s, self, half);
-                if (Mathf.Abs(x - s.X) >= b + s.BoxX || Mathf.Abs(y - s.Y) >= b + s.BoxY)
+                if (!s.Near(x, y, b))
                     continue;
                 float top = s.Z - s.Height;
                 if (top >= feet - step || s.Z <= head)
@@ -739,7 +792,7 @@ public sealed class World
                     continue;
                 float top = s.Z - s.Height,
                     b = Body(s, self, half);
-                if (Mathf.Abs(x - s.X) < b + s.BoxX && Mathf.Abs(y - s.Y) < b + s.BoxY && top >= feet - step && top < floor)
+                if (top >= feet - step && top < floor && s.Near(x, y, b))
                 {
                     floor = top;
                     on = s;
@@ -827,13 +880,17 @@ public sealed class World
             {
                 if ((s.Cstat & 256) == 0 || s.Dead || !s.Face && s.SizeX <= 0)
                     continue;
-                if (s.Stat == Stat.Decor || s.Stat == Stat.Chest) // los objetos tienen volumen; los enemigos, el ancho del dibujo
+                if (s.Stat == Stat.Decor || s.Stat == Stat.Chest || s.Lying) // los objetos tienen volumen; los enemigos, el ancho del dibujo
                 {
                     float near = 0,
-                        far = h.Dist;
+                        far = h.Dist,
+                        bx = s.Lying ? s.SizeX : s.BoxX,
+                        by = s.Lying ? s.SizeY : s.BoxY;
+                    var (ox, oy) = s.Local(s.X - x, s.Y - y);
+                    var (ax, ay) = s.Local(dx, dy);
                     if (
-                        Slab(s.X - s.BoxX - x, s.X + s.BoxX - x, dx, ref near, ref far)
-                        && Slab(s.Y - s.BoxY - y, s.Y + s.BoxY - y, dy, ref near, ref far)
+                        Slab(ox - bx, ox + bx, ax, ref near, ref far)
+                        && Slab(oy - by, oy + by, ay, ref near, ref far)
                         && Slab(s.Z - s.Height - z, s.Z - z, slope, ref near, ref far)
                         && near > 0
                     )

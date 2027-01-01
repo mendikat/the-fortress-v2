@@ -183,6 +183,7 @@ public sealed partial class Game : MonoBehaviour
         Lives = 3;
         Score = 0;
         nextLife = 10000;
+        TargetLevel = -1;
         Health = 100;
         Armor = 0;
         ResetWeapons();
@@ -194,6 +195,8 @@ public sealed partial class Game : MonoBehaviour
     void LoadMap(int n)
     {
         Level = n;
+        if (TargetLevel != n)
+            TargetLevel = -1;
         Suspended = false;
         StopWake();
         casket = null;
@@ -290,7 +293,7 @@ public sealed partial class Game : MonoBehaviour
                     WakeTick();
                     break;
                 }
-                if (Input.GetKeyDown(KeyCode.Escape))
+                if (!Scripted && Input.GetKeyDown(KeyCode.Escape))
                 {
                     PauseGame();
                     break;
@@ -466,6 +469,7 @@ public sealed partial class Game : MonoBehaviour
         {
             CheckSecret();
             CheckZone();
+            CheckTarget();
         }
         W.Sprites.RemoveAll(s => s.Dead);
         if (DevMode)

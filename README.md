@@ -99,7 +99,7 @@ En ambos casos el juego queda en `Build/Fortress.exe`. Para llevarlo a otro equi
 .\Build\Fortress.exe -prueba "$PWD\Logs\prueba"
 ```
 
-El juego se maneja solo durante cerca de un minuto y se cierra. En la carpeta indicada deja capturas de pantalla y un `informe.txt`, donde cada comprobación aparece como `BIEN` o `MAL`. Con `-solo menus`, `-solo juego`, `-solo niveles`, `-solo poderes` o `-solo secretos` hace solo esa parte (`-solo secretos3`, los secretos del nivel 3), y con `-solo capturas` rehace las imágenes de este documento. Además, `-solo ataud` fotografía la escena del principio, `-solo efectos` fotografía paso a paso las explosiones y el tesla, `-solo tormenta` hace lo mismo con los relámpagos y la niebla y `-solo ritmo` mide los milisegundos por fotograma de cada nivel.
+El juego se maneja solo durante cerca de un minuto y se cierra. En la carpeta indicada deja capturas de pantalla y un `informe.txt`, donde cada comprobación aparece como `BIEN` o `MAL`. Con `-solo menus`, `-solo juego`, `-solo niveles`, `-solo poderes`, `-solo secretos` o `-solo muertos` hace solo esa parte (`-solo secretos3`, los secretos del nivel 3), y con `-solo capturas` rehace las imágenes de este documento. Además, `-solo ataud` fotografía la escena del principio, `-solo efectos` fotografía paso a paso las explosiones y el tesla, `-solo tormenta` hace lo mismo con los relámpagos y la niebla y `-solo ritmo` mide los milisegundos por fotograma de cada nivel.
 
 ## Crear los instaladores
 
@@ -162,6 +162,20 @@ Cada nivel esconde seis cofres con una medalla cada uno. Reúne las seis para ab
 ### El minimapa
 
 Está arriba a la izquierda, con el norte arriba, y se mueve contigo. La flecha eres tú y los discos dorados son los cofres que todavía tienen su medalla; los que quedan lejos aparecen en el borde, en la dirección en la que están. Con las seis medallas, señala la salida.
+
+Para ver el nivel entero, entra en *Mapa* en el menú de pausa. Las zonas secretas no aparecen.
+
+También puedes fijar un destino: haz clic en un sitio del mapa, o mueve la marca con W, A, S y D, y elige *Fijar destino*. Se ve como un rombo turquesa en el mapa y en el minimapa; si queda lejos, aparece en el borde, en su dirección. Se quita solo al llegar, o con *Quitar destino*. No se guarda con la partida.
+
+### El modo desarrollador
+
+Se activa en el menú de pausa: da todas las armas y te hace invencible. Además, en *Mapa* puedes ir a cualquier sitio de cualquier nivel:
+
+1. Elige el nivel con las flechas izquierda y derecha, o con un clic en sus flechas.
+2. Marca el sitio con un clic en el mapa, o mueve la marca con W, A, S y D. Si no la mueves, irás al destino que hayas fijado en ese nivel o, si no hay, a la entrada.
+3. Pulsa *Teletransportar*. Apareces en el hueco libre más cercano a la marca.
+
+Ir a otro nivel lo empieza de nuevo, pero conservas los puntos, las vidas y las armas.
 
 ### Controles
 

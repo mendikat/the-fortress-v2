@@ -1136,8 +1136,8 @@ public sealed class GridMap
         return b.Floor - a.Floor - boost <= climb && room >= head;
     }
 
-    // lo que se sube saltando (JUMPVEL en FORT.C): 221 del salto + 96 del escalón; encogiendo las piernas en el aire, 216 más
-    const int JumpClimb = 221 + 96,
+    // lo que se sube saltando (JumpVel en GamePlayer.cs): 338 del salto + 96 del escalón; encogiendo las piernas en el aire, 216 más
+    const int JumpClimb = 338 + 96,
         JumpMax = JumpClimb + 216;
 
     /// <summary>Las celdas con algo que estorba el paso y su altura (desde encima se salta más arriba).</summary>
@@ -1201,7 +1201,7 @@ public sealed class GridMap
         var exits = all.Where(c => D(c.x, c.y)?.Kind == RoomKind.Exit).ToList();
         var start = new[] { (Start.x, Start.y) };
         var reach = Flood(start, false, JumpMax, 280, false);
-        var home = Flood(exits, true, JumpClimb - 17, 480, false);
+        var home = Flood(exits, true, JumpClimb - 17, 480 - 256, false); // en el juego los techos están 256 más altos (World.Raise)
         var stuck = all.Where(c => reach[c.x, c.y] && !home[c.x, c.y]).ToList();
         if (stuck.Count > 0)
             problems.Add($"saltando se llega a un sitio sin vuelta: ({stuck[0].x},{stuck[0].y}), {stuck.Count} celdas");

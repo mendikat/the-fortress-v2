@@ -194,6 +194,8 @@ public sealed class HdView
         foreach (var s in w.Sprites)
         {
             need.Add(s.Pic);
+            if (s.Stat == Stat.Enemy || s.Stat == Stat.Corpse)
+                Decor3D.BodyOf(s.Type);
             if (s.Pic >= T.JAILER && s.Pic <= T.LORD_DIE3)
                 for (int i = 0, b = T.JAILER + (s.Pic - T.JAILER) / 11 * 11; i < 11; i++)
                     need.Add(b + i);
@@ -619,6 +621,29 @@ public sealed class HdView
             Cast(cam, quad, lights[a].Pos, foot, pic, sx, sy, best / all * air);
         if (b >= 0)
             Cast(cam, quad, lights[b].Pos, foot, pic, sx, sy, second / all * air);
+    }
+
+    /// <summary>La mancha oscura bajo un cuerpo tendido: at, su centro; dir, a lo largo.</summary>
+    public void Stain(Camera cam, Mesh quad, Vector3 at, Vector3 dir, float wide, float tall)
+    {
+        mpb.Clear();
+        mpb.SetFloat("_Blob", 1);
+        mpb.SetFloat("_Force", 0.7f);
+        Graphics.DrawMesh(
+            quad,
+            Matrix4x4.TRS(
+                at - dir * (tall / 2) + Vector3.up * 0.014f,
+                Quaternion.LookRotation(Vector3.down, dir),
+                new Vector3(wide, tall, 1)
+            ),
+            Hd.Shadow,
+            0,
+            cam,
+            0,
+            mpb,
+            false,
+            false
+        );
     }
 
     void Cast(Camera cam, Mesh quad, Vector3 from, Vector3 foot, int pic, float sx, float sy, float force)

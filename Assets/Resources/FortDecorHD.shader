@@ -14,13 +14,13 @@ Shader "Fort/DecorHD"
             #pragma fragment frag
             #include "FortHD.cginc"
             sampler2D _MainTex; float4 _MainTex_TexelSize; float _UseTex, _Fire, _Warm, _Metal, _Extra, _Dim;
-            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float2 k : TEXCOORD1; float3 w : TEXCOORD2; float3 n : TEXCOORD3; float3 o : TEXCOORD4; float3 r : TEXCOORD5; float4 c : COLOR; };
+            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float2 k : TEXCOORD1; float3 w : TEXCOORD2; float3 n : TEXCOORD3; float3 o : TEXCOORD4; float3 r : TEXCOORD5; float3 u : TEXCOORD6; float4 c : COLOR; };
             v2f vert(float4 v : POSITION, float3 n : NORMAL, float4 c : COLOR, float2 uv : TEXCOORD0, float2 k : TEXCOORD1)
             {
                 v2f o; o.o = v.xyz / 32; o.w = mul(unity_ObjectToWorld, v).xyz;
                 if (k.x > 4.5 && k.x < 5.5) { float t = _FClock * 9 + o.w.x * 13 + o.w.z * 7, h = uv.y; o.w += float3(sin(t + h * 3), 0.6 * sin(t * 1.7), cos(t * 1.3 + h * 2)) * 0.012 * h; }      // la llama baila por la punta
                 o.pos = mul(UNITY_MATRIX_VP, float4(o.w, 1)); o.uv = uv; o.k = k; o.c = c;
-                o.n = normalize(mul((float3x3)unity_ObjectToWorld, n)); o.r = normalize(mul((float3x3)unity_ObjectToWorld, float3(-1, 0, 0))); return o;
+                o.n = normalize(mul((float3x3)unity_ObjectToWorld, n)); o.r = normalize(mul((float3x3)unity_ObjectToWorld, float3(-1, 0, 0))); o.u = normalize(mul((float3x3)unity_ObjectToWorld, float3(0, 1, 0))); return o;
             }
             float Lum(float2 uv) { float4 t = tex2D(_MainTex, uv); return dot(t.rgb, 0.333) * t.a; }
             float N3(float3 p) { return VNoise(p.xy + p.z * 1.71 + 40) * 0.5 + VNoise(p.zy * 1.13 - p.x * 1.37 + 90) * 0.5; }
@@ -35,7 +35,7 @@ Shader "Fort/DecorHD"
                     if (kind != 8)
                     {
                         cover = saturate((t.a - 0.5) / max(fwidth(t.a), 0.0001) + 0.5); clip(cover - 0.02); float2 e = _MainTex_TexelSize.xy * 1.5;
-                        float2 g = float2(Lum(i.uv + float2(e.x, 0)) - Lum(i.uv - float2(e.x, 0)), Lum(i.uv + float2(0, e.y)) - Lum(i.uv - float2(0, e.y))); N = normalize(Ng - (i.r * g.x + float3(0, 1, 0) * g.y) * 1.8);
+                        float2 g = float2(Lum(i.uv + float2(e.x, 0)) - Lum(i.uv - float2(e.x, 0)), Lum(i.uv + float2(0, e.y)) - Lum(i.uv - float2(0, e.y))); N = normalize(Ng - (i.r * g.x + i.u * g.y) * 1.8);
                     }
                     spec = 0.25 * saturate(1 - (max(raw.r, max(raw.g, raw.b)) - min(raw.r, min(raw.g, raw.b))) * 4) * dot(raw, 0.333) + _Metal * dot(raw, 0.333); gloss = 30;
                 }

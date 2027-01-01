@@ -356,6 +356,11 @@ public sealed class LevelView
                 h = Mathf.Lerp(s.OldZ, h, ahead);
             }
             var pos = World.Pos(x, y, h);
+            if (Decor3D.IsBody(s))
+            {
+                Decor3D.DrawBody(s, cam, pos, z, ahead, Hd, quad, w.Sectors[s.Sect].Depth > 0);
+                continue;
+            }
             Quaternion rot;
             if (flat)
             {

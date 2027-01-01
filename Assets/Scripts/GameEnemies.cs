@@ -74,11 +74,99 @@ public sealed partial class Game
             else
                 Say("¡EL SEÑOR DE LA FORTALEZA HA CAÍDO!");
         }
+        Topple(s);
         if (s.Type == Piranha || (s.Type == Jailer && R(2) == 0))
             return;
-        var d = Spawn(s.X + R(64) - 32, s.Y + R(64) - 32, s.Z, dropPic[s.Type], Stat.Pickup, 15);
+        // lo que suelta, a un lado: que no quede dentro del cuerpo
+        float Room(float a) => W.Ray(s.X, s.Y, s.Z - 1024, Cos(a), Sin(a), 0, 400, false).Dist;
+        float side = s.Ang + 512;
+        if (Room(side + 1024) > Room(side))
+            side += 1024;
+        float off = Mathf.Clamp(Room(side) - 60, 0, 130 + R(40)),
+            px = s.X + Cos(side) * off,
+            py = s.Y + Sin(side) * off;
+        int k = W.SectAt(px, py);
+        var d = Spawn(px, py, k < 0 ? s.Z : W.Sectors[k].Floor, dropPic[s.Type], Stat.Pickup, 15);
         if (d != null)
             d.Lotag = dropLot[s.Type];
+    }
+
+    // lo que tarda un muerto en llegar al suelo y su charco en crecer
+    const int DieStep = 6;
+    public const int FallTicks = DieStep * 3 - 1,
+        PoolTicks = 90;
+
+    /// <summary>Cuánto lleva cayendo un enemigo muerto.</summary>
+    public static int FallClock(Spr s) => (s.Pic - EPic(s, FDie)) * DieStep + s.Timer;
+
+    /// <summary>
+    /// Hacia dónde cae: de espaldas a quien lo mata, si cabe; si no, hacia donde haya sitio para el cuerpo entero. Ang queda
+    /// hacia la cabeza, Burst hacia donde miraba y VX y VY llevan el centro del cuerpo a su sitio.
+    /// </summary>
+    void Topple(Spr s)
+    {
+        float back = ToMe(s) + 1024;
+        s.Burst = (int)ToMe(s);
+        s.VX = s.VY = 0;
+        if (s.Type == Piranha)
+            return;
+        float half = Spr.BodyLong * s.Rep / 4f,
+            wide = Spr.BodyWide * s.Rep / 4f,
+            floor = W.Sectors[s.Sect].Floor;
+        int least = int.MaxValue;
+        for (int i = 0; i < 16 && least > 0; i++)
+        for (int j = 0; j < 5 && least > 0; j++)
+        {
+            float a = back + (i + 1) / 2 * (i % 2 == 0 ? -128 : 128),
+                go = half * (1 - j * 0.5f); // los pies, quietos; o resbalan hacia delante
+            int bad = 0;
+            for (int u = -2; u <= 2; u++)
+            for (int v = -1; v <= 1; v++)
+            {
+                float along = go + u * (half + 16) / 2,
+                    across = v * (wide + 16);
+                if (!W.Bare(s.X + Cos(a) * along - Sin(a) * across, s.Y + Sin(a) * along + Cos(a) * across, floor))
+                    bad++;
+            }
+            if (bad >= least)
+                continue;
+            least = bad;
+            s.Ang = Mathf.Repeat(a, 2048);
+            s.VX = Cos(a) * go / FallTicks;
+            s.VY = Sin(a) * go / FallTicks;
+        }
+    }
+
+    /// <summary>Un movimiento de la caída; al acabar, el cuerpo se queda ahí, con su caja.</summary>
+    void Fall(Spr s)
+    {
+        if (s.Type == Piranha)
+        {
+            var k = W.Sectors[s.Sect];
+            s.Z = Mathf.Max(s.Z - 224, Mathf.Max(k.WaterZ, k.Ceil) + s.Height * 0.6f); // asoma la panza
+        }
+        else
+        {
+            if (FallClock(s) < FallTicks)
+                W.Move(ref s.X, ref s.Y, s.VX, s.VY, 40, s.Z, s.Z - 416 * 16, StepZ, s);
+            int n = W.SectAt(s.X, s.Y);
+            if (n >= 0)
+                s.Sect = n;
+            s.Z = Mathf.MoveTowards(s.Z, W.Sectors[s.Sect].Floor, 400);
+        }
+        if (++s.Timer < DieStep)
+            return;
+        s.Timer = 0;
+        if (s.Pic < EPic(s, FDie + 3))
+            s.Pic++;
+        if (s.Pic < EPic(s, FDie + 3))
+            return;
+        if (s.Type != Piranha)
+            s.Z = W.Sectors[s.Sect].Floor;
+        s.VX = s.VY = 0;
+        s.Stat = Stat.Corpse;
+        s.Lay();
+        W.Index();
     }
 
     void HurtEnemy(Spr s, int dmg)
@@ -324,26 +412,13 @@ public sealed partial class Game
     {
         foreach (var s in W.Sprites)
         {
+            if (s.Stat == Stat.Corpse && s.Timer < PoolTicks)
+                s.Timer++;
             if (s.Stat != Stat.Enemy)
                 continue;
             if (s.State == EDie)
             {
-                var k = W.Sectors[s.Sect];
-                if (s.Type == Piranha)
-                    s.Z = Mathf.Max(s.Z - 224, Mathf.Max(k.WaterZ, k.Ceil) + 480);
-                if (++s.Timer < 6)
-                    continue;
-                s.Timer = 0;
-                if (s.Pic < EPic(s, FDie + 3))
-                    s.Pic++;
-                if (s.Pic == EPic(s, FDie + 3))
-                {
-                    s.Rep =
-                        s.Type == Lord ? 44
-                        : s.Type == Piranha ? 20
-                        : 26;
-                    s.Stat = Stat.Corpse;
-                }
+                Fall(s);
                 continue;
             }
             float d = Dist(X - s.X, Y - s.Y);
