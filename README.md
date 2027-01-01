@@ -6,7 +6,7 @@ Un juego de acción en primera persona con aspecto de los años 90. Empiezas pre
 
 ## Objetivo del proyecto
 
-Esta es la versión en Unity de [The Fortress](https://github.com/mendikat/the-fortress), un juego para MS-DOS hecho sobre el motor Build de Ken Silverman. Busca llevar el mismo juego a Windows, sin emulador, y conservar su forma de jugar y, si se quiere, también su aspecto original. Para ello lee directamente los dibujos, la paleta y los sonidos del original. Los mapas usan el mismo formato, pero son nuevos y mucho más grandes.
+Esta es la versión en Unity de [The Fortress](https://github.com/mendikat/the-fortress), un juego para MS-DOS hecho sobre el motor Build de Ken Silverman. Busca llevar el mismo juego a Windows, sin emulador, y conservar su forma de jugar, con gráficos nuevos en alta resolución. Del original lee directamente los sonidos, la paleta y las medidas de los dibujos. Los mapas usan el mismo formato, pero son nuevos y mucho más grandes.
 
 Está en desarrollo.
 
@@ -16,7 +16,7 @@ Está en desarrollo.
 - Siete tipos de enemigos y un jefe final.
 - Zonas inundadas para nadar y bucear, con oxígeno limitado y pirañas.
 - Cinco ranuras para guardar la partida y tabla con los ocho mejores récords.
-- Dos aspectos, que se cambian desde el menú: gráficos mejorados o los del juego de MS-DOS.
+- Dibujos en alta resolución, luces con sombras, tormentas, niebla y agua con reflejos.
 - Volumen, sensibilidad del ratón y dos juegos de teclas: estándar y clásicas.
 
 ## Galería
@@ -24,8 +24,6 @@ Está en desarrollo.
 ![Menú principal](docs/capturas/menu.png)
 
 ### Los niveles
-
-Con los gráficos mejorados:
 
 | | |
 |:---:|:---:|
@@ -56,11 +54,11 @@ Con los gráficos mejorados:
 |:---:|:---:|
 | ![Ametralladora](docs/capturas/ametralladora.png)<br>Ametralladora | ![Rayo tesla](docs/capturas/tesla.png)<br>Rayo tesla |
 | ![Bazoka](docs/capturas/explosion.png)<br>Bazoka | ![Zona inundada](docs/capturas/agua.png)<br>Zona inundada |
-| ![Nivel superado](docs/capturas/nivel-superado.png)<br>Nivel superado | ![Gráficos clásicos](docs/capturas/clasicos.png)<br>El nivel 2 con los gráficos clásicos |
+| ![Nivel superado](docs/capturas/nivel-superado.png)<br>Nivel superado | |
 
 ## Instalar
 
-Los instaladores de cada versión están en la página de [Releases](https://github.com/mendikat/the-fortress-v2/releases), en *Assets*. Descarga el que acaba en `-Setup.exe` y ábrelo; necesitas Windows de 64 bits. Si Windows avisa de que el editor es desconocido, es porque el instalador no está firmado.
+Los instaladores de cada versión están en la página de [Releases](https://github.com/mendikat/the-fortress-v2/releases), en *Assets*. Descarga el que acaba en `-Setup.exe` y ábrelo; necesitas Windows de 64 bits y una tarjeta gráfica con DirectX 11. Si Windows avisa de que el editor es desconocido, es porque el instalador no está firmado.
 
 Si todavía no hay ninguna versión publicada, o quieres modificar el juego, puedes compilarlo tú. Necesitas:
 
@@ -98,7 +96,7 @@ En ambos casos el juego queda en `Build/Fortress.exe`. Para llevarlo a otro equi
 .\Build\Fortress.exe -prueba "$PWD\Logs\prueba"
 ```
 
-El juego se maneja solo durante cerca de un minuto y se cierra. En la carpeta indicada deja capturas de pantalla y un `informe.txt`, donde cada comprobación aparece como `BIEN` o `MAL`. Con `-solo menus`, `-solo juego` o `-solo niveles` hace solo esa parte, y con `-solo capturas` rehace las imágenes de este documento. Además, `-solo efectos` fotografía paso a paso las explosiones y el tesla, `-solo tormenta` hace lo mismo con los relámpagos y la niebla, `-solo ritmo` mide los milisegundos por fotograma de cada nivel y `-clasicos` usa los gráficos del juego de MS-DOS.
+El juego se maneja solo durante cerca de un minuto y se cierra. En la carpeta indicada deja capturas de pantalla y un `informe.txt`, donde cada comprobación aparece como `BIEN` o `MAL`. Con `-solo menus`, `-solo juego` o `-solo niveles` hace solo esa parte, y con `-solo capturas` rehace las imágenes de este documento. Además, `-solo efectos` fotografía paso a paso las explosiones y el tesla, `-solo tormenta` hace lo mismo con los relámpagos y la niebla y `-solo ritmo` mide los milisegundos por fotograma de cada nivel.
 
 ## Crear los instaladores
 
@@ -184,13 +182,6 @@ Las teclas se eligen en el menú, en *Sensibilidad y teclas*. Las clásicas son 
 
 Los menús van con las flechas, Intro y Esc, o con el ratón.
 
-### Gráficos
-
-En el menú principal y en el de pausa, *Gráficos* cambia entre dos aspectos en cualquier momento:
-
-- **Mejorados:** dibujos a cuatro veces la resolución y en color real, paredes con relieve, luces con sombras, luna, nubes y relámpagos en los exteriores, niebla baja en el cementerio, agua con reflejos y resplandor del fuego. Necesitan una tarjeta gráfica con DirectX 11.
-- **Clásicos:** la paleta de 256 colores y los píxeles del juego de MS-DOS.
-
 ### Armas
 
 Empiezas con el cuchillo y la ballesta. Las demás hay que encontrarlas.
@@ -223,8 +214,8 @@ Empiezas con el cuchillo y la ballesta. Las demás hay que encontrarlas.
 |---|---|
 | `Assets/Scripts/` | El código del juego |
 | `Assets/Editor/` | El menú de compilación |
-| `Assets/Resources/` | Los sombreadores; los que acaban en `HD` son los de los gráficos mejorados |
-| `Assets/StreamingAssets/fort/` | Los mapas, y los dibujos, la paleta y los sonidos de la versión de MS-DOS |
+| `Assets/Resources/` | Los sombreadores |
+| `Assets/StreamingAssets/fort/` | Los mapas, y los sonidos, la paleta y las medidas de los dibujos de la versión de MS-DOS |
 | `Assets/StreamingAssets/hd/` | Los dibujos en alta resolución, en un solo fichero |
 | `tools/arte-hd/` | El programa que genera ese fichero (necesita el SDK de .NET 10): `dotnet run -c Release` |
 | `installer/` | El script y los ficheros para crear los instaladores MSI, EXE y MSIX |
@@ -232,7 +223,7 @@ Empiezas con el cuchillo y la ballesta. Las demás hay que encontrarlas.
 | `.github/workflows/` | El flujo que publica los instaladores con cada release |
 | `docs/capturas/` | Las imágenes de este documento |
 
-Si cambian los recursos del juego de MS-DOS, copia los nuevos ficheros de su carpeta `run/` a `Assets/StreamingAssets/fort/`, menos los `.MAP`, que son propios de esta versión. Si además cambian los números de las teselas, hay que actualizar `Assets/Scripts/Tiles.cs` a partir de `game/TILES.H` y volver a generar los dibujos en alta resolución; mientras no coincidan, el juego usa los gráficos clásicos.
+Si cambian los recursos del juego de MS-DOS, copia los nuevos ficheros de su carpeta `run/` a `Assets/StreamingAssets/fort/`, menos los `.MAP`, que son propios de esta versión. Si además cambian los números de las teselas, hay que actualizar `Assets/Scripts/Tiles.cs` a partir de `game/TILES.H` y volver a generar los dibujos en alta resolución; mientras no coincidan, el juego avisa al arrancar y no deja jugar.
 
 ## Créditos y licencia
 

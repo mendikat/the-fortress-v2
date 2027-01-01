@@ -4,7 +4,7 @@ using UnityEngine;
 public sealed class MiniMap
 {
     public const int Half = 30, Size = Half * 2 + 1;              // celdas que se ven a cada lado del jugador
-    public static readonly Color32 Back = new Color32(8, 9, 14, 190), Frame = new Color32(120, 104, 70, 255), Gold = new Color32(255, 208, 70, 255), Open = new Color32(255, 120, 30, 255);
+    public static readonly Color32 Frame = new Color32(120, 104, 70, 255);
     readonly World w; readonly Color32[] px; Texture2D tex; static Texture2D arrow;
     public int ExitX, ExitY;                                       // la sala de salida, en celdas
 
@@ -25,9 +25,7 @@ public sealed class MiniMap
         if (n > 0) { ExitX = (int)(x / n); ExitY = (int)(y / n); }
     }
 
-    public Color32 At(int cx, int cy) => cx < 0 || cy < 0 || cx >= w.W || cy >= w.H ? default : px[cy * w.W + cx];
-
-    /// <summary>La misma imagen, para pintarla con la tarjeta gráfica.</summary>
+    /// <summary>El plano entero, como textura.</summary>
     public Texture2D Tex
     {
         get

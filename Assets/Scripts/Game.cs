@@ -33,6 +33,7 @@ public sealed partial class Game : MonoBehaviour
     Camera cam;
     readonly System.Random rng = new System.Random();
     float acc;
+    string broken;                                 // por qué no se puede jugar en este equipo; null si se puede
 
     public int Lives, Score, Pieces, Kills, NumEnemies, Secrets, NumSecrets, LevelClock;
     int nextLife;
@@ -52,11 +53,11 @@ public sealed partial class Game : MonoBehaviour
         if (cam == null) cam = new GameObject("Cámara", typeof(AudioListener)) { tag = "MainCamera" }.AddComponent<Camera>();
         if (cam.GetComponent<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
         cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black; cam.nearClipPlane = 0.04f; cam.farClipPlane = 200;
-        cam.rect = new Rect(0, 32 / 200f, 1, 168 / 200f);                 // debajo va la barra de estado
-        cam.allowMSAA = false; cam.allowHDR = false;
+        bool test = Array.IndexOf(Environment.GetCommandLineArgs(), "-prueba") >= 0;
+        broken = Hd.Load(); if (broken != null) { Debug.LogError(broken); if (test) Application.Quit(1); return; }
         sfx = gameObject.AddComponent<Sfx>(); sfx.Init();
         hud = new Hud(this);
-        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-prueba") >= 0) gameObject.AddComponent<AutoTest>();
+        if (test) gameObject.AddComponent<AutoTest>();
         sfx.Title();
     }
 
@@ -111,7 +112,7 @@ public sealed partial class Game : MonoBehaviour
 
     void Update()
     {
-        Shader.SetGlobalFloat("_FortFog", Underwater ? 3.2f : 1.1f);
+        if (broken != null) { if (Enter() || Down(KeyCode.Escape)) Application.Quit(); return; }
         // F: directo a la escena final
         if (!Scripted && Down(KeyCode.F) && (State == Mode.Title || State == Mode.Play || State == Mode.Pause)) { StartEnding(); return; }
         switch (State)
@@ -160,11 +161,10 @@ public sealed partial class Game : MonoBehaviour
     public float EndingTime => Time.time - EndingStart;
     public void StartEnding() { CloseMenu(); Suspended = false; State = Mode.Ending; EndingStart = Time.time; Lock(true); sfx.Ending(); }
 
-    /// <summary>Con los gráficos mejorados la escena va a una imagen aparte, en HDR; con los clásicos, derecha a la pantalla.</summary>
+    /// <summary>La escena va a una imagen aparte, en HDR, que luego revela el marcador.</summary>
     void Target(bool show)
     {
-        bool hd = Hd.On && show; cam.allowHDR = cam.allowMSAA = hd; cam.targetTexture = hd ? Hd.Scene(Screen.width, Screen.height * 168 / 200) : null;
-        cam.rect = hd ? new Rect(0, 0, 1, 1) : new Rect(0, 32 / 200f, 1, 168 / 200f); if (!Hd.On) Hd.Release();
+        cam.allowHDR = cam.allowMSAA = show; cam.targetTexture = show ? Hd.Scene(Screen.width, Screen.height * 168 / 200) : null;      // debajo va la barra de estado
     }
     public Weather Weather => view?.Hd?.Weather;
     /// <summary>Un trueno; bajo techo se oye apagado.</summary>
@@ -175,6 +175,7 @@ public sealed partial class Game : MonoBehaviour
 
     void LateUpdate()
     {
+        if (broken != null) return;
         bool show = (State == Mode.Play || State == Mode.Pause) && W != null;
         cam.enabled = true; cam.cullingMask = show ? ~0 : 0;
         Target(show); if (!show) return;
@@ -192,7 +193,14 @@ public sealed partial class Game : MonoBehaviour
         view.Draw(this, cam, yaw, Clock, k);
     }
 
-    void OnGUI() { if (Event.current.type == EventType.Repaint) hud.Draw(); }
+    void OnGUI()
+    {
+        if (Event.current.type != EventType.Repaint) return;
+        if (broken == null) { hud.Draw(); return; }
+        // sin los dibujos no hay letras del juego: el aviso va con las de Unity
+        var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true, fontSize = Mathf.Max(Screen.height / 28, 12) };
+        GUI.Label(new Rect(Screen.width * 0.1f, 0, Screen.width * 0.8f, Screen.height), broken + "\n\nPulsa Esc para salir.", style);
+    }
 
     void Tick()
     {

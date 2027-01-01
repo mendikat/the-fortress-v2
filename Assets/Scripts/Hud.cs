@@ -1,35 +1,25 @@
 using System;
 using UnityEngine;
 
-/// <summary>El marcador y las pantallas, pintados píxel a píxel en un lienzo de 320x200 como en el juego original.</summary>
+/// <summary>El marcador y las pantallas. Las medidas son las del lienzo de 320x200 del juego original; lo dibuja la tarjeta gráfica, a la resolución de la pantalla.</summary>
 public sealed class Hud
 {
     const string Chars = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:;!?-+/()'\"%ÑÁÉÍÓÚÜ¡¿=_<>*#";
     readonly Game g;
-    readonly Color32[] px = new Color32[320 * 200];
-    readonly Texture2D tex = new Texture2D(320, 200, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-    int frame = -1;
+    float left, ux, uy; bool armed, flame;                  // dónde empieza el lienzo y cuánto mide cada punto en la pantalla
 
     public Hud(Game game) { g = game; }
 
-    void Put(int x, int y, Color32 c) { if (x >= 0 && y >= 0 && x < 320 && y < 200) px[(199 - y) * 320 + x] = c; }
-
     void Pic(float x, float y, int pic, float zoom = 1, float bright = 1, int bottom = 200, bool center = false, int shade = 0, bool blend = false)
     {
-        if (Hd.On) { PicHd(x, y, pic, zoom, bright, bottom, center, shade, blend); return; }
-        shade = Mathf.Clamp(shade, 0, BuildData.ShadeTab.Length / 256 - 1) * 256;
-        var t = BuildData.Tiles[pic]; int w = Mathf.RoundToInt(t.W * zoom), h = Mathf.RoundToInt(t.H * zoom);
-        int x0 = Mathf.RoundToInt(center ? x - w / 2f : x), y0 = Mathf.RoundToInt(center ? y - h / 2f : y);
-        for (int j = Math.Max(0, -y0); j < h && y0 + j < bottom; j++)
-            for (int i = Math.Max(0, -x0); i < w && x0 + i < 320; i++)
-            {
-                int c = t.Pix[Math.Min((int)(j / zoom), t.H - 1) * t.W + Math.Min((int)(i / zoom), t.W - 1)];
-                if (c == 255) continue;
-                Color32 p = BuildData.Pal[BuildData.ShadeTab[shade + c]];
-                if (blend && y0 + j < 200) p = Color32.Lerp(px[(199 - y0 - j) * 320 + x0 + i], p, 0.5f);
-                if (bright != 1) p = new Color32((byte)Math.Min(p.r * bright, 255), (byte)Math.Min(p.g * bright, 255), (byte)Math.Min(p.b * bright, 255), 255);
-                Put(x0 + i, y0 + j, p);
-            }
+        var t = BuildData.Tiles[pic]; float w = t.W * zoom, h = t.H * zoom; if (center) { x -= w / 2; y -= h / 2; }
+        float x0 = Mathf.Max(x, 0), x1 = Mathf.Min(x + w, 320), y0 = Mathf.Max(y, 0), y1 = Mathf.Min(y + h, bottom); if (x1 <= x0 || y1 <= y0) return;
+        var r = new Rect(left + x0 * ux, y0 * uy, (x1 - x0) * ux, (y1 - y0) * uy); var uv = Rect.MinMaxRect((x0 - x) / w, 1 - (y1 - y) / h, (x1 - x) / w, 1 - (y0 - y) / h);
+        if (armed)
+        {
+            var c = g.HandLight; Hd.Weapon.SetColor("_Tint", new Color(c.r, c.g, c.b, 1)); Hd.Weapon.SetFloat("_Own", flame ? 1 : 0); Graphics.DrawTexture(r, Hd.Tex(pic), uv, 0, 0, 0, 0, Color.white, Hd.Weapon); return;
+        }
+        float k = Mathf.Clamp01((1 - Mathf.Clamp(shade, 0, 32) / 32f) * bright); var old = GUI.color; GUI.color = new Color(k, k, k, blend ? 0.5f : 1); GUI.DrawTextureWithTexCoords(r, Hd.Tex(pic), uv, true); GUI.color = old;
     }
 
     void Text(float x, float y, string s, bool white, bool center)
@@ -40,14 +30,7 @@ public sealed class Hud
 
     void Box(int x, int y, int w, int h, int color)
     {
-        if (Hd.On) { Fill(new Rect(left + x * ux, y * uy, w * ux, h * uy), BuildData.Pal[color]); return; }
-         for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) Put(x + i, y + j, BuildData.Pal[color]);
-    }
-
-    void Line(float x0, float y0, float x1, float y1, int color)
-    {
-        int n = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(Mathf.Abs(x1 - x0), Mathf.Abs(y1 - y0))));
-        for (int i = 0; i <= n; i++) Put(Mathf.RoundToInt(Mathf.Lerp(x0, x1, i / (float)n)), Mathf.RoundToInt(Mathf.Lerp(y0, y1, i / (float)n)), BuildData.Pal[color]);
+        Fill(new Rect(left + x * ux, y * uy, w * ux, h * uy), BuildData.Pal[color]);
     }
 
     static void Fill(Rect r, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = o; }
@@ -55,33 +38,21 @@ public sealed class Hud
     public void Draw()
     {
         float sw = Screen.width, sh = Screen.height, w = Mathf.Min(sw, sh * 4 / 3), viewH = sh * 168 / 200;
-        if (Hd.On) { DrawHd(sw, sh, w, viewH); return; }
-        if (frame != Time.frameCount) { frame = Time.frameCount; Array.Clear(px, 0, px.Length); Compose(); tex.SetPixels32(px); tex.Apply(false); }
-        if (g.State != Game.Mode.Play && g.State != Game.Mode.Pause) Fill(new Rect(0, 0, sw, sh), Color.black);
+        left = (sw - w) / 2; ux = w / 320; uy = sh / 200; bool show = g.State == Game.Mode.Play || g.State == Game.Mode.Pause;
+        if (show)
+        {
+            GUI.DrawTexture(new Rect(0, 0, sw, viewH), Hd.Develop(), ScaleMode.StretchToFill, false);
+            if (g.PainFlash > 0) Fill(new Rect(0, 0, sw, viewH), new Color(0.75f, 0, 0, 0.3f));
+            if (g.State == Game.Mode.Pause) Fill(new Rect(0, 0, sw, viewH), new Color(0, 0, 0, 0.6f));
+            var old = GUI.color; GUI.color = new Color(0.26f, 0.25f, 0.24f); float m = sh - viewH; GUI.DrawTextureWithTexCoords(new Rect(0, viewH, sw, m), Hd.Tex(T.WALL_ASHLAR), new Rect(0, 0, sw / (m * 2), 0.5f), false); GUI.color = old;
+        }
         else
         {
-            if (g.Underwater) Fill(new Rect(0, 0, sw, viewH), new Color(0.05f, 0.16f, 0.42f, 0.42f));
-            if (g.PainFlash > 0) Fill(new Rect(0, 0, sw, viewH), new Color(0.75f, 0, 0, 0.4f));
-            if (g.State != Game.Mode.Play) Fill(new Rect(0, 0, sw, viewH), new Color(0, 0, 0, 0.65f));
-            if (g.State == Game.Mode.Pause) { Fill(new Rect(0, 0, (sw - w) / 2, viewH), Color.black); Fill(new Rect((sw + w) / 2, 0, (sw - w) / 2, viewH), Color.black); }
-            Fill(new Rect(0, viewH, sw, sh - viewH), new Color(0.1f, 0.1f, 0.11f));
+            Fill(new Rect(0, 0, sw, sh), Color.black);
+            if (g.State != Game.Mode.Ending && left > 1)            // a los lados, el mismo castillo en penumbra
+            { var old = GUI.color; GUI.color = new Color(0.22f, 0.22f, 0.24f); float cut = sw / sh > 1.6f ? 1.6f / (sw / sh) : 1; GUI.DrawTextureWithTexCoords(new Rect(0, 0, sw, sh), Hd.Tex(T.TITLE), new Rect(0, (1 - cut) / 2, 1, cut), false); GUI.color = old; }
         }
-        GUI.DrawTexture(new Rect((sw - w) / 2, 0, w, sh), tex, ScaleMode.StretchToFill, true);
-    }
-
-    // ------------------------------------------------------------------ lo mismo, con las teselas a x4 y dibujado por la tarjeta gráfica
-    float left, ux, uy; bool armed, flame;
-
-    void PicHd(float x, float y, int pic, float zoom, float bright, int bottom, bool center, int shade, bool blend)
-    {
-        var t = BuildData.Tiles[pic]; float w = t.W * zoom, h = t.H * zoom; if (center) { x -= w / 2; y -= h / 2; }
-        float x0 = Mathf.Max(x, 0), x1 = Mathf.Min(x + w, 320), y0 = Mathf.Max(y, 0), y1 = Mathf.Min(y + h, bottom); if (x1 <= x0 || y1 <= y0) return;
-        var r = new Rect(left + x0 * ux, y0 * uy, (x1 - x0) * ux, (y1 - y0) * uy); var uv = Rect.MinMaxRect((x0 - x) / w, 1 - (y1 - y) / h, (x1 - x) / w, 1 - (y0 - y) / h);
-        if (armed)
-        {
-            var c = g.HandLight; Hd.Weapon.SetColor("_Tint", new Color(c.r, c.g, c.b, 1)); Hd.Weapon.SetFloat("_Own", flame ? 1 : 0); Graphics.DrawTexture(r, Hd.Tex(pic), uv, 0, 0, 0, 0, Color.white, Hd.Weapon); return;
-        }
-        float k = Mathf.Clamp01((1 - Mathf.Clamp(shade, 0, 32) / 32f) * bright); var old = GUI.color; GUI.color = new Color(k, k, k, blend ? 0.5f : 1); GUI.DrawTextureWithTexCoords(r, Hd.Tex(pic), uv, true); GUI.color = old;
+        Compose();
     }
 
     static Texture2D halo;
@@ -131,44 +102,17 @@ public sealed class Hud
     void Lightning(Vector2 from, Vector2 to)
     {
         var r = new System.Random((int)(Time.time * 32)); float Rn(float a, float b) => a + (b - a) * (float)r.NextDouble();
-        void Draw(Vector2[] p, float size, float force)
-        {
-            if (Hd.On) { Bolt(p, size, force); return; }
-            int w = size > 0.9f ? 2 : size > 0.5f ? 1 : 0;
-            for (int i = 0; i + 1 < p.Length; i++) for (int o = -w; o <= w; o++) { Line(p[i].x + o, p[i].y, p[i + 1].x + o, p[i + 1].y, 152); Line(p[i].x, p[i].y + o, p[i + 1].x, p[i + 1].y + o, 152); }
-            for (int i = 0; i + 1 < p.Length; i++) { Line(p[i].x, p[i].y, p[i + 1].x, p[i + 1].y, 241); if (w > 1) Line(p[i].x + 1, p[i].y, p[i + 1].x + 1, p[i + 1].y, 241); }
-        }
-        if (Hd.On) { float k = Rn(0.7f, 1); Glow(from.x, from.y, 44 * k, new Color(0.15f, 0.35f, 1, 0.6f)); Glow(from.x, from.y, 15 * k, new Color(0.8f, 0.92f, 1, 1)); Glow(to.x, to.y, 30 * k, new Color(0.15f, 0.35f, 1, 0.45f)); }
+        float k = Rn(0.7f, 1); Glow(from.x, from.y, 44 * k, new Color(0.15f, 0.35f, 1, 0.6f)); Glow(from.x, from.y, 15 * k, new Color(0.8f, 0.92f, 1, 1)); Glow(to.x, to.y, 30 * k, new Color(0.15f, 0.35f, 1, 0.45f));
         for (int j = 0; j < 4; j++)
         {
-            var p = Jagged(r, from, to, 12, j == 0 ? 5 : 15); Draw(p, j == 0 ? 1.7f : 0.8f, j == 0 ? 1 : 0.7f);
+            var p = Jagged(r, from, to, 12, j == 0 ? 5 : 15); Bolt(p, j == 0 ? 1.7f : 0.8f, j == 0 ? 1 : 0.7f);
             for (int b = 0; b < 2; b++)                     // ramas que se pierden en el aire
             {
                 int i = 2 + r.Next(8); var d = (p[i + 1] - p[i]).normalized; float a = Rn(0.4f, 1.1f) * (r.Next(2) * 2 - 1), c = Mathf.Cos(a), s = Mathf.Sin(a);
-                Draw(Jagged(r, p[i], p[i] + new Vector2(d.x * c - d.y * s, d.x * s + d.y * c) * Rn(16, 46), 6, 6), 0.45f, 0.8f);
+                Bolt(Jagged(r, p[i], p[i] + new Vector2(d.x * c - d.y * s, d.x * s + d.y * c) * Rn(16, 46), 6, 6), 0.45f, 0.8f);
             }
         }
-        for (int j = 0; j < 4; j++) { float a = Rn(0, 6.283f); Draw(Jagged(r, from, from + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * Rn(10, 24), 5, 4), 0.4f, 0.9f); }      // las que saltan de la bobina
-        if (!Hd.On) for (int j = 0; j < 7; j++) { float a = Rn(0, 6.283f); Draw(Jagged(r, to, to + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * Rn(8, 24), 5, 4), 0.4f, 1); }  // en los mejorados, estas van en el mapa (HdView)
-    }
-
-    void DrawHd(float sw, float sh, float w, float viewH)
-    {
-        left = (sw - w) / 2; ux = w / 320; uy = sh / 200; bool show = g.State == Game.Mode.Play || g.State == Game.Mode.Pause;
-        if (show)
-        {
-            GUI.DrawTexture(new Rect(0, 0, sw, viewH), Hd.Develop(), ScaleMode.StretchToFill, false);
-            if (g.PainFlash > 0) Fill(new Rect(0, 0, sw, viewH), new Color(0.75f, 0, 0, 0.3f));
-            if (g.State == Game.Mode.Pause) Fill(new Rect(0, 0, sw, viewH), new Color(0, 0, 0, 0.6f));
-            var old = GUI.color; GUI.color = new Color(0.26f, 0.25f, 0.24f); float m = sh - viewH; GUI.DrawTextureWithTexCoords(new Rect(0, viewH, sw, m), Hd.Tex(T.WALL_ASHLAR), new Rect(0, 0, sw / (m * 2), 0.5f), false); GUI.color = old;
-        }
-        else
-        {
-            Fill(new Rect(0, 0, sw, sh), Color.black);
-            if (g.State != Game.Mode.Ending && left > 1)            // a los lados, el mismo castillo en penumbra
-            { var old = GUI.color; GUI.color = new Color(0.22f, 0.22f, 0.24f); float cut = sw / sh > 1.6f ? 1.6f / (sw / sh) : 1; GUI.DrawTextureWithTexCoords(new Rect(0, 0, sw, sh), Hd.Tex(T.TITLE), new Rect(0, (1 - cut) / 2, 1, cut), false); GUI.color = old; }
-        }
-        Compose();
+        for (int j = 0; j < 4; j++) { float a = Rn(0, 6.283f); Bolt(Jagged(r, from, from + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * Rn(10, 24), 5, 4), 0.4f, 0.9f); }      // las que saltan de la bobina; las del blanco van en el mapa (HdView)
     }
 
     void Compose()
@@ -256,7 +200,7 @@ public sealed class Hud
             if (Options.Records.Count == 0) Text(160, 90, "AÚN NO HAY NINGUNO", false, true);
             for (int i = 0; i < Options.Records.Count; i++) { var r = Options.Records[i]; Text(160, 56 + i * 12, $"{i + 1}.  {r.score:000000}  NIVEL {r.level + 1}  {r.date}", i == 0, true); }
         }
-        if (g.Menu == Game.Page.Pause && sel == 6) Text(160, 158, "TODAS LAS ARMAS E INVENCIBLE", false, true);
+        if (g.Menu == Game.Page.Pause && sel == 5) Text(160, 158, "TODAS LAS ARMAS E INVENCIBLE", false, true);
         if (g.Menu == Game.Page.Volume)
         {
             for (int i = 0; i < 2; i++)
@@ -328,7 +272,7 @@ public sealed class Hud
     void Weapon()
     {
         int w = g.Weapon;
-        float bob = g.Moving ? Mathf.Sin((Hd.On ? g.SmoothClock : g.LevelClock) * 0.24f) * 8 : 0, x = wvx[w] + bob;
+        float bob = g.Moving ? Mathf.Sin(g.SmoothClock * 0.24f) * 8 : 0, x = wvx[w] + bob;
         float y = 168 - BuildData.Tiles[T.WV_XBOW + (w - 1) * 2].H - 10 + drop[w] + Mathf.Abs(bob) / 2;
         if (g.ReloadTime > 0) y += g.ReloadLeft * 3;
         y += g.Raise * 6; if (g.Health <= 0) y += 80;
@@ -348,17 +292,9 @@ public sealed class Hud
     }
 
     /// <summary>El plano, arriba a la izquierda, con las medallas que faltan; las que quedan fuera se asoman al borde, hacia donde están. Dice si deja sitio a su derecha.</summary>
-    bool Mini(long t)
+    bool Mini()
     {
-        const int R = MiniMap.Half, S = MiniMap.Size; var m = g.Map; var w = g.W; float px = g.X / World.Cell, py = g.Y / World.Cell; bool lit = (t & 64) != 0; float pulse = 0.75f + 0.25f * Mathf.Sin(Time.time * 5);
-        if (!Hd.On)
-        {
-            const int O = 5; int cx = Mathf.FloorToInt(px), cy = Mathf.FloorToInt(py); void Dot(int x, int y, Color32 c, int r) { for (int j = -r; j <= r; j++) for (int i = -r; i <= r; i++) if (Mathf.Abs(i) + Mathf.Abs(j) <= r) Put(O + R + x + i, O + R + y + j, c); }
-            for (int j = -1; j <= S; j++) for (int i = -1; i <= S; i++) { if (i < 0 || j < 0 || i == S || j == S) { Put(O + i, O + j, MiniMap.Frame); continue; } var c = m.At(cx + i - R, cy + j - R); Put(O + i, O + j, c.a == 0 ? MiniMap.Back : c); }
-            foreach (var s in w.Sprites) if (s.Stat == Stat.Chest && !s.Dead) Dot(Mathf.Clamp(Mathf.FloorToInt(s.X / World.Cell) - cx, -R + 2, R - 2), Mathf.Clamp(Mathf.FloorToInt(s.Y / World.Cell) - cy, -R + 2, R - 2), lit ? MiniMap.Gold : new Color32(190, 140, 30, 255), 2);
-            if (g.Pieces >= Game.NumPieces) Dot(Mathf.Clamp(m.ExitX - cx, -R + 2, R - 2), Mathf.Clamp(m.ExitY - cy, -R + 2, R - 2), lit ? MiniMap.Open : MiniMap.Gold, 2);
-            float a = g.Ang * Mathf.PI / 1024; Dot(0, 0, Color.white, 1); for (int i = 2; i < 5; i++) Put(O + R + Mathf.RoundToInt(Mathf.Cos(a) * i), O + R + Mathf.RoundToInt(Mathf.Sin(a) * i), Color.white); return false;
-        }
+        const int S = MiniMap.Size; var m = g.Map; var w = g.W; float px = g.X / World.Cell, py = g.Y / World.Cell; float pulse = 0.75f + 0.25f * Mathf.Sin(Time.time * 5);
         float k = uy, x0 = Mathf.Max(5 * uy, 0), y0 = 5 * uy, size = S * k; var box = new Rect(x0, y0, size, size); var mid = new Vector2(x0 + size / 2, y0 + size / 2); var old = GUI.color;      // en la esquina de verdad de la pantalla
         Fill(new Rect(x0 - k, y0 - k, size + 2 * k, size + 2 * k), MiniMap.Frame); Fill(box, new Color(0.03f, 0.035f, 0.055f)); GUI.color = Color.white; float half = S / 2f;
         float u0 = Mathf.Max(px - half, 0), u1 = Mathf.Min(px + half, w.W), v0 = Mathf.Max(py - half, 0), v1 = Mathf.Min(py + half, w.H);
@@ -390,7 +326,7 @@ public sealed class Hud
         Text(198, 180, g.AmmoText, true, false); Text(226, 172, g.WeaponSlot.ToString(), false, false); Text(279, 180, g.Score.ToString("000000"), false, true);
         if (!play) return;
         if (g.DevMode) Text(238, 16, "DESARROLLADOR", false, false);
-        bool aside = Mini(t); int y = aside ? 4 : 12 + MiniMap.Size;        // el escudo y el doblador, debajo del plano si no caben a su lado
+        bool aside = Mini(); int y = aside ? 4 : 12 + MiniMap.Size;        // el escudo y el doblador, debajo del plano si no caben a su lado
         if (g.Armor > 0) { Pic(4, y, T.SHIELD, 0.37f); Text(22, y + 4, g.Armor.ToString(), true, false); y += 20; }
         if (g.DoubleTime > 0) { Pic(4, y, T.DOUBLER, 0.5f); Text(22, y + 4, "X2 " + g.DoubleTime / Game.Tps, (g.DoubleTime / 10 & 1) != 0, false); }
         int s = g.LevelClock / Game.Tps; string c = $"{s / 60}:{s % 60:00}"; Text(316 - c.Length * 6, 4, c, false, false);

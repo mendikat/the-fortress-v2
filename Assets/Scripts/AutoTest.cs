@@ -6,7 +6,7 @@ using UnityEngine;
 
 /// <summary>Prueba automática: Fortress.exe -prueba carpeta. Juega trozos del nivel 1 y guarda capturas y un informe.
 /// Con -solo capturas rehace las imágenes de docs/capturas, cada una con un arma. Con -solo menus, -solo juego o -solo niveles hace solo esa parte (así pueden ir varias a la vez).
-/// Con -solo efectos fotografía paso a paso una explosión y el tesla. Con -solo tormenta, los relámpagos y la niebla de los niveles al raso. Con -solo ritmo mide los milisegundos por fotograma de cada nivel. -clasicos: todo con los gráficos del juego de DOS.</summary>
+/// Con -solo efectos fotografía paso a paso una explosión y el tesla. Con -solo tormenta, los relámpagos y la niebla de los niveles al raso. Con -solo ritmo mide los milisegundos por fotograma de cada nivel.</summary>
 public sealed class AutoTest : MonoBehaviour
 {
     Game g; string dir; StreamWriter log; int shots;
@@ -14,7 +14,6 @@ public sealed class AutoTest : MonoBehaviour
     void Awake()                                // con las opciones de fábrica y sin tocar las del jugador ni sus partidas
     {
         Options.Persist = false; Options.Effects = Options.Music = Options.MaxVol; Options.Sens = Options.DefSens; Options.Classic = false; Options.Records.Clear();
-        Options.Hd = Array.IndexOf(Environment.GetCommandLineArgs(), "-clasicos") < 0;
     }
 
     void Log(string s) { log.WriteLine(s); log.Flush(); }
@@ -230,8 +229,7 @@ public sealed class AutoTest : MonoBehaviour
         float up = g.Pitch; held.Clear(); held.Add(KeyCode.Home); g.Look(k, 0.025f, 0, 0); Check("girar y mirar con las clásicas", turned < 500 && up > 20 && g.Pitch == 0, $"ángulo {turned:0}, mirada {up:0}");
         Go(Ok); Check("volver a estándar", !Options.Classic); Go(Down, Ok);
 
-        bool hd = Hd.On; Go(Down, Ok); Check("cambiar de gráficos", Hd.On != hd || !Hd.Available); yield return Shot("menu-graficos"); Go(Right); Check("y volver", Hd.On == hd);
-        Go(Down, Ok); Check("abrir récords", g.Menu == Game.Page.Records); yield return Shot("menu-records-vacio"); Go(Ok, Up, Up);
+        Go(Down, Ok); Check("abrir récords", g.Menu == Game.Page.Records); yield return Shot("menu-records-vacio"); Go(Ok, Up);
         Go(Up, Up, Up, Ok); yield return Shot("menu-cargar-vacio"); Go(Ok); Check("una ranura vacía no se carga", g.State == Game.Mode.Title && g.Menu == Game.Page.Load); Go(Esc);
         Go(Up, Ok); Check("empezar desde el menú", g.State == Game.Mode.Play && g.Menu == Game.Page.None);
         yield return Listen(2); Check("suena la música en el nivel", loud > 0.005f, $"{loud:0.000}");
@@ -246,11 +244,11 @@ public sealed class AutoTest : MonoBehaviour
         w = g.W; Check("cargar", g.State == Game.Mode.Play && g.Level == 1 && Mathf.Abs(g.X - x) + Mathf.Abs(g.Y - y) < 1 && g.Ang == ang && g.Score == 777 && g.Pieces == 1 && g.LevelClock == clock && g.UsedMouse && g.Have[Game.Tesla]
             && w.Sprites.Count == n && w.Sprites.FindAll(s => s.Stat == Stat.Enemy).Count == foes && w.Sprites.FindAll(s => s.Stat == Stat.Chest).Count == Game.NumPieces - 1, $"nivel {g.Level + 1}, puntos {g.Score}, {w.Sprites.Count} objetos de {n}, {foes} enemigos");
         yield return Ticks(20); yield return Shot("partida-cargada");
-        g.PauseGame(); Go(Down, Down, Down, Down, Down, Down, Ok); Check("modo desarrollador", g.DevMode); yield return Shot("menu-desarrollador"); Go(Ok); Go(Down, Ok); Check("abandonar", g.State == Game.Mode.Title && g.Menu == Game.Page.Main && Options.Record == 777);
+        g.PauseGame(); Go(Down, Down, Down, Down, Down, Ok); Check("modo desarrollador", g.DevMode); yield return Shot("menu-desarrollador"); Go(Ok); Go(Down, Ok); Check("abandonar", g.State == Game.Mode.Title && g.Menu == Game.Page.Main && Options.Record == 777);
         Go(Down, Down, Ok, Down, Down, Ok); Check("guardar desde el menú principal", g.Menu == Game.Page.Main && File.Exists(Path.Combine(Game.SaveDir, "fort3.sav")));
         for (int i = 1; i <= 9; i++) Options.AddRecord(i * 200, i % 8);
         var rec = Options.Records; Check("tabla de récords", rec.Count == Options.MaxRecords && rec[0].score == 1800 && rec[5].score == 800 && rec[6].score == 777 && rec[7].score == 600, string.Join(" ", rec.ConvertAll(r => r.score)));
-        Go(Down, Down, Down, Down, Ok); yield return Shot("menu-records"); Go(Ok); yield return Shot("menu-guardada");
+        Go(Down, Down, Down, Ok); yield return Shot("menu-records"); Go(Ok); yield return Shot("menu-guardada");
 
         // el final, a saltos
         g.StartEnding(); yield return Listen(2); Check("suena la canción del final", loud > 0.002f, $"{loud:0.000}");
@@ -435,7 +433,7 @@ public sealed class AutoTest : MonoBehaviour
 
     IEnumerator Pace()                          // milisegundos por fotograma, dando una vuelta desde varios sitios de cada nivel
     {
-        QualitySettings.vSyncCount = 0; Log($"{SystemInfo.graphicsDeviceName}, {Screen.width}x{Screen.height}, mejorados: {Hd.On}");
+        QualitySettings.vSyncCount = 0; Log($"{SystemInfo.graphicsDeviceName}, {Screen.width}x{Screen.height}");
         for (int n = 0; n < 8; n++)
         {
             float load = Time.realtimeSinceStartup; g.NewGame(n); yield return null; yield return null; load = Time.realtimeSinceStartup - load; g.DevMode = true; float sum = 0, worst = 0; int frames = 0; var spots = g.W.Sprites.FindAll(s => s.Stat == Stat.Pickup || s.Stat == Stat.Chest);

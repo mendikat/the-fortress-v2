@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Lo que los gráficos mejorados necesitan de cada nivel: el mapa en texturas para trazar luces y reflejos, las luces de cada celda, las sombras de los objetos y las pavesas.</summary>
+/// <summary>Lo que los gráficos necesitan de cada nivel: el mapa en texturas para trazar luces y reflejos, las luces de cada celda, las sombras de los objetos y las pavesas.</summary>
 public sealed class HdView
 {
     struct Light { public Vector3 Pos; public float Radius; public Vector3 Col; public float Size, Phase; public bool Fire; public Spr From; }

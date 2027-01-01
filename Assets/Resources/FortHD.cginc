@@ -1,4 +1,4 @@
-// Lo común de los gráficos mejorados. El mapa es una cuadrícula de celdas de un metro sin rampas, así que las luces, las sombras
+// Lo común de los sombreadores. El mapa es una cuadrícula de celdas de un metro sin rampas, así que las luces, las sombras
 // y los reflejos se trazan celda a celda en la propia tarjeta gráfica: no hay mapas de sombras.
 #ifndef FORT_HD
 #define FORT_HD

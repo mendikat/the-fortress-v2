@@ -3,27 +3,22 @@ using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-/// <summary>Los gráficos mejorados: las teselas a x4 en color real (StreamingAssets/hd/ARTE.HD, lo hace tools/arte-hd), sus materiales y el revelado de la imagen.</summary>
+/// <summary>Los gráficos del juego: las teselas a x4 en color real (StreamingAssets/hd/ARTE.HD, lo hace tools/arte-hd), sus materiales y el revelado de la imagen.</summary>
 public static class Hd
 {
     static byte[][] files; static Texture2D[] tex; static Material[] mats;
-    static bool tried;
 
-    /// <summary>¿Está el paquete y puede la tarjeta gráfica con él?</summary>
-    public static bool Available
+    /// <summary>Lee el paquete. Devuelve null si todo va bien o, si no se puede jugar, el motivo.</summary>
+    public static string Load()
     {
-        get
-        {
-            if (tried) return files != null;
-            tried = true; string path = Path.Combine(Application.streamingAssetsPath, "hd", "ARTE.HD");
-            if (!File.Exists(path) || SystemInfo.graphicsShaderLevel < 50 || !SystemInfo.supportsComputeShaders) return false;
-            using var f = new BinaryReader(File.OpenRead(path)); int n = f.ReadInt32(); if (n != BuildData.Tiles.Length) return false;
-            var len = new int[n]; for (int i = 0; i < n; i++) len[i] = f.ReadInt32();
-            files = new byte[n][]; for (int i = 0; i < n; i++) files[i] = f.ReadBytes(len[i]);
-            tex = new Texture2D[n]; mats = new Material[n]; return true;
-        }
+        if (files != null) return null;
+        if (SystemInfo.graphicsShaderLevel < 50 || !SystemInfo.supportsComputeShaders) return "El juego necesita una tarjeta gráfica con DirectX 11.";
+        string path = Path.Combine(Application.streamingAssetsPath, "hd", "ARTE.HD"); if (!File.Exists(path)) return "Falta el fichero hd/ARTE.HD. Vuelve a instalar el juego.";
+        using var f = new BinaryReader(File.OpenRead(path)); int n = f.ReadInt32(); if (n != BuildData.Tiles.Length) return "El fichero hd/ARTE.HD no es de esta versión. Vuelve a instalar el juego.";
+        var len = new int[n]; for (int i = 0; i < n; i++) len[i] = f.ReadInt32();
+        tex = new Texture2D[n]; mats = new Material[n]; files = new byte[n][]; for (int i = 0; i < n; i++) files[i] = f.ReadBytes(len[i]);
+        return null;
     }
-    public static bool On => Options.Hd && Available;
 
     public static byte[] Png(int pic) => files[pic];
     static bool Surface(int pic) => pic <= T.WALL_CAVE && pic != T.BARS;
@@ -128,7 +123,7 @@ public static class Hd
         scene = new RenderTexture(w, h, 24, RenderTextureFormat.ARGBHalf) { antiAliasing = 4, name = "Escena" }; scene.Create();
         shown = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { name = "Revelada" }; shown.Create(); return scene;
     }
-    public static void Release() { if (scene != null) { scene.Release(); Object.Destroy(scene); shown.Release(); Object.Destroy(shown); scene = shown = null; } }
+    static void Release() { if (scene != null) { scene.Release(); Object.Destroy(scene); shown.Release(); Object.Destroy(shown); scene = shown = null; } }
 
     static readonly List<RenderTexture> chain = new List<RenderTexture>();
     public static Texture Develop()

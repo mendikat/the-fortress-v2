@@ -9,7 +9,6 @@ public static class Options
     public static int Effects = MaxVol, Music = MaxVol;     // 0..MaxVol
     public static int Sens = DefSens;                       // 1..MaxSens; DefSens es la velocidad normal del ratón
     public static bool Classic;                             // las teclas del juego de DOS
-    public static bool Hd = true;                           // gráficos mejorados, o los del juego de DOS
     public const int MaxRecords = 8;
     public static readonly List<(int score, int level, string date)> Records = new List<(int, int, string)>();     // de más a menos puntos
     public static int Record => Records.Count > 0 ? Records[0].score : 0;
@@ -20,7 +19,7 @@ public static class Options
     public static void Load()
     {
         Effects = Mathf.Clamp(PlayerPrefs.GetInt("efectos", MaxVol), 0, MaxVol); Music = Mathf.Clamp(PlayerPrefs.GetInt("musica", MaxVol), 0, MaxVol);
-        Sens = Mathf.Clamp(PlayerPrefs.GetInt("sensibilidad", DefSens), 1, MaxSens); Classic = PlayerPrefs.GetInt("clasicas", 0) != 0; Hd = PlayerPrefs.GetInt("mejorados", 1) != 0;
+        Sens = Mathf.Clamp(PlayerPrefs.GetInt("sensibilidad", DefSens), 1, MaxSens); Classic = PlayerPrefs.GetInt("clasicas", 0) != 0;
         Records.Clear();
         foreach (string r in PlayerPrefs.GetString("records", "").Split('|'))
         {
@@ -32,7 +31,7 @@ public static class Options
     {
         if (!Persist) return;
         PlayerPrefs.SetInt("efectos", Effects); PlayerPrefs.SetInt("musica", Music); PlayerPrefs.SetInt("sensibilidad", Sens);
-        PlayerPrefs.SetInt("clasicas", Classic ? 1 : 0); PlayerPrefs.SetInt("mejorados", Hd ? 1 : 0); PlayerPrefs.SetString("records", string.Join("|", Records.ConvertAll(r => $"{r.score};{r.level};{r.date}"))); PlayerPrefs.Save();
+        PlayerPrefs.SetInt("clasicas", Classic ? 1 : 0); PlayerPrefs.SetString("records", string.Join("|", Records.ConvertAll(r => $"{r.score};{r.level};{r.date}"))); PlayerPrefs.Save();
     }
 
     public static void AddRecord(int score, int level)

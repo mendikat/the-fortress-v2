@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>El tiempo que hace al raso (solo en los gráficos mejorados): relámpagos entre las nubes, algún rayo lejano a tierra con su trueno,
+/// <summary>El tiempo que hace al raso: relámpagos entre las nubes, algún rayo lejano a tierra con su trueno,
 /// y la niebla baja del cementerio, que deriva con el viento y se aparta al paso de la gente y con las explosiones.</summary>
 public sealed class Weather
 {

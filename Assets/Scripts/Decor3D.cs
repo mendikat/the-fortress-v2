@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// La decoración con volumen de los gráficos mejorados. Lo que está de pie o cuelga del techo es un modelo; lo que va en la pared y las armas
+/// La decoración con volumen. Lo que está de pie o cuelga del techo es un modelo; lo que va en la pared y las armas
 /// del suelo, su dibujo recortado con grosor. Se modela en píxeles de la tesela (32 por metro): y hacia arriba desde la base, z hacia el frente.
 /// </summary>
 public static class Decor3D
