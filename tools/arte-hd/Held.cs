@@ -88,6 +88,25 @@ public static class Held
         return (x + u * px, y - v * px);
     }
 
+    /// <summary>El arma suelta que se le cae a un enemigo de ese tipo (en el orden de Sprites.EnemyNames), de lado.</summary>
+    public static Img Loose(int type)
+    {
+        var (w, px) = type switch
+        {
+            0 => (Crossbow, 58),
+            1 => (Pistol, 86),
+            2 => (Shotgun, 54),
+            3 => (Drum, 54),
+            4 => (Dynamite, 70),
+            5 => (Bazooka, 46),
+            _ => (Cannon, 66),
+        };
+        var g = new Img(64, 40, false);
+        // la ballesta, desde arriba, para que se le vea el arco
+        Put(g, w, type != 5, 32, 20, px, type == 4 ? 20 : 90, type == 0 ? 62 : 14);
+        return g;
+    }
+
     /// <summary>La sombra del arma sobre el cuerpo: la despega de la ropa.</summary>
     public static void Shadow(Img g, double x, double y, double rx, double ry)
     {

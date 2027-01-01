@@ -67,6 +67,20 @@ public sealed partial class Game : MonoBehaviour
         "LAS CAVERNAS",
         "EL LABERINTO DE CRIPTAS",
         "EL PALACIO",
+        "LA CÁRCEL REDONDA",
+        "EL POZO EN ESPIRAL",
+        "EL BOSQUE",
+        "LA ARENA",
+        "LA GRAN BIBLIOTECA",
+        "EL PUERTO",
+        "EL GRAN PUENTE",
+        "LA CISTERNA",
+        "EL ZIGURAT",
+        "LA CIÉNAGA",
+        "LA CATEDRAL",
+        "LA FUNDICIÓN",
+        "EL SALÓN DEL AJEDREZ",
+        "LA CÁMARA ACORAZADA",
     };
 
     /// <summary>Las medallas que abren el portón, una en cada cofre.</summary>

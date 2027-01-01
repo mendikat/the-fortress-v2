@@ -31,6 +31,10 @@ public sealed partial class Furnisher
         ["library"] = new(Brick, Planks, Beams, s =>
             s.Line("BOOKCASE", 16).Aisles("BOOKROW").Middle("DESK", "CHAIR").Some("LECTERN GLOBE BOOKPILE*4 CANDLES*2 RUG LAMP")
         ),
+        ["stacks"] = new(Ash, Planks, Beams, s => // la gran biblioteca: estantes por todas las paredes
+            s.Line("BOOKCASE", 160).Islands("DESK", 5, "CHAIR").Some("LECTERN*3 GLOBE*2 BOOKPILE*8 CANDLES*4 RUG*3 LAMP*3")
+        ),
+        ["smelter"] = new(Brick, Dirt, Beams, s => s.Line("FORGE").Line("WORKBENCH").Some("ORE*5 STAIN*2 URN")),
         ["study"] = new(Ash, Planks, Beams, s =>
             s.Middle("DESK", "CHAIR")
                 .Line("HEARTH")

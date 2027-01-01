@@ -303,7 +303,8 @@ public static class Sprites
     /// <summary>
     /// Un enemigo de frente. type: 0 monje tenebroso (ballesta), 1 monje gris (pistola), 2 monje azul (escopeta),
     /// 3 soldado de la armada con cara de calavera (ametralladora), 4 granadero (dinamita), 5 comandante de camuflaje (bazoka).
-    /// walk: 0-3 (paso); pose: 0 andar, 1 apuntar, 2 disparar, 3 dolor.
+    /// walk: 0-3 (paso); pose: 0 andar, 1 apuntar, 2 disparar, 3 dolor, 4 muerto.
+    /// Para los cuerpos articulados, que llevan sus propios brazos: 5, muerto, sin brazos ni arma; 6, lo mismo de espaldas.
     /// </summary>
     public static Img Enemy(int type, int walk, int pose)
     {
@@ -593,16 +594,19 @@ public static class Sprites
             if (type == 4 && x is > 6 and < 42)
                 for (int y = 58; y < 79 - cut; y++)
                     img.Shade(x, y, 1 - 0.75 * Math.Clamp((y - 60 - 7 * Noise.Rand(x / 3, 5, 44)) / 14, 0, 1));
-            if (type == 4 && pose != 4 && img.A[Math.Max(77 - cut, 0) * 48 + x] > 0.5 && Noise.Rand(x, 9, 45) > 0.55)
+            if (type == 4 && pose < 4 && img.A[Math.Max(77 - cut, 0) * 48 + x] > 0.5 && Noise.Rand(x, 9, 45) > 0.55)
                 img.Set(x, 78 - cut, 255, 110 + 60 * Noise.Rand(x, 2, 46), 30); // y con brasas
         }
         // cuerda a la cintura, con los cabos colgando y un nudo
         img.Rect(12, 46 + bob, 36, 47 + bob, rope.Item1, rope.Item2, rope.Item3);
         for (int x = 12; x <= 36; x += 3)
             img.Set(x, 47 + bob, 120, 100, 66);
-        img.Line(27, 48 + bob, 28 + sway * 0.5, 63 + bob, rope.Item1 * 0.85, rope.Item2 * 0.85, rope.Item3 * 0.85, 1);
-        img.Line(29, 48 + bob, 31 + sway * 0.5, 59 + bob, rope.Item1 * 0.7, rope.Item2 * 0.7, rope.Item3 * 0.7, 1);
-        img.Ellipse(28, 47 + bob, 2.5, 2.5, Lit(rope, 0.7));
+        if (pose != 6)
+        {
+            img.Line(27, 48 + bob, 28 + sway * 0.5, 63 + bob, rope.Item1 * 0.85, rope.Item2 * 0.85, rope.Item3 * 0.85, 1);
+            img.Line(29, 48 + bob, 31 + sway * 0.5, 59 + bob, rope.Item1 * 0.7, rope.Item2 * 0.7, rope.Item3 * 0.7, 1);
+            img.Ellipse(28, 47 + bob, 2.5, 2.5, Lit(rope, 0.7));
+        }
         // esclavina sobre los hombros y capucha acabada en pico
         img.Poly(
             new (double, double)[]
@@ -631,11 +635,16 @@ public static class Sprites
             },
             (x, y) => Mul(hood, 1.22 - 0.045 * (x - 20) - 0.012 * y)
         );
+        if (pose == 6)
+        {
+            img.Line(24, 2, 24, 27, hood.Item1 * 0.6, hood.Item2 * 0.6, hood.Item3 * 0.6, 1); // la costura de la capucha
+            return img;
+        }
         // la cara tapada: un hueco negro con el borde de la capucha marcado
         img.Ellipse(24, 17.5 + bob, 7.6, 9.6, (a, b) => Mul(hood, a < 0 ? 1.55 : 0.6));
         img.Ellipse(24, 18 + bob, 6.4, 8.6, (a, b) => (5, 4, 6));
         (double, double, double) ember =
-            pose == 4 ? (5, 4, 6)
+            pose >= 4 ? (5, 4, 6)
             : pose == 3 ? (255, 210, 150)
             : aim ? (255, 86, 40)
             : (190, 40, 24);
@@ -653,6 +662,8 @@ public static class Sprites
         int by = aim ? 32 : 42;
         if (type == 4)
             Bandolier(img, bob);
+        if (pose == 5)
+            return img;
         bool raised = type == 4 && pose == 1; // el granadero levanta el brazo para lanzar
         if (raised)
             img.Poly(new (double, double)[] { (32, 27 + bob), (37, 34 + bob), (44, 27 + bob), (43, 15 + bob), (36, 15 + bob) }, (x, y) =>
@@ -765,7 +776,7 @@ public static class Sprites
         {
             double ex = 24 + sx * 2.5;
             img.Ellipse(ex, 17.5 + bob, 1.9, 2.1, (a, b) => (8, 4, 5));
-            if (pose == 4)
+            if (pose >= 4)
                 continue;
             img.Ellipse(ex, 17.7 + bob, 2.6, 2.6, (a, b) => (255, 90, 20), 0.28);
             img.Ellipse(ex, 17.8 + bob, 1.1, 1.1, (a, b) => (255, 150 - 60 * (a * a + b * b), 40));
@@ -804,6 +815,8 @@ public static class Sprites
             plate = Mix(plate, (200, 40, 30), 0.45);
             edge = Mix(edge, (255, 120, 100), 0.4);
         }
+        if (pose >= 5)
+            eye = (62, 12, 10); // apagados
         int bob = walk % 2 == 1 ? 1 : 0;
         int lStep = walk == 1 ? -3
             : walk == 3 ? 2
@@ -840,6 +853,10 @@ public static class Sprites
         }
         img.Rect(11, 49 + bob, 37, 52 + bob, 30, 22, 16);
         img.Rect(21, 49 + bob, 27, 52 + bob, gold.Item1, gold.Item2, gold.Item3);
+        if (pose == 6) // por detrás, la capa lo tapa todo menos el yelmo
+            img.Poly(new (double, double)[] { (11, 20), (37, 20), (46, 76), (2, 76) }, (x, y) =>
+                Mul(cape, 0.75 + 0.3 * Math.Sin((x - 24) * (1.2 - y * 0.008)))
+            );
         // yelmo cerrado con cuernos curvos
         img.Ellipse(24, 12 + bob, 9, 10, (a, b) => Mul(plate, 1.1 - 0.35 * b));
         foreach (int sx in new[] { -1, 1 })
@@ -855,14 +872,21 @@ public static class Sprites
                 py = ny;
             }
         }
+        if (pose == 6)
+            return img;
         img.Rect(17, 12 + bob, 31, 13 + bob, 8, 6, 6); // visera
         img.Rect(19, 12 + bob, 22, 13 + bob, eye.Item1, eye.Item2, eye.Item3);
         img.Rect(26, 12 + bob, 29, 13 + bob, eye.Item1, eye.Item2, eye.Item3);
         // el brillo de los ojos
-        img.Ellipse(20.5, 12.5 + bob, 3, 2, (a, b) => eye, 0.35);
-        img.Ellipse(27.5, 12.5 + bob, 3, 2, (a, b) => eye, 0.35);
+        if (pose < 5)
+        {
+            img.Ellipse(20.5, 12.5 + bob, 3, 2, (a, b) => eye, 0.35);
+            img.Ellipse(27.5, 12.5 + bob, 3, 2, (a, b) => eye, 0.35);
+        }
         for (int k = -2; k <= 2; k++)
             img.Rect(24 + k * 2.5 - 0.5, 15 + bob, 24 + k * 2.5 + 0.5, 19 + bob, 10, 8, 8); // respiraderos
+        if (pose == 5)
+            return img;
         // (el arma, en 3D) el cañón de dos bocas: a la cadera al andar, al pecho al apuntar
         bool aim = pose == 1 || pose == 2;
         int by = aim ? 30 : 40;

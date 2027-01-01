@@ -173,6 +173,10 @@ public static class Secrets
             var span = Enumerable.Range(-3, 7).Where(t => o.Over.Any(c => At(o.X, o.Y, s, 0, t) == (o.X + c.x, o.Y + c.y))).ToList();
             if (span.Count is 0 or > 2 || !span.Contains(0))
                 continue;
+            // si otro mueble pisa esas celdas, quitar este no deja pasar
+            var mine = o.Over.Select(c => (o.X + c.x, o.Y + c.y)).ToHashSet();
+            if (m.Objects.Any(b => b != o && InWay(b) && !OnWall(b) && b.Over.Any(c => mine.Contains((b.X + c.x, b.Y + c.y)))))
+                continue;
             yield return new Spot(o.X, o.Y, s, span.Min(), span.Max(), Sink, o.Name, i);
         }
     }
@@ -205,6 +209,12 @@ public static class Secrets
             if (dug.Any(o => Near(o, p.X, p.Y) < apart) || Near((m.Start.x, m.Start.y), p.X, p.Y) < 6 || names.Contains(p.Cover))
                 return false;
             int floor = m.Rooms[m.Cells[p.X, p.Y]].Floor;
+            for (int d = -1; d >= -2; d--) // delante, sitio para plantarse
+            {
+                var (x, y) = At(p.X, p.Y, p.Side, d, 0);
+                if (Rock(m, x, y) || Math.Abs(m.Rooms[m.Cells[x, y]].Floor - floor) > 80)
+                    return false;
+            }
             for (int d = 1; d <= 4; d++)
             for (int t = p.From - room - 1; t <= p.To + room + 1; t++)
                 if ((d > 1 || t >= p.From - 1 && t <= p.To + 1) && !Solid(At(p.X, p.Y, p.Side, d, t), floor))

@@ -237,18 +237,18 @@ public sealed partial class Game
             bool head = h.Z < e.Z - e.Height * 0.7f; // el tercio de arriba del dibujo
             if (e.Type == Lord)
             {
-                HurtEnemy(e, head ? dmg * 3 : dmg);
+                HurtEnemy(e, head ? dmg * 3 : dmg, WoundAt(e, h));
                 return;
             }
             if (e.Type != Piranha && head && e.State != EDie)
             {
-                KillEnemy(e);
+                KillEnemy(e, WoundAt(e, h));
                 sfx.Play("HEADSHOT");
                 Say("¡HEADSHOT!");
                 AddScore(50);
                 return;
             }
-            HurtEnemy(e, dmg);
+            HurtEnemy(e, dmg, WoundAt(e, h));
             return;
         }
         bool flesh = e != null && e.Stat == Stat.Corpse;
@@ -291,7 +291,7 @@ public sealed partial class Game
                 e.Type == Lord ? 45
                 : e.Type == Piranha ? 30
                 : hp[e.Type] * (40 + R(16)) / 100 + 1;
-            HurtEnemy(e, DoubleTime > 0 ? d * 2 : d);
+            HurtEnemy(e, DoubleTime > 0 ? d * 2 : d, WoundAt(e, h));
             return;
         }
         if (e != null && e.Stat == Stat.Corpse)
@@ -459,6 +459,20 @@ public sealed partial class Game
         Shake = Mathf.Max(Shake, Mathf.Clamp01(1.15f - Dist(X - x, Y - y) / 2600));
     }
 
+    /// <summary>Una explosión de las del jugador en un punto; para las pruebas.</summary>
+    public void Boom(float x, float y, float z) =>
+        Explode(
+            new Spr
+            {
+                X = x,
+                Y = y,
+                Z = z,
+            },
+            700,
+            130,
+            false
+        );
+
     void Explode(Spr p, float radius, float dmg, bool hurtMe)
     {
         Blast(p.X, p.Y, p.Z, 100);
@@ -470,12 +484,18 @@ public sealed partial class Game
             float r = Dist(e.X - p.X, e.Y - p.Y);
             if (r >= radius || !W.CanSee(p.X, p.Y, p.Z - 256, e.X, e.Y, e.Z - (e.Type == Piranha ? 16 : 256) * 16))
                 continue;
+            var w = new Wound
+            {
+                Blast = true,
+                X = p.X,
+                Y = p.Y,
+            };
             if (hurtMe)
-                HurtEnemy(e, (int)(dmg * (radius - r) / radius) + 10);
+                HurtEnemy(e, (int)(dmg * (radius - r) / radius) + 10, w);
             else if (e.Type == Lord)
-                HurtEnemy(e, 260);
+                HurtEnemy(e, 260, w);
             else
-                KillEnemy(e);
+                KillEnemy(e, w);
         }
         float d = Dist(X - p.X, Y - p.Y);
         if (hurtMe && d < radius && W.CanSee(p.X, p.Y, p.Z - 256, X, Y, Z))

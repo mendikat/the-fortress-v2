@@ -6,12 +6,14 @@ public static class Compose
     const int Gap = 10,
         Edge = 9;
 
-    /// <summary>chests: cuántas medallas lleva cada zona.</summary>
-    public static GridMap Level(int seed, int[] chests, params Zone[] zones)
+    /// <summary>
+    /// cols: en cuántas columnas se reparten las zonas; wall y floor: de qué son sus pasadizos; chests: cuántas medallas lleva
+    /// cada zona.
+    /// </summary>
+    public static GridMap Level(int seed, int cols, string wall, string floor, int[] chests, params Zone[] zones)
     {
         var rng = new Random(seed);
         int n = zones.Length,
-            cols = n > 4 ? 3 : 2,
             rows = (n + cols - 1) / cols;
         // las zonas van en serpentina; de todos los repartos con espejos, el de pasadizos más cortos
         int cw = zones.Max(z => z.M.W),
@@ -79,7 +81,15 @@ public static class Compose
                 wide[c[i].x] = Math.Max(wide[c[i].x], zones[i].M.W);
                 high[c[i].y] = Math.Max(high[c[i].y], zones[i].M.H);
             }
-            return c.Select(p => (Edge + wide.Take(p.x).Sum(v => v + Gap), Edge + high.Take(p.y).Sum(v => v + Gap))).ToArray();
+            // dentro de su hueco, cada zona a un lado o a otro: que no queden en fila
+            return c.Select(
+                    (p, i) =>
+                        (
+                            Edge + wide.Take(p.x).Sum(v => v + Gap) + (wide[p.x] - zones[i].M.W) * ((seed + i * 5) % 3) / 2,
+                            Edge + high.Take(p.y).Sum(v => v + Gap) + (high[p.y] - zones[i].M.H) * ((seed + i * 7) % 4) / 3
+                        )
+                )
+                .ToArray();
         }
         var at = Place(best.shape)!;
         int W = at.Zip(zones, (p, z) => p.x + z.M.W).Max() + Edge,
@@ -145,10 +155,47 @@ public static class Compose
         {
             if (i > 0)
                 lift += FloorAt(zones[i - 1], zones[i - 1].Out) - FloorAt(zones[i], zones[i].In);
-            Passage(big, rng, at[i], zones[i].Out, at[i + 1], zones[i + 1].In, FloorAt(zones[i], zones[i].Out) + lift, i);
+            Passage(big, rng, at[i], zones[i].Out, at[i + 1], zones[i + 1].In, FloorAt(zones[i], zones[i].Out) + lift, i, wall, floor);
         }
+        if (zones[0].Id == Zones.Dungeon)
+            ClearBack(big);
         Secrets.Hide(big, seed);
         return big;
+    }
+
+    /// <summary>
+    /// En la celda del principio el juego pone un ataúd contra la pared que el preso tiene a la espalda (Game.PlaceCasket): ahí no
+    /// puede haber nada.
+    /// </summary>
+    static void ClearBack(GridMap m)
+    {
+        var (sx, sy, ang) = m.Start;
+        int t = (ang + 256) / 512 & 3;
+        var (fx, fy) = new[] { (1, 0), (0, 1), (-1, 0), (0, -1) }[t];
+        bool In(int x, int y) => m.Cells[x, y] == m.Cells[sx, sy];
+        int bx = sx,
+            by = sy;
+        while (In(bx - fx, by - fy))
+            (bx, by) = (bx - fx, by - fy);
+        int a = 0,
+            b = 0;
+        while (In(bx - fy * (a + 1), by + fx * (a + 1)))
+            a++;
+        while (In(bx + fy * (b + 1), by - fx * (b + 1)))
+            b++;
+        float mid = (a - b) / 2f;
+        m.Objects.RemoveAll(o =>
+            o.Kind is not ('c' or 't' or 'n')
+            && o.Over.Any(c =>
+            {
+                int x = o.X + c.x - bx,
+                    y = o.Y + c.y - by;
+                int deep = x * fx + y * fy;
+                float along = -x * fy + y * fx - mid;
+                return deep is >= 0 and <= 2 && Math.Abs(along) <= 2;
+            })
+            && !(o.Kind == 'D' && Decor.Items[o.Name].Where is (Decor.At.Wall or Decor.At.Stand or Decor.At.Hang))
+        );
     }
 
     /// <summary>Un umbral, el portón y la sala de salida, hacia fuera del paso p.</summary>
@@ -166,7 +213,18 @@ public static class Compose
     }
 
     /// <summary>Un pasadizo de dos celdas de ancho por la roca, de una zona a la siguiente, sin tocar nada más.</summary>
-    static void Passage(GridMap m, Random rng, (int x, int y) a, Port from, (int x, int y) b, Port to, int floor, int index)
+    static void Passage(
+        GridMap m,
+        Random rng,
+        (int x, int y) a,
+        Port from,
+        (int x, int y) b,
+        Port to,
+        int floor,
+        int index,
+        string wall,
+        string ground
+    )
     {
         int W = m.W,
             H = m.H;
@@ -263,14 +321,7 @@ public static class Compose
         }
         mid.Reverse();
         var path = head.Take(2).Concat(mid).Concat(tail.Skip(1)).ToList();
-        var look = new[]
-        {
-            ("WALL_RUBBLE", "FLOOR_FLAG"),
-            ("WALL_BRICK", "FLOOR_FLAG"),
-            ("WALL_ASHLAR_MOSS", "FLOOR_DIRT"),
-            ("WALL_ASHLAR", "FLOOR_FLAG"),
-        }[rng.Next(4)];
-        char hall = m.Def(floor, floor + 640, look.Item1, look.Item2, "CEIL_VAULT", 9);
+        char hall = m.Def(floor, floor + 640, wall, ground, "CEIL_VAULT", 9);
         foreach (var (x, y) in path)
             m.Fill(x, y, x + 1, y + 1, hall);
         char door = m.Def(floor, floor + 640, "DOORFRAME", "FLOOR_FLAG", "DOORFRAME", 8, RoomKind.Door);

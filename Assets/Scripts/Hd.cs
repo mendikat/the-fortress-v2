@@ -9,7 +9,8 @@ using UnityEngine.Rendering;
 /// </summary>
 public static class Hd
 {
-    static byte[][] files;
+    static byte[][] files,
+        parts; // de cada tipo de enemigo: el cuerpo sin brazos por delante, por detrás y el arma (CUERPOS.HD)
     static Texture2D[] tex;
     static Material[] mats;
 
@@ -27,6 +28,18 @@ public static class Hd
         int n = f.ReadInt32();
         if (n != T.NUMTILES_FORT || BuildData.Tiles.Length != n + T.Own.Length)
             return "El fichero hd/ARTE.HD no es de esta versión. Vuelve a instalar el juego.";
+        string body = Path.Combine(Application.streamingAssetsPath, "hd", "CUERPOS.HD");
+        if (!File.Exists(body))
+            return "Falta el fichero hd/CUERPOS.HD. Vuelve a instalar el juego.";
+        using (var b = new BinaryReader(File.OpenRead(body)))
+        {
+            if (b.ReadInt32() != 21)
+                return "El fichero hd/CUERPOS.HD no es de esta versión. Vuelve a instalar el juego.";
+            var size = new int[21];
+            for (int i = 0; i < 21; i++)
+                size[i] = b.ReadInt32();
+            parts = System.Array.ConvertAll(size, b.ReadBytes);
+        }
         var len = new int[n];
         for (int i = 0; i < n; i++)
             len[i] = f.ReadInt32();
@@ -42,6 +55,8 @@ public static class Hd
     }
 
     public static byte[] Png(int pic) => files[pic];
+
+    public static byte[] BodyPng(int type, int part) => parts[type * 3 + part];
 
     static bool Surface(int pic) => pic <= T.WALL_CAVE && pic != T.BARS;
 

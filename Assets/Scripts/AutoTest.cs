@@ -8,6 +8,7 @@ using UnityEngine;
 /// Con -solo capturas rehace las imágenes de docs/capturas, cada una con un arma. Con -solo menus, -solo juego, -solo niveles, -solo poderes o -solo secretos
 /// hace solo esa parte (así pueden ir varias a la vez).
 /// Con -solo muertos, cómo caen los enemigos y la caja de sus cuerpos.
+/// Con -solo caidas, paso a paso, cómo cae un enemigo según dónde le den.
 /// Con -solo ataud, la escena del principio, paso a paso.
 /// Con -solo efectos fotografía paso a paso una explosión y el tesla. Con -solo tormenta, los relámpagos y la niebla de los
 /// niveles al raso. Con -solo ritmo mide los milisegundos por fotograma de cada nivel.</summary>
@@ -478,6 +479,8 @@ public sealed class AutoTest : MonoBehaviour
             yield return Play();
         if (only == "" || only == "muertos")
             yield return Corpses();
+        if (only == "" || only == "caidas")
+            yield return Falls();
         if (only == "" || only == "ataud")
             yield return Casket();
         if (only == "" || only == "niveles")
@@ -906,8 +909,16 @@ public sealed class AutoTest : MonoBehaviour
                 (2, 17, "foso"),
                 (6, 18, "cantera"),
                 (7, 15, "jardines"),
-                (4, 16, "abadia"),
-                (2, 21, "palacio"),
+                (5, 16, "abadia"),
+                (0, 22, "carcel"),
+                (0, 23, "espiral"),
+                (1, 25, "arena"),
+                (2, 26, "biblioteca"),
+                (3, 27, "puerto"),
+                (3, 28, "puente"),
+                (4, 29, "cisterna"),
+                (4, 30, "zigurat"),
+                (6, 33, "fundicion"),
             }
         )
         {
@@ -1469,7 +1480,7 @@ public sealed class AutoTest : MonoBehaviour
                 yield return Shot("cae-" + type);
                 Time.timeScale = 1;
             }
-            yield return Ticks(110);
+            yield return Ticks(150);
             Check($"muerto {type}: queda tendido", e.Stat == Stat.Corpse && e.Lying, $"{e.Stat}, estado {e.State}, vida {e.Hp}");
             yield return Shot("muerto-" + type);
             float ec = Mathf.Cos(e.Ang * Mathf.PI / 1024),
@@ -1513,7 +1524,7 @@ public sealed class AutoTest : MonoBehaviour
         g.K.Fire = true;
         yield return Ticks(3);
         g.K = default;
-        yield return Ticks(40);
+        yield return Ticks(150);
         yield return Shot("muerto-en-su-sitio");
         bool saved = one.Stat == Stat.Corpse && g.SaveGame(0) && g.LoadGame(0);
         var again = g.W.Sprites.Find(s => s.Stat == Stat.Corpse);
@@ -1540,6 +1551,127 @@ public sealed class AutoTest : MonoBehaviour
         yield return Ticks(40);
         yield return Shot("muerto-7");
         Check("piraña muerta", fish.Stat == Stat.Corpse && (fish.Cstat & 257) == 256, $"{fish.Stat}, vida {fish.Hp}");
+    }
+
+    /// <summary>Un tiro en cada parte del cuerpo: cada uno cae a su manera, poco a poco y llevándose la mano a la herida.</summary>
+    IEnumerator Falls()
+    {
+        g.NewGame();
+        yield return Ticks(20);
+        var w = g.W;
+        Scenic(1);
+        float x0 = g.X,
+            y0 = g.Y,
+            a0 = g.Ang,
+            c = Mathf.Cos(a0 * Mathf.PI / 1024),
+            n = Mathf.Sin(a0 * Mathf.PI / 1024);
+        var foes = w.Sprites.FindAll(s => s.Stat == Stat.Enemy && s.Type != Game.Piranha);
+        foreach (var e in foes) // los demás, lejos
+            e.Dead = true;
+        yield return Ticks(3);
+        int next = 0;
+        foreach (
+            var (name, kind, type, px, py) in new[]
+            {
+                ("pie", Agony.Leg, Game.Gunner, 5f, 5f),
+                ("pierna", Agony.Leg, Game.Jailer, -5f, 20f),
+                ("tripa", Agony.Belly, Game.Guard, 2f, 36f),
+                ("pecho", Agony.Chest, Game.Soldier, -3f, 47f),
+                ("brazo", Agony.Arm, Game.Captain, 11f, 44f),
+                ("cabeza", Agony.Head, Game.Bomber, 0f, 64f),
+                ("explosion", Agony.Blown, Game.Gunner, 0f, 0f),
+                ("jefe", Agony.Belly, Game.Lord, 0f, 36f),
+            }
+        )
+        {
+            var e = foes[next++];
+            e.Dead = false;
+            e.Type = type;
+            e.Rep =
+                type == Game.Lord ? 46
+                : type == Game.Captain ? 31
+                : 28;
+            e.Pic = T.JAILER + type * 11;
+            e.Hp = 1;
+            e.State = Game.EWander;
+            e.Timer = e.Cool = 100000;
+            e.Cstat |= 257;
+            e.X = x0 + c * 800;
+            e.Y = y0 + n * 800;
+            e.Sect = w.SectAt(e.X, e.Y);
+            e.Z = w.Sectors[e.Sect].Floor;
+            w.Sprites.Add(e);
+            Go(x0, y0, a0);
+            Arm(Game.Pistol);
+            yield return Ticks(3);
+            e.X = x0 + c * 800; // por si ha echado a andar
+            e.Y = y0 + n * 800;
+            if (kind == Agony.Blown)
+                g.Boom(e.X - c * 260, e.Y - n * 260, e.Z - 2000);
+            else
+            {
+                // la x del dibujo crece hacia la izquierda de quien mira
+                g.Ang = a0 - Mathf.Atan2(px * e.Rep / 4f, 800) * 1024 / Mathf.PI;
+                g.Pitch = -Mathf.Atan2(e.Z - py * e.Rep * 4 - g.Z, 16 * 800) * Mathf.Rad2Deg;
+                g.K.Fire = true;
+                yield return Ticks(2);
+                g.K = default;
+            }
+            for (int i = 0; i < 20 && e.State != Game.EDie; i++)
+                yield return null;
+            Check(
+                $"caída por {name}: la que toca",
+                e.State == Game.EDie && Agony.Kind(e) == kind,
+                $"estado {e.State}, caída {Agony.Kind(e)}"
+            );
+            if (e.State != Game.EDie)
+                continue;
+            // desde más cerca y un poco de lado
+            Go(x0 + c * 250 - n * 150, y0 + n * 250 + c * 150, 0);
+            g.Ang = Face(e.X - g.X, e.Y - g.Y);
+            g.Pitch = -24;
+            g.Weapon = Game.Knife;
+            g.MessageUntil = 0;
+            int all = Agony.Ticks(e);
+            float best = 999,
+                jump = 0;
+            var last = Decor3D.WoundOf(e).at;
+            int shot = 0,
+                tick = e.Timer;
+            bool early = false;
+            while (e.Stat != Stat.Corpse)
+            {
+                if (e.Timer >= all * (shot + 0.5f) / 7 && shot < 7)
+                {
+                    Time.timeScale = 0;
+                    yield return Shot($"cae-{name}-{++shot}");
+                    Time.timeScale = 1;
+                }
+                if (e.Timer != tick && e.Stat != Stat.Corpse)
+                {
+                    var (at, grip) = Decor3D.WoundOf(e);
+                    jump = Mathf.Max(jump, (at - last).magnitude / (e.Timer - tick));
+                    last = at;
+                    tick = e.Timer;
+                    best = Mathf.Min(best, grip);
+                    early |= e.Lying;
+                }
+                yield return null;
+            }
+            jump = Mathf.Max(jump, (Decor3D.WoundOf(e).at - last).magnitude);
+            Check(
+                $"caída por {name}: sin saltos",
+                jump < 0.3f && !early,
+                $"{all / (float)Game.Tps:0.0} s, lo más que se mueve de golpe {jump:0.00} m"
+            );
+            if (kind is Agony.Leg or Agony.Belly or Agony.Chest or Agony.Arm)
+                Check($"caída por {name}: se agarra la herida", best < 6, $"la mano, a {best:0.0} píxeles");
+            yield return Ticks(60);
+            yield return Shot($"cae-{name}-fin");
+            e.Dead = true;
+            yield return Ticks(4);
+            w.Index();
+        }
     }
 
     IEnumerator Casket()

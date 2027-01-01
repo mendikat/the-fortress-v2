@@ -3,31 +3,41 @@ namespace Forge;
 /// <summary>Los ocho niveles: qué zonas lleva cada uno, en qué orden, y qué hay en ellas.</summary>
 public static class Huge
 {
+    // ninguna zona sale en dos niveles: cada uno tiene sus propios lugares
     public static readonly (string file, Func<GridMap> make)[] All =
     {
         ("MAZMORRA", () =>
             Compose.Level(
                 1,
+                2,
+                "WALL_RUBBLE",
+                "FLOOR_FLAG",
                 new[] { 2, 1, 1, 2 },
                 Dos("MAZMORRA"),
                 With(Zones.Sewers(11), "gghhgghhjjgglh", "mmmkaaBCCs3"),
-                With(Zones.Hamlet(12), "gghhhjjjhhgglloh", "mmmkkaaBBCTx"),
-                With(Zones.House(13, Zones.Barracks), "gghhjjgghhjjlloohj", "mmmkaBBCCRsT")
+                With(Zones.Coil(12), "gghhhjjhhggl", "mmmkkaaBBCTx"),
+                With(Zones.Petals(13), "gghhjjgghhjjlloohj", "mmmkaBBCCRsT")
             )
         ),
         ("PATIO", () =>
             Compose.Level(
                 2,
+                3,
+                "WALL_ASHLAR_MOSS",
+                "FLOOR_DIRT",
                 new[] { 1, 2, 1, 2 },
-                With(Zones.Shaft(21, "library armory kitchen bedroom chapel workshop", true), "gghhhjjllg", "mmkaBCs35"),
+                With(Zones.Woods(21), "gghhhjjllghhjj", "mmkaaBCs35"),
                 Dos("PATIO"),
-                With(Zones.Sewers(22, "WALL_RUBBLE"), "gghhjjjllgghoh", "mmmkaBBCCRe"),
+                With(Zones.Ring(22), "gghhjjjllgghohjj", "mmmkaBBCCRe"),
                 With(Zones.House(23, Zones.Mansion), "hhhjjjgglloohhjjqh", "mmmkkaBBCCRTsx")
             )
         ),
         ("TORRE", () =>
             Compose.Level(
                 3,
+                2,
+                "WALL_ASHLAR",
+                "FLOOR_FLAG",
                 new[] { 2, 1, 1, 2 },
                 Dos("TORRE"),
                 With(Zones.Ramparts(31), "hhhjjllllohhgj", "mmmkaBBCRRTe"),
@@ -36,76 +46,71 @@ public static class Huge
                     "hhjjjlloohg",
                     "mmmkBBCRsx"
                 ),
-                With(Zones.House(33, Zones.Palace), "hhhjjjjlloooqhhjjg", "mmmmkBBCCRRTes")
+                With(Zones.Stacks(33), "hhhjjjjlloooqhhjjg", "mmmmkBBCCRRTes")
             )
         ),
         ("MURALLA", () =>
             Compose.Level(
                 4,
+                3,
+                "WALL_BRICK",
+                "FLOOR_FLAG",
                 new[] { 1, 2, 1, 2 },
-                With(Zones.Sewers(41), "ghhjjjllgghoh", "mmmkaBBCCR6"),
+                With(Zones.Docks(41), "ghhjjjllgghohjj", "mmmkaBBCCR6"),
                 Dos("MURALLA"),
-                With(Zones.Hamlet(42), "hhhjjjllloohhjjgg", "mmmkkaBBCCTRe"),
-                With(
-                    Zones.Shaft(43, "trophies cellar study armory dining infirmary", false, "WALL_ASHLAR_MOSS", 46),
-                    "hhjjjlllooqh",
-                    "mmmkBBCCRRsxe"
-                )
+                With(Zones.Span(42), "hhhjjjlllooqhj", "mmmkBBCCRRsxe"),
+                With(Zones.Hamlet(43), "hhhjjjllloohhjjgg", "mmmkkaBBCCTRe")
             )
         ),
         ("CATACUMB", () =>
             Compose.Level(
                 5,
-                new[] { 1, 1, 2, 1, 1 },
+                2,
+                "WALL_BONES",
+                "FLOOR_FLAG",
+                new[] { 1, 2, 1, 2 },
                 Dos("CATACUMB"),
-                With(Zones.Sewers(51, "WALL_BONES"), "gghhjjjllgghooh", "mmmkaBBCCRe"),
-                With(Zones.Ruins(52), "hhhjjjlllooohhggjj", "mmmkkaBBCCRTe7"),
-                With(Zones.Shaft(53, "scriptorium store bedroom workshop pantry lab", true, "WALL_ASHLAR_MOSS"), "hhjjllloog", "mmmkBCRsx"),
-                With(Zones.Vaults(54), "gghhjjjjlllooqhh", "mmmkkBBCCRTes")
+                With(Zones.Columns(51), "gghhjjjllgghooh", "mmmkaBBCCRe"),
+                With(Zones.Vaults(52), "gghhjjjjlllooqhh", "mmmkkBBCCRTes"),
+                With(Zones.Steps(53), "hhhjjjlllooohhggjj", "mmmkkaBBCCRTe7")
             )
         ),
         ("CEMENTER", () =>
             Compose.Level(
                 6,
-                new[] { 1, 2, 1, 1, 1 },
-                With(Zones.Ruins(61), "gghhhjjjllohhgg", "mmmkaaBBCCR6"),
+                3,
+                "WALL_ASHLAR_MOSS",
+                "FLOOR_DIRT",
+                new[] { 1, 2, 1, 2 },
+                With(Zones.Marsh(61), "gghhhjjjllohhgg", "mmmkaaBBCCR6"),
                 Dos("CEMENTER"),
-                With(Zones.Vaults(62), "gghhjjjjlllooqhh", "mmmkkBBCCRTes"),
-                With(Zones.House(63, Zones.Monastery), "hhhjjjjllooohhggq", "mmmkBBCCRRTx"),
-                With(
-                    Zones.Shaft(64, "music trophies council gallery games armory", false, "WALL_RUBBLE_MOSS", 48),
-                    "hhjjjllooqqh",
-                    "mmmkBBCRRses"
-                )
+                With(Zones.Ruins(62), "gghhjjjjlllooqhh", "mmmkkBBCCRTes"),
+                With(Zones.Cross(63), "hhhjjjjllooohhggq", "mmmkBBCCRRTxe")
             )
         ),
         ("MINAS", () =>
             Compose.Level(
                 7,
-                new[] { 1, 2, 1, 1, 1 },
+                2,
+                "WALL_CAVE",
+                "FLOOR_DIRT",
+                new[] { 1, 2, 1, 2 },
                 With(Zones.Pit(71), "hhhjjjllloohhjgg", "mmmkaaBBCCR46"),
                 Dos("MINAS"),
                 With(Zones.Caves(72), "gghhjjjjllloooqhh", "mmmkkBBCCRRTe"),
-                With(Zones.Sewers(73, "WALL_RUBBLE"), "hhjjjjlllooqgg", "mmmkBBCCRes"),
-                With(
-                    Zones.Shaft(74, "mess armory infirmary workshop council pantry", false, "WALL_BRICK", 48),
-                    "hhjjjlllooqq",
-                    "mmmkBBCRRxes"
-                )
+                With(Zones.Smelters(73), "hhjjjjlllooqqgghj", "mmmkBBCCRRxes")
             )
         ),
         ("SENOR", () =>
             Compose.Level(
                 8,
-                new[] { 1, 1, 1, 1, 2 },
+                3,
+                "WALL_SAND",
+                "FLOOR_FLAG",
+                new[] { 1, 1, 2, 2 },
                 With(Zones.Maze(81), "hhhjjjlllooohhjj", "mmmkkaBBCCRT68"),
-                With(Zones.Sewers(82, "WALL_ASHLAR"), "hhjjjjlllooqhh", "mmmkBBCCRRe"),
-                With(
-                    Zones.Shaft(83, "study lab trophies weaving dormitory scriptorium", false, "WALL_SAND", 48),
-                    "hhjjjlllooqq",
-                    "mmmkBBCRRxes"
-                ),
-                With(Zones.House(84, Zones.Palace), "hhhjjjjllllooooqqhj", "mmmmkkBBCCRRTTees"),
+                With(Zones.Board(82), "hhhjjjjllllooqqhhjj", "mmmmkkBBCCRRe"),
+                With(Zones.Diamond(83), "hhhjjjjlllooooqqhj", "mmmmkkBBCCRRTTxes"),
                 Dos("SENOR")
             )
         ),

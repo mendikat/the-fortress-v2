@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.IO.Compression;
 using Forge;
 
-// arte-hd [-png carpeta]: las teselas del juego a x4 y en color real, en un solo fichero para los gráficos mejorados de Unity.
+// arte-hd [-png carpeta]; con -cuerpos, solo los enemigos muertos (CUERPOS.HD): las teselas del juego a x4 y en color real, en un solo fichero para los gráficos mejorados de Unity.
 string dst = Path.Combine(Repo(AppContext.BaseDirectory), "Assets", "StreamingAssets", "hd", "ARTE.HD"),
     tmp = Path.Combine(AppContext.BaseDirectory, "revision");
 string? pngs = args.Length > 1 && args[0] == "-png" ? args[1] : null;
@@ -24,6 +24,30 @@ if (args.Length > 1 && args[0] == "-cielo")
     return;
 }
 var clock = System.Diagnostics.Stopwatch.StartNew();
+Bodies(args.Length > 1 && args[0] == "-cuerpos" ? args[1] : pngs);
+if (args.Length > 0 && args[0] == "-cuerpos")
+    return;
+
+// los enemigos muertos, que el juego articula: de cada tipo, el cuerpo sin brazos por delante y por detrás y el arma suelta
+void Bodies(string? show)
+{
+    var made = new byte[Sprites.EnemyNames.Length * 3][];
+    Parallel.For(0, made.Length, i =>
+    {
+        int t = i / 3;
+        var m = i % 3 == 2 ? Held.Loose(t) : Sprites.Enemy(t, 0, 5 + i % 3);
+        made[i] = PngA.Encode(Up.Dilate(m.Final()));
+        if (show != null)
+            File.WriteAllBytes(Path.Combine(show, $"cuerpo{t}-{i % 3}.png"), made[i]);
+    });
+    using var f = new BinaryWriter(File.Create(Path.Combine(Path.GetDirectoryName(dst)!, "CUERPOS.HD")));
+    f.Write(made.Length);
+    foreach (var b in made)
+        f.Write(b.Length);
+    foreach (var b in made)
+        f.Write(b);
+    Console.WriteLine($"cuerpos: {clock.Elapsed.TotalSeconds:0} s");
+}
 if (args.Length > 1 && args[0] == "-enemigos") // solo los enemigos, para probarlos sueltos
 {
     Directory.CreateDirectory(args[1]);

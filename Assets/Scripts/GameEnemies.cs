@@ -54,7 +54,29 @@ public sealed partial class Game
         }
     }
 
-    void KillEnemy(Spr s)
+    /// <summary>Dónde le han dado, en píxeles de su dibujo desde los pies; o desde dónde lo ha alcanzado una explosión.</summary>
+    struct Wound
+    {
+        public bool Shot,
+            Blast;
+        public float X,
+            Y;
+    }
+
+    Wound WoundAt(Spr s, World.Hit h)
+    {
+        float a = ToMe(s),
+            dx = h.X - s.X,
+            dy = h.Y - s.Y;
+        return new Wound
+        {
+            Shot = true,
+            X = (dy * Cos(a) - dx * Sin(a)) * 4 / s.Rep,
+            Y = (s.Z - h.Z) / (4f * s.Rep),
+        };
+    }
+
+    void KillEnemy(Spr s, Wound w = default)
     {
         s.State = EDie;
         s.Timer = 0;
@@ -74,7 +96,7 @@ public sealed partial class Game
             else
                 Say("¡EL SEÑOR DE LA FORTALEZA HA CAÍDO!");
         }
-        Topple(s);
+        Topple(s, w);
         if (s.Type == Piranha || (s.Type == Jailer && R(2) == 0))
             return;
         // lo que suelta, a un lado: que no quede dentro del cuerpo
@@ -91,25 +113,40 @@ public sealed partial class Game
             d.Lotag = dropLot[s.Type];
     }
 
-    // lo que tarda un muerto en llegar al suelo y su charco en crecer
-    const int DieStep = 6;
-    public const int FallTicks = DieStep * 3 - 1,
-        PoolTicks = 90;
-
-    /// <summary>Cuánto lleva cayendo un enemigo muerto.</summary>
-    public static int FallClock(Spr s) => (s.Pic - EPic(s, FDie)) * DieStep + s.Timer;
+    public const int PoolTicks = 90; // lo que tarda en crecer el charco
 
     /// <summary>
-    /// Hacia dónde cae: de espaldas a quien lo mata, si cabe; si no, hacia donde haya sitio para el cuerpo entero. Ang queda
-    /// hacia la cabeza, Burst hacia donde miraba y VX y VY llevan el centro del cuerpo a su sitio.
+    /// Cómo cae, según dónde le han dado, y hacia dónde: si no cabe donde toca, hacia donde haya sitio para el cuerpo entero. Ang
+    /// queda hacia la cabeza, Burst hacia donde miraba y VX y VY son el camino del centro del cuerpo hasta su sitio.
     /// </summary>
-    void Topple(Spr s)
+    void Topple(Spr s, Wound w)
     {
         float back = ToMe(s) + 1024;
         s.Burst = (int)ToMe(s);
         s.VX = s.VY = 0;
         if (s.Type == Piranha)
             return;
+        if (!w.Shot) // sin herida que mirar, al pecho
+            (w.X, w.Y) = (w.Blast ? w.X : R(9) - 4, w.Blast ? w.Y : 44);
+        int kind;
+        if (w.Blast) // X e Y, de dónde viene
+        {
+            float away = AngleTo(s.X - w.X, s.Y - w.Y);
+            kind = Mathf.Abs(AngDiff(away - back)) <= 512 ? Agony.Blown : Agony.Tumble;
+            back = away;
+            (w.X, w.Y) = (R(13) - 6, 40);
+        }
+        else
+            kind =
+                w.Y >= 56 ? Agony.Head
+                : w.Y < 30 ? Agony.Leg
+                : Mathf.Abs(w.X) > 8.5f ? Agony.Arm
+                : w.Y >= 41 ? Agony.Chest
+                : Agony.Belly;
+        Agony.Set(s, kind, w.X, w.Y);
+        if (kind == Agony.Belly)
+            back += 1024;
+        back += R(160) - 80; // que no caigan todos igual
         float half = Spr.BodyLong * s.Rep / 4f,
             wide = Spr.BodyWide * s.Rep / 4f,
             floor = W.Sectors[s.Sect].Floor;
@@ -118,7 +155,8 @@ public sealed partial class Game
         for (int j = 0; j < 5 && least > 0; j++)
         {
             float a = back + (i + 1) / 2 * (i % 2 == 0 ? -128 : 128),
-                go = half * (1 - j * 0.5f); // los pies, quietos; o resbalan hacia delante
+                // los pies, quietos (de rodillas y de bruces, las rodillas); o resbalan hacia delante
+                go = half * (1 - j * 0.5f) - (kind == Agony.Belly && j == 0 ? 4f * s.Rep : 0);
             int bad = 0;
             for (int u = -2; u <= 2; u++)
             for (int v = -1; v <= 1; v++)
@@ -132,10 +170,12 @@ public sealed partial class Game
                 continue;
             least = bad;
             s.Ang = Mathf.Repeat(a, 2048);
-            s.VX = Cos(a) * go / FallTicks;
-            s.VY = Sin(a) * go / FallTicks;
+            s.VX = Cos(a) * go;
+            s.VY = Sin(a) * go;
         }
     }
+
+    const int FishTicks = 18;
 
     /// <summary>Un movimiento de la caída; al acabar, el cuerpo se queda ahí, con su caja.</summary>
     void Fall(Spr s)
@@ -147,35 +187,47 @@ public sealed partial class Game
         }
         else
         {
-            if (FallClock(s) < FallTicks)
-                W.Move(ref s.X, ref s.Y, s.VX, s.VY, 40, s.Z, s.Z - 416 * 16, StepZ, s);
+            float all = Agony.Ticks(s),
+                go = Agony.Moved(s, (s.Timer + 1) / all) - Agony.Moved(s, s.Timer / all);
+            if (go > 0)
+                W.Move(ref s.X, ref s.Y, s.VX * go, s.VY * go, 40, s.Z, s.Z - 416 * 16, StepZ, s);
             int n = W.SectAt(s.X, s.Y);
             if (n >= 0)
                 s.Sect = n;
             s.Z = Mathf.MoveTowards(s.Z, W.Sectors[s.Sect].Floor, 400);
         }
-        if (++s.Timer < DieStep)
+        s.Timer++;
+        if (s.Type != Piranha)
+        {
+            int all = Agony.Ticks(s),
+                hit = (int)(all * Agony.Thud(s));
+            if (s.Timer == hit)
+                sfx.At("LAND", s.X, s.Y, s.Z);
+            if (s.Timer % 14 == 6 && s.Timer < hit) // sangra mientras cae
+            {
+                var at = Decor3D.WoundOf(s).at;
+                Spawn(at.x * 256, -at.z * 256, -at.y * 4096, T.BLOOD0, Stat.Effect, 9);
+            }
+            if (s.Timer < all)
+                return;
+            s.Z = W.Sectors[s.Sect].Floor;
+        }
+        else if (s.Timer < FishTicks)
             return;
         s.Timer = 0;
-        if (s.Pic < EPic(s, FDie + 3))
-            s.Pic++;
-        if (s.Pic < EPic(s, FDie + 3))
-            return;
-        if (s.Type != Piranha)
-            s.Z = W.Sectors[s.Sect].Floor;
-        s.VX = s.VY = 0;
+        s.Pic = EPic(s, FDie + 3);
         s.Stat = Stat.Corpse;
         s.Lay();
         W.Index();
     }
 
-    void HurtEnemy(Spr s, int dmg)
+    void HurtEnemy(Spr s, int dmg, Wound w = default)
     {
         if (s.State == EDie)
             return;
         if ((s.Hp -= dmg) <= 0)
         {
-            KillEnemy(s);
+            KillEnemy(s, w);
             return;
         }
         if (s.Type == Lord)

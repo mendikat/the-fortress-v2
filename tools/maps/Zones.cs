@@ -1,7 +1,7 @@
 namespace Forge;
 
-/// <summary>Las zonas nuevas. La semilla cambia las salas y los rincones, no la idea.</summary>
-public static class Zones
+/// <summary>Las zonas hechas con semilla; hay más en Places.cs. La semilla cambia las salas y los rincones, no la idea.</summary>
+public static partial class Zones
 {
     const string Ash = "WALL_ASHLAR",
         Moss = "WALL_ASHLAR_MOSS",

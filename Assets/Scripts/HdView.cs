@@ -195,7 +195,7 @@ public sealed class HdView
         {
             need.Add(s.Pic);
             if (s.Stat == Stat.Enemy || s.Stat == Stat.Corpse)
-                Decor3D.BodyOf(s.Type);
+                Decor3D.Prepare(s.Type);
             if (s.Pic >= T.JAILER && s.Pic <= T.LORD_DIE3)
                 for (int i = 0, b = T.JAILER + (s.Pic - T.JAILER) / 11 * 11; i < 11; i++)
                     need.Add(b + i);

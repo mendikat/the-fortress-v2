@@ -201,13 +201,17 @@ public static class Water
         g.Poly(new (double, double)[] { (12, 25 + b), (36, 25 + b), (38, 55 + b), (10, 55 + b) }, (x, y) =>
             Camo(x, y, 1.32 - 0.03 * (x - 10))
         );
-        g.Poly(new (double, double)[] { (19, 25 + b), (29, 25 + b), (24, 32 + b) }, (x, y) => M(bone, 0.5));
-        g.Line(18, 25 + b, 24, 33 + b, 40, 48, 26, 2);
-        g.Line(30, 25 + b, 24, 33 + b, 34, 42, 22, 2);
+        bool back = pose == 6;
+        if (!back)
+        {
+            g.Poly(new (double, double)[] { (19, 25 + b), (29, 25 + b), (24, 32 + b) }, (x, y) => M(bone, 0.5));
+            g.Line(18, 25 + b, 24, 33 + b, 40, 48, 26, 2);
+            g.Line(30, 25 + b, 24, 33 + b, 34, 42, 22, 2);
+        }
         foreach (int s in new[] { -1, 1 })
         {
             g.Line(24 - s * 11, 27 + b, 24 + s * 12, 47 + b, 44, 32, 20, 4);
-            for (int k = 0; k < 9; k++)
+            for (int k = 0; k < 9 && !back; k++)
             {
                 int x = (int)(24 - s * 11 + s * k * 2.6),
                     y = (int)(26 + k * 2.3) + b;
@@ -216,24 +220,32 @@ public static class Water
             }
         }
         g.Rect(10, 48 + b, 38, 51 + b, 38, 34, 24);
-        g.Rect(21, 47 + b, 27, 52 + b, gold.Item1, gold.Item2, gold.Item3);
-        g.Rect(23, 49 + b, 25, 50 + b, 90, 60, 20);
+        if (!back)
+        {
+            g.Rect(21, 47 + b, 27, 52 + b, gold.Item1, gold.Item2, gold.Item3);
+            g.Rect(23, 49 + b, 25, 50 + b, 90, 60, 20);
+        }
         // la calavera
         g.Rect(22, 21 + b, 26, 26 + b, 150, 140, 112);
         g.Ellipse(24, 13 + b, 8.5, 8, (dx, dy) => M(bone, 1.08 - 0.28 * dx - 0.18 * dy));
         g.Poly(new (double, double)[] { (18, 18 + b), (30, 18 + b), (28.5, 24.5 + b), (19.5, 24.5 + b) }, (x, y) =>
             M(bone, 0.95 - 0.02 * (x - 18))
         );
-        foreach (int x in new[] { 20, 28 })
+        if (!back)
         {
-            g.Ellipse(x, 14.5 + b, 2.9, 3, (dx, dy) => (10, 6, 8));
-            g.Set(x, 15 + b, 255, 70, 30);
-            g.Set(x - 1, 15 + b, 190, 30, 16);
+            foreach (int x in new[] { 20, 28 })
+            {
+                g.Ellipse(x, 14.5 + b, 2.9, 3, (dx, dy) => (10, 6, 8));
+                if (pose == 5)
+                    continue;
+                g.Set(x, 15 + b, 255, 70, 30);
+                g.Set(x - 1, 15 + b, 190, 30, 16);
+            }
+            g.Poly(new (double, double)[] { (24, 16 + b), (26, 20 + b), (22, 20 + b) }, (x, y) => (24, 14, 14));
+            g.Rect(19, 21 + b, 29, 22 + b, 30, 18, 16);
+            for (int x = 19; x <= 29; x += 2)
+                g.Rect(x, 20 + b, x, 23 + b, 236, 228, 200);
         }
-        g.Poly(new (double, double)[] { (24, 16 + b), (26, 20 + b), (22, 20 + b) }, (x, y) => (24, 14, 14));
-        g.Rect(19, 21 + b, 29, 22 + b, 30, 18, 16);
-        for (int x = 19; x <= 29; x += 2)
-            g.Rect(x, 20 + b, x, 23 + b, 236, 228, 200);
         g.Rect(16, 17 + b, 17, 19 + b, 90, 78, 60);
         g.Line(27, 7 + b, 30, 11 + b, 90, 76, 58);
         // la gorra de campaña, también de camuflaje, con el ancla de la armada
@@ -244,10 +256,14 @@ public static class Water
             M((52, 62, 32), 1.2 - 0.02 * (x - 11))
         );
         g.Rect(12, 11 + b, 36, 11 + b, 20, 24, 14);
+        if (back)
+            return g;
         g.Rect(24, 2 + b, 24, 6 + b, gold.Item1, gold.Item2, gold.Item3);
         g.Rect(22, 5 + b, 26, 5 + b, gold.Item1, gold.Item2, gold.Item3);
         g.Set(21, 4 + b, 222, 178, 66);
         g.Set(27, 4 + b, 222, 178, 66);
+        if (pose == 5)
+            return g;
         // los brazos y la ametralladora
         int by = aim ? 31 : 41;
         g.Line(12, 28 + b, 15, by + b, sleeve.Item1 * 1.15, sleeve.Item2 * 1.15, sleeve.Item3 * 1.15, 6);

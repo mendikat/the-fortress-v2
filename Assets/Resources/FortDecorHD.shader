@@ -1,7 +1,7 @@
 // Los muebles y adornos con volumen: modelos con color por vértice (madera, piedra, hierro...) o el dibujo recortado con grosor (_UseTex).
 Shader "Fort/DecorHD"
 {
-    Properties { _MainTex ("Dibujo", 2D) = "white" {} _UseTex ("Con dibujo", Float) = 0 _Fire ("Fuego", Float) = 0 _Warm ("Desde qué naranja", Float) = 0.3 _Metal ("Brillo", Float) = 0 _Dim ("Luz que le llega", Float) = 1 }
+    Properties { _MainTex ("Dibujo", 2D) = "white" {} _UseTex ("Con dibujo", Float) = 0 _Fire ("Fuego", Float) = 0 _Warm ("Desde qué naranja", Float) = 0.3 _Metal ("Brillo", Float) = 0 _Dim ("Luz que le llega", Float) = 1 _Skin ("Con huesos", Float) = 0 }
     SubShader
     {
         Tags { "Queue"="AlphaTest" }
@@ -13,14 +13,20 @@ Shader "Fort/DecorHD"
             #pragma vertex vert
             #pragma fragment frag
             #include "FortHD.cginc"
-            sampler2D _MainTex; float4 _MainTex_TexelSize; float _UseTex, _Fire, _Warm, _Metal, _Extra, _Dim;
+            sampler2D _MainTex; float4 _MainTex_TexelSize; float _UseTex, _Fire, _Warm, _Metal, _Extra, _Dim, _Skin; float4x4 _Bones[11];
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float2 k : TEXCOORD1; float3 w : TEXCOORD2; float3 n : TEXCOORD3; float3 o : TEXCOORD4; float3 r : TEXCOORD5; float3 u : TEXCOORD6; float4 c : COLOR; };
-            v2f vert(float4 v : POSITION, float3 n : NORMAL, float4 c : COLOR, float2 uv : TEXCOORD0, float2 k : TEXCOORD1)
+            v2f vert(float4 v : POSITION, float3 n : NORMAL, float4 c : COLOR, float2 uv : TEXCOORD0, float2 k : TEXCOORD1, float4 who : TEXCOORD2, float4 much : TEXCOORD3)
             {
-                v2f o; o.o = v.xyz / 32; o.w = mul(unity_ObjectToWorld, v).xyz;
+                v2f o; o.o = v.xyz / 32; float3 rt = float3(-1, 0, 0), up = float3(0, 1, 0);
+                if (_Skin > 0.5)      // los cuerpos articulados: cada punto sigue a sus huesos
+                {
+                    float4x4 B = _Bones[(int)who.x] * much.x + _Bones[(int)who.y] * much.y + _Bones[(int)who.z] * much.z + _Bones[(int)who.w] * much.w;
+                    v = float4(mul(B, float4(v.xyz, 1)).xyz, 1); n = mul((float3x3)B, n); rt = mul((float3x3)B, rt); up = mul((float3x3)B, up);
+                }
+                o.w = mul(unity_ObjectToWorld, v).xyz;
                 if (k.x > 4.5 && k.x < 5.5) { float t = _FClock * 9 + o.w.x * 13 + o.w.z * 7, h = uv.y; o.w += float3(sin(t + h * 3), 0.6 * sin(t * 1.7), cos(t * 1.3 + h * 2)) * 0.012 * h; }      // la llama baila por la punta
                 o.pos = mul(UNITY_MATRIX_VP, float4(o.w, 1)); o.uv = uv; o.k = k; o.c = c;
-                o.n = normalize(mul((float3x3)unity_ObjectToWorld, n)); o.r = normalize(mul((float3x3)unity_ObjectToWorld, float3(-1, 0, 0))); o.u = normalize(mul((float3x3)unity_ObjectToWorld, float3(0, 1, 0))); return o;
+                o.n = normalize(mul((float3x3)unity_ObjectToWorld, n)); o.r = normalize(mul((float3x3)unity_ObjectToWorld, rt)); o.u = normalize(mul((float3x3)unity_ObjectToWorld, up)); return o;
             }
             float Lum(float2 uv) { float4 t = tex2D(_MainTex, uv); return dot(t.rgb, 0.333) * t.a; }
             float N3(float3 p) { return VNoise(p.xy + p.z * 1.71 + 40) * 0.5 + VNoise(p.zy * 1.13 - p.x * 1.37 + 90) * 0.5; }

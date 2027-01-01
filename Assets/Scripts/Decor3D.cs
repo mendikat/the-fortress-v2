@@ -26,7 +26,8 @@ public static partial class Decor3D
     static readonly MaterialPropertyBlock mpb = new MaterialPropertyBlock();
     static readonly int IdExtra = Shader.PropertyToID("_Extra"),
         IdPivot = Shader.PropertyToID("_Pivot"),
-        IdPlane = Shader.PropertyToID("_Plane");
+        IdPlane = Shader.PropertyToID("_Plane"),
+        IdBones = Shader.PropertyToID("_Bones");
 
     /// <summary>Grosor de lo que se recorta de su dibujo; 0 si no es de esos.</summary>
     static float Thick(int pic) =>
@@ -188,6 +189,8 @@ public static partial class Decor3D
         readonly List<Vector2> uv = new List<Vector2>(),
             k = new List<Vector2>();
         readonly List<int> t = new List<int>();
+
+        public int Count => v.Count;
 
         public Mesh Done(float h)
         {
