@@ -39,13 +39,20 @@ public sealed class LevelView
     public bool Dirty;
     public HdView Hd;                      // null: los gráficos del juego de DOS
     readonly Dictionary<Material, int> pics = new Dictionary<Material, int>();     // de qué tesela es cada material
-    static Mesh quad;
+    static Mesh quad, dome;
+    readonly bool open;                    // ¿se ve el cielo en este nivel?
     readonly MaterialPropertyBlock mpb = new MaterialPropertyBlock();
     static readonly int IdExtra = Shader.PropertyToID("_Extra"), IdBias = Shader.PropertyToID("_Bias");
 
     public LevelView(World world)
     {
-        w = world;
+        w = world; open = System.Array.Exists(w.Sectors, s => s.Sky);
+        if (dome == null)
+            dome = new Mesh
+            {
+                vertices = new[] { new Vector3(-.5f, -.5f, -.5f), new Vector3(.5f, -.5f, -.5f), new Vector3(.5f, -.5f, .5f), new Vector3(-.5f, -.5f, .5f), new Vector3(-.5f, .5f, -.5f), new Vector3(.5f, .5f, -.5f), new Vector3(.5f, .5f, .5f), new Vector3(-.5f, .5f, .5f) },
+                triangles = new[] { 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7, 4, 5, 6, 4, 6, 7 }
+            };
         Build(fixedPart, false); Build(moving, true);
         if (quad == null)
             quad = new Mesh
@@ -113,6 +120,8 @@ public sealed class LevelView
     /// <summary>ahead: cuánto se ha avanzado hacia el movimiento siguiente (solo lo usan los gráficos mejorados).</summary>
     public void Draw(Game g, Camera cam, float yaw, long clock, float ahead)
     {
+        if (open)        // entre zonas de cielo a distinta altura no hay pared: el cielo también va detrás de todo
+            Graphics.DrawMesh(dome, Matrix4x4.TRS(cam.transform.position, Quaternion.identity, Vector3.one * 200), global::Hd.On ? global::Hd.Sky : BuildData.Sky(), 0, cam, 0, null, false, false);
         if (Dirty) { Dirty = false; Build(moving, true); Hd?.Refresh(); }
         if (global::Hd.On != (Hd != null)) { Hd?.Dispose(); Hd = global::Hd.On ? new HdView(w) : null; }
         if (Hd != null) { DrawHd(g, cam, yaw, clock, ahead); return; }
@@ -121,16 +130,26 @@ public sealed class LevelView
         var face = Quaternion.Euler(0, yaw, 0);
         foreach (var s in w.Sprites)
         {
-            if (s.Dead) continue;
+            if (s.Dead || (s.Stat == Stat.Effect && s.Cool > 0)) continue;
             int pic = BuildData.Anim(s.Pic, clock); var t = BuildData.Tiles[pic];
             float k = s.Rep / 4f * World.Scale, sx = t.W * k * ((s.Cstat & 4) != 0 ? -1 : 1), sy = t.H * k;
             var pos = World.Pos(s.X, s.Y, s.Z); Quaternion rot;
             if ((s.Cstat & 48) == 32) { rot = Quaternion.Euler(90, 0, 0) ; pos -= rot * new Vector3(0, sy / 2, 0); }      // tendido
             else if ((s.Cstat & 48) == 16) rot = Quaternion.Euler(0, s.Ang * 360 / 2048 - 90, 0);                       // pegado a la pared
             else rot = face;
+            if (s.Stat == Stat.Effect) Forward(cam, s, pic, x: s.X, y: s.Y, ref pos, ref sx, ref sy);
             mpb.SetFloat(IdExtra, s.Shade); mpb.SetFloat(IdBias, (s.Cstat & 48) != 0 ? -1 : 0);
             Graphics.DrawMesh(quad, Matrix4x4.TRS(pos, rot, new Vector3(sx, sy, 1)), BuildData.Mat(pic, (s.Cstat & 2) != 0), 0, cam, 0, mpb);
         }
+    }
+
+    /// <summary>Acerca un efecto a la cámara y lo encoge en la misma proporción: se ve igual, pero la pared y el techo no lo cortan.</summary>
+    void Forward(Camera cam, Spr s, int pic, float x, float y, ref Vector3 pos, ref float sx, ref float sy)
+    {
+        bool explo = pic >= T.EXPLO0 && pic <= T.EXPLO5;
+        if (explo && s.Sect >= 0 && s.Sect < w.Sectors.Length && !w.Sectors[s.Sect].Sky) pos.y = Mathf.Min(pos.y, World.Pos(x, y, w.Sectors[s.Sect].Ceil).y - sy * 0.75f);
+        var eye = cam.transform.position; float k = Mathf.Max(0.5f, 1 - (explo ? 1.2f : s.Type == 1 ? 0.8f : 0.25f) / Mathf.Max(0.1f, (pos - eye).magnitude));
+        pos = eye + (pos - eye) * k; sx *= k; sy *= k;
     }
 
     static readonly int IdPivot = Shader.PropertyToID("_Pivot"), IdPlane = Shader.PropertyToID("_Plane");
@@ -143,7 +162,7 @@ public sealed class LevelView
         var face = Quaternion.Euler(0, yaw, 0);
         foreach (var s in w.Sprites)
         {
-            if (s.Dead) continue;
+            if (s.Dead || (s.Stat == Stat.Effect && s.Cool > 0)) continue;
             int pic = BuildData.Anim(s.Pic, clock); var t = BuildData.Tiles[pic]; bool flat = (s.Cstat & 48) == 32, wall = (s.Cstat & 48) == 16, water = pic >= T.WATER && pic <= T.WATERS3;
             float z = s.Rep / 4f * World.Scale, sx = t.W * z * ((s.Cstat & 4) != 0 ? -1 : 1), sy = t.H * z, x = s.X, y = s.Y, h = s.Z;
             if (s.Seen && Mathf.Abs(s.X - s.OldX) + Mathf.Abs(s.Y - s.OldY) < 400) { x = Mathf.Lerp(s.OldX, x, ahead); y = Mathf.Lerp(s.OldY, y, ahead); h = Mathf.Lerp(s.OldZ, h, ahead); }      // entre dos movimientos, sin tirones
@@ -152,15 +171,11 @@ public sealed class LevelView
             else if (wall) rot = Quaternion.Euler(0, s.Ang * 360 / 2048 - 90, 0);
             else rot = face;
             if (!flat && !wall && s.Stat == Stat.Effect)
-            {   // más cerca de la cámara y más pequeño en la misma proporción: se ve igual, pero la pared y el techo no lo cortan
-                if (pic >= T.EXPLO0 && pic <= T.EXPLO5 && s.Sect >= 0 && s.Sect < w.Sectors.Length && !w.Sectors[s.Sect].Sky) pos.y = Mathf.Min(pos.y, World.Pos(x, y, w.Sectors[s.Sect].Ceil).y - sy * 0.9f);
-                var eye = cam.transform.position; float k = Mathf.Max(0.5f, 1 - (pic >= T.EXPLO0 && pic <= T.EXPLO5 ? 1.2f : 0.25f) / Mathf.Max(0.1f, (pos - eye).magnitude));
-                pos = eye + (pos - eye) * k; sx *= k; sy *= k;
-            }
+                Forward(cam, s, pic, x, y, ref pos, ref sx, ref sy);
             mpb.SetFloat(IdExtra, s.Shade); mpb.SetFloat(IdPlane, flat || wall ? 1 : 0); mpb.SetVector(IdPivot, flat || wall ? new Vector3(pos.x, -999, pos.z) : pos);
             if (flat || water || !Decor3D.Draw(s, pic, cam, pos, z, face, quad)) Graphics.DrawMesh(quad, Matrix4x4.TRS(pos, rot, new Vector3(sx, sy, 1)), global::Hd.Mat(pic, (s.Cstat & 2) != 0), 0, cam, 0, mpb, false, false);
             if (!flat && !wall && s.Stat != Stat.Effect && pic != T.ROCKET && !(pic >= T.TORCH && pic <= T.TORCH3)) Hd.Shadows(cam, quad, s, pos, pic, sx, sy);
         }
-        Hd.Sparks(cam, Time.time);
+        Hd.Sparks(g, cam, Time.time);
     }
 }

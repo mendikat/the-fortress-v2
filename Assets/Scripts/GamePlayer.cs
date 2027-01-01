@@ -3,7 +3,8 @@ using UnityEngine;
 
 public sealed partial class Game
 {
-    const float EyeHeight = 448 * 16, StepZ = 96 * 16, Half = 100, CrouchEye = 232 * 16, SwimBody = 232 * 16, FloatEye = 48 * 16, JumpVel = 704;
+    public const float Half = 72;                  // media anchura del cuerpo; un pasillo mide 256
+    const float EyeHeight = 448 * 16, StepZ = 96 * 16, CrouchEye = 232 * 16, SwimBody = 232 * 16, FloatEye = 48 * 16, JumpVel = 704;
     public const int AirMax = Tps * 20;
 
     public float X, Y, Z, Ang, Pitch;              // Pitch en grados, hacia arriba

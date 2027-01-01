@@ -50,6 +50,18 @@ public sealed class World
     short[] grid;
     readonly HashSet<int> barred = new HashSet<int>();     // parejas de sectores separadas por una reja o un pretil
 
+    /// <summary>Lo que se suben los techos respecto a los mapas del juego de DOS: un metro, todos por igual, para que arcos, escaleras y dinteles sigan casando.</summary>
+    public const float Raise = 256 * 16;
+    public static bool Hangs(int pic) => pic == T.D_LAMP || pic == T.D_CAGE || pic == T.D_HAMS;
+
+    /// <summary>Tras cargar una partida: si es de cuando los techos eran bajos, los sube. ceil: los del mapa.</summary>
+    public void FixCeilings(float[] ceil)
+    {
+        bool old = false;
+        for (int i = 0; i < Sectors.Length; i++) if (!Sectors[i].Moves && Sectors[i].Ceil != ceil[i]) { Sectors[i].Ceil = ceil[i]; old = true; }
+        if (old) foreach (var s in Sprites) if (Hangs(s.Pic)) s.Z -= Raise;
+    }
+
     public static Vector3 Pos(float x, float y, float z) => new Vector3(x * Scale, -z * Scale / 16, -y * Scale);
 
     public World(string file)
@@ -66,6 +78,8 @@ public sealed class World
             s.FloorPic = f.ReadInt16(); f.ReadInt16(); s.FloorShade = f.ReadSByte(); f.ReadBytes(3);
             f.ReadBytes(2); s.Lotag = f.ReadInt16(); s.Hitag = f.ReadInt16(); s.Depth = f.ReadInt16();
             s.Moves = s.Lotag == 1 || s.Lotag == 2 || s.Lotag == 4;
+            if (!s.Sky && !s.Moves) s.Ceil -= Raise;
+            if (s.Lotag == 4) s.Hitag = Math.Max(s.Hitag, 640);          // los pasos secretos, tan altos como las puertas
         }
         Walls = new Wall[f.ReadInt16()];
         for (int i = 0; i < Walls.Length; i++)
@@ -81,6 +95,8 @@ public sealed class World
             f.ReadByte(); s.Clip = f.ReadByte(); f.ReadByte(); s.Rep = f.ReadByte(); f.ReadBytes(3);
             s.Sect = f.ReadInt16(); s.Stat = (Stat)f.ReadInt16(); s.Ang = f.ReadInt16(); f.ReadBytes(8);
             s.Lotag = f.ReadInt16(); f.ReadBytes(4);
+            if (Hangs(s.Pic)) s.Z -= Raise;
+            if (file == "MINAS.MAP" && s.Pic == T.BARREL && C(s.X) == 62 && C(s.Y) == 39) s.X -= 2 * Cell;      // encerraba un rincón
             Sprites.Add(s);
         }
         // qué sector ocupa cada celda: se rellena entre cada pareja de paredes verticales de la fila
@@ -137,6 +153,56 @@ public sealed class World
                 float nx = s.X + (q == 0 ? -over : q == 2 ? over : 0), ny = s.Y + (q == 1 ? -over : q == 3 ? over : 0); int k = SectAt(nx, ny);
                 if (k >= 0 && Sectors[k].Floor == Sectors[Mathf.Clamp(s.Sect, 0, Sectors.Length - 1)].Floor && Sectors[k].Lotag == Sectors[s.Sect].Lotag) { s.X = nx; s.Y = ny; s.Sect = k; }
             }
+            for (int q = 0; q < 4 && s.Pic != T.D_PEW && s.Pic != T.D_ALTAR; q++)             // si entre la pared y él no se cabe, contra la pared: así el sitio queda al otro lado
+            {
+                float gap = Free(s, q) - ((q & 1) == 0 ? s.SizeX : s.SizeY) - 4; if (gap <= 0 || gap >= Lane) continue;
+                float nx = s.X + (q == 0 ? gap : q == 2 ? -gap : 0), ny = s.Y + (q == 1 ? gap : q == 3 ? -gap : 0); int k = SectAt(nx, ny);
+                if (k < 0 || Sectors[k].Floor != Sectors[Mathf.Max(SectAt(s.X, s.Y), 0)].Floor || Sectors[k].Moves) continue;
+                if (Sprites.Exists(o => o != s && o.SizeX > 0 && !o.Dead && Mathf.Abs(o.X - nx) < o.SizeX + s.SizeX && Mathf.Abs(o.Y - ny) < o.SizeY + s.SizeY)) continue;
+                s.X = nx; s.Y = ny; s.Sect = k;
+            }
+            for (int q = 0; q < 2; q++)                                                       // en un pasillo, que quepa quien pasa: se arrima a una pared y, si no basta, estorba menos
+            {
+                float a = Free(s, q), b = Free(s, q + 2), size = q == 0 ? s.SizeX : s.SizeY, across = Free(s, 1 - q) + Free(s, 3 - q); if (a + b > 3 * Cell || across <= a + b || Mathf.Max(a, b) - size >= Lane) continue;
+                size = Mathf.Min(size, (a + b - 4 - Lane) / 2); if (size < 24) { s.SizeX = s.SizeY = 0; s.Clip = 0; s.Cstat &= ~1; break; }
+                if (q == 0) s.SizeX = size; else s.SizeY = size;
+                float go = a < b ? a - size - 4 : -(b - size - 4); if (q == 0) s.X += go; else s.Y += go; s.Sect = Mathf.Max(SectAt(s.X, s.Y), 0);
+            }
+        }
+        Untangle();
+    }
+
+    /// <summary>Con cuántos objetos cierra el paso s, puesto en (x, y), en un pasillo que se cruza en el sentido q: los que están al otro lado, en zigzag.</summary>
+    int Shuts(Spr s, int q, float x, float y)
+    {
+        int n = 0; float size = q == 0 ? s.SizeX : s.SizeY;
+        foreach (var o in Sprites)
+        {
+            if (o == s || o.SizeX <= 0 || o.Dead) continue;
+            float wide = q == 0 ? o.SizeX : o.SizeY, across = Mathf.Abs(q == 0 ? o.X - x : o.Y - y), along = Mathf.Abs(q == 0 ? o.Y - y : o.X - x), lens = q == 0 ? o.SizeY + s.SizeY : o.SizeX + s.SizeX;
+            if (across > 60 && across - wide - size < 2 * Slim + 8 && along < lens + 2 * Slim + 8 && CanSee(x, y, s.Z - 24 * 16, o.X, o.Y, s.Z - 24 * 16)) n++;
+        }
+        return n;
+    }
+
+    /// <summary>Deshace los zigzags: cambia de lado el objeto con el que más paso se gana, hasta que no haya más que ganar.</summary>
+    void Untangle()
+    {
+        for (int i = 0; i < 20; i++)
+        {
+            Spr best = null; int gain = 0, turn = 0; float bx = 0, by = 0;
+            foreach (var s in Sprites)
+                for (int q = 0; q < 2 && s.SizeX > 0 && !s.Dead; q++)
+                {
+                    float a = Free(s, q), b = Free(s, q + 2), size = q == 0 ? s.SizeX : s.SizeY; if (a + b > 3 * Cell || a + b - 2 * size < Lane) continue;
+                    int now = Shuts(s, q, s.X, s.Y); if (now <= gain) continue;
+                    float go = a < b ? 4 + size - b : a - size - 4, nx = s.X + (q == 0 ? go : 0), ny = s.Y + (q == 1 ? go : 0); int k = SectAt(nx, ny);
+                    if (k < 0 || Sectors[k].Floor != Sectors[Mathf.Max(SectAt(s.X, s.Y), 0)].Floor || Sectors[k].Moves) continue;
+                    if (Sprites.Exists(o => o != s && o.SizeX > 0 && !o.Dead && Mathf.Abs(o.X - nx) < o.SizeX + s.SizeX - 40 && Mathf.Abs(o.Y - ny) < o.SizeY + s.SizeY - 40)) continue;
+                    int less = now - Shuts(s, q, nx, ny); if (less > gain) { gain = less; best = s; bx = nx; by = ny; turn = (s.Turn & 1) == q ? 2 : 0; }
+                }
+            if (best == null) return;
+            best.X = bx; best.Y = by; best.Sect = SectAt(bx, by); best.Turn ^= turn;
         }
     }
 
@@ -154,6 +220,10 @@ public sealed class World
         return s.Floor < feet - step || s.Ceil > head || s.Floor - s.Ceil < 100 * 16 || barred.Contains(cur << 16 | k);
     }
 
+    /// <summary>Entre los muebles se pasa más estrecho que entre paredes; con los enemigos se choca con todo el cuerpo.</summary>
+    public const float Slim = 44, Lane = Game.Half + Slim + 6;
+    static float Body(Spr s, Spr self, float half) => self == null && (s.Stat == Stat.Decor || s.Stat == Stat.Chest) ? Mathf.Min(half, Slim) : half;
+
     bool Blocked(float x, float y, float ox, float oy, float half, float feet, float head, float step, int cur, Spr self)
     {
         const float e = 0.01f;
@@ -169,7 +239,7 @@ public sealed class World
         foreach (var s in Sprites)
         {
             if ((s.Cstat & 1) == 0 || s == self || s.Dead) continue;
-            if (Mathf.Abs(x - s.X) >= half + s.BoxX || Mathf.Abs(y - s.Y) >= half + s.BoxY) continue;
+            float b = Body(s, self, half); if (Mathf.Abs(x - s.X) >= b + s.BoxX || Mathf.Abs(y - s.Y) >= b + s.BoxY) continue;
             float top = s.Z - s.Height;
             if (top >= feet - step || s.Z <= head) continue;                               // se pasa por encima o por debajo
             if ((x - s.X) * (x - s.X) + (y - s.Y) * (y - s.Y) >= (ox - s.X) * (ox - s.X) + (oy - s.Y) * (oy - s.Y)) continue;     // se aleja
@@ -209,8 +279,8 @@ public sealed class World
         foreach (var s in Sprites)
         {
             if ((s.Cstat & 1) == 0 || s == self || s.Dead) continue;
-            float top = s.Z - s.Height;
-            if (Mathf.Abs(x - s.X) < half + s.BoxX && Mathf.Abs(y - s.Y) < half + s.BoxY && top >= feet - step && top < floor) { floor = top; on = s; }
+            float top = s.Z - s.Height, b = Body(s, self, half);
+            if (Mathf.Abs(x - s.X) < b + s.BoxX && Mathf.Abs(y - s.Y) < b + s.BoxY && top >= feet - step && top < floor) { floor = top; on = s; }
         }
     }
 

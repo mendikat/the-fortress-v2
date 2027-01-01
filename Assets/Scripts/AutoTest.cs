@@ -6,7 +6,7 @@ using UnityEngine;
 
 /// <summary>Prueba automática: Fortress.exe -prueba carpeta. Juega trozos del nivel 1 y guarda capturas y un informe.
 /// Con -solo capturas rehace las imágenes de docs/capturas, cada una con un arma. Con -solo menus, -solo juego o -solo niveles hace solo esa parte (así pueden ir varias a la vez).
-/// Con -solo ritmo mide los milisegundos por fotograma de cada nivel. -clasicos: todo con los gráficos del juego de DOS.</summary>
+/// Con -solo efectos fotografía paso a paso una explosión y el tesla. Con -solo ritmo mide los milisegundos por fotograma de cada nivel. -clasicos: todo con los gráficos del juego de DOS.</summary>
 public sealed class AutoTest : MonoBehaviour
 {
     Game g; string dir; StreamWriter log; int shots;
@@ -56,12 +56,64 @@ public sealed class AutoTest : MonoBehaviour
             {
                 float b = dx != 0 ? s.BoxX : s.BoxY, d = b + 140, x = s.X - dx * d, y = s.Y - dy * d, feet = s.Z, z = s.Z - s.Height / 2; int k = g.W.SectAt(x, y);
                 if (k < 0 || g.W.Sectors[k].Floor != g.W.Sectors[s.Sect].Floor || !g.W.CanSee(x, y, z, s.X, s.Y, z)) continue;       // ese lado da a una pared
-                sides++; float x0 = x, y0 = y; g.W.Move(ref x, ref y, dx * d, dy * d, 100, feet, feet - 240 * 16, 96 * 16);
-                bool stop = Mathf.Max(Mathf.Abs(x - s.X), Mathf.Abs(y - s.Y)) > b + 60, shot = g.W.Ray(x0, y0, z, dx, dy, 0, 2000, true).Dist < 160;
+                sides++; float x0 = x, y0 = y; g.W.Move(ref x, ref y, dx * d, dy * d, Game.Half, feet, feet - 240 * 16, 96 * 16);
+                bool stop = Mathf.Max(Mathf.Abs(x - s.X), Mathf.Abs(y - s.Y)) > b + World.Slim - 10, shot = g.W.Ray(x0, y0, z, dx, dy, 0, 2000, true).Dist < 160;
                 if (!stop || !shot) { bad++; which += $" {s.Pic}{(stop ? "" : " se atraviesa")}{(shot ? "" : " no para el disparo")}"; }
             }
         }
         Check($"nivel {level + 1}: cajas de los objetos", bad == 0 && sides > 0, $"{all} objetos, {sides} lados probados{which}");
+    }
+
+    /// <summary>Hasta dónde se llega andando o saltando escalones, probando cada 32 unidades y sin saltar por encima de los muebles.</summary>
+    HashSet<int> Flood()
+    {
+        const int G = 32, N = World.Cell / G; var w = g.W; int wide = w.W * N; var seen = new HashSet<int>(); var q = new Queue<int>();
+        int first = (int)(w.StartY / G) * wide + (int)(w.StartX / G); q.Enqueue(first); seen.Add(first);
+        while (q.Count > 0)
+        {
+            int c = q.Dequeue(); float x0 = (c % wide + .5f) * G, y0 = (c / wide + .5f) * G; int k = w.SectAt(x0, y0); var s = w.Sectors[k];
+            for (int i = 0; i < 4; i++)
+            {
+                int dx = i == 0 ? 1 : i == 1 ? -1 : 0, dy = i == 2 ? 1 : i == 3 ? -1 : 0, id = c + dy * wide + dx; if (seen.Contains(id)) continue;
+                int n = w.SectAt(x0 + dx * G, y0 + dy * G); if (n < 0) continue;
+                for (int f = 0; f < 3; f++)              // andando; de un salto; en el agua, desde la superficie
+                {
+                    if (f == 2 && !s.Deep) break; if (f == 1 && !s.Deep && w.Sectors[n].Floor == s.Floor && s.Lotag != 0) continue;
+                    float x = x0, y = y0, feet = f == 2 ? s.WaterZ + 184 * 16 : s.Floor;
+                    if (w.Move(ref x, ref y, dx * G, dy * G, Game.Half, feet, feet - 240 * 16, (f == 0 ? 96 : 200) * 16)) continue;
+                    if (f == 1 && w.Sectors[n].Floor == s.Floor && !Clear(x, y)) continue;      // un mueble bajo no cuenta como paso
+                    seen.Add(id); q.Enqueue(id); break;
+                }
+            }
+        }
+        return seen;
+    }
+    bool Clear(float x, float y) => !g.W.Sprites.Exists(s => (s.Cstat & 1) != 0 && !s.Dead && Mathf.Abs(x - s.X) < World.Slim + s.BoxX && Mathf.Abs(y - s.Y) < World.Slim + s.BoxY);
+
+    /// <summary>¿Hay algún sitio en el que se cabría pero al que los muebles no dejan llegar?</summary>
+    void Gaps(int level)
+    {
+        const int G = 32; var w = g.W; int wide = w.W * World.Cell / G; var with = Flood(); var solid = w.Sprites.FindAll(s => (s.Cstat & 1) != 0); foreach (var s in solid) s.Cstat &= ~1;
+        var free = Flood(); foreach (var s in solid) s.Cstat |= 1;
+        var lost = new HashSet<int>(); foreach (int c in free) if (!with.Contains(c) && Clear((c % wide + .5f) * G, (c / wide + .5f) * G)) lost.Add(c);
+        int groups = 0, big = 0; string where = "";
+        bool Near2(HashSet<int> set, Spr s) { foreach (int c in set) if (Mathf.Abs((c % wide + .5f) * G - s.X) < s.BoxX + 80 && Mathf.Abs((c / wide + .5f) * G - s.Y) < s.BoxY + 80) return true; return false; }
+        if (lost.Count > 500) foreach (var s in solid) if (Near2(with, s) && Near2(lost, s)) where += $" ({s.Pic} tapa en {s.X / 256:0.0},{s.Y / 256:0.0} caja {s.BoxX:0}x{s.BoxY:0})";
+        while (lost.Count > 0)
+        {
+            var q = new Queue<int>(); foreach (int c in lost) { q.Enqueue(c); break; } int n = 0; long sx = 0, sy = 0; lost.Remove(q.Peek());
+            while (q.Count > 0) { int c = q.Dequeue(); n++; sx += c % wide; sy += c / wide; foreach (int d in new[] { 1, -1, wide, -wide }) if (lost.Remove(c + d)) q.Enqueue(c + d); }
+            groups++; if (n >= 8) big++; float x = (sx / (float)n + .5f) * G, y = (sy / (float)n + .5f) * G; string by = ""; foreach (var s in solid) if (Mathf.Abs(s.X - x) < 420 && Mathf.Abs(s.Y - y) < 420) by += " " + s.Pic;
+            where += $" [{n} en {x / 256:0.0},{y / 256:0.0}:{by}]";
+        }
+        var at = w.Sprites.ConvertAll(s => (s.X, s.Y)); w.Solidify(); float moved = 0; for (int i = 0; i < at.Count; i++) moved = Mathf.Max(moved, Mathf.Abs(w.Sprites[i].X - at[i].X) + Mathf.Abs(w.Sprites[i].Y - at[i].Y));
+        Check($"nivel {level + 1}: los muebles no se mueven al cargar", moved < 1, $"{moved:0}");
+        float low = float.MaxValue; foreach (var s in w.Sectors) if (!s.Sky && !s.Moves && s.Depth == 0) low = Mathf.Min(low, (s.Floor - s.Ceil) / 16);
+        var ceil = Array.ConvertAll(w.Sectors, s => s.Ceil); var high = w.Sprites.ConvertAll(s => s.Z);
+        foreach (var s in w.Sectors) if (!s.Sky && !s.Moves) s.Ceil += World.Raise; foreach (var s in w.Sprites) if (World.Hangs(s.Pic)) s.Z += World.Raise;
+        w.FixCeilings(ceil); bool same = true; for (int i = 0; i < ceil.Length; i++) same &= w.Sectors[i].Ceil == ceil[i]; for (int i = 0; i < high.Count; i++) same &= w.Sprites[i].Z == high[i];
+        Check($"nivel {level + 1}: techos altos, también en partidas viejas", low >= 768 && same, $"el más bajo, {low / 256:0.00} m");
+        Check($"nivel {level + 1}: se pasa por todas partes", big == 0, $"{with.Count} de {free.Count} puntos, {groups} huecos cerrados{where}");
     }
 
     /// <summary>Recorre el mapa celda a celda con los choques del juego (andando, saltando y nadando, con las puertas abiertas).</summary>
@@ -81,7 +133,7 @@ public sealed class AutoTest : MonoBehaviour
                 foreach (float feet in s.Deep ? new[] { s.Floor, s.WaterZ + 184 * 16 } : new[] { s.Floor })
                 {
                     float x = (cx + .5f) * C, y = (cy + .5f) * C;
-                    w.Move(ref x, ref y, dx * C, dy * C, 100, feet, feet - 240 * 16, 200 * 16);
+                    w.Move(ref x, ref y, dx * C, dy * C, Game.Half, feet, feet - 240 * 16, 200 * 16);
                     if (w.SectAt(x, y) != n && Mathf.Abs(x - (cx + .5f) * C) + Mathf.Abs(y - (cy + .5f) * C) < C * .6f) continue;
                     if (seen.Add(id)) q.Enqueue(id); break;
                 }
@@ -91,7 +143,7 @@ public sealed class AutoTest : MonoBehaviour
         foreach (var s in w.Sprites) if (s.Stat == Stat.Chest) { all++; foreach (int c in seen) if (Mathf.Abs((c % w.W + .5f) * C - s.X) + Mathf.Abs((c / w.W + .5f) * C - s.Y) < 300) { got++; break; } }
         int things = 0, near = 0;                      // munición, armas y pociones, aunque la caja de un mueble quede cerca
         foreach (var s in w.Sprites) if (s.Stat == Stat.Pickup) { things++; foreach (int c in seen) if (Mathf.Abs((c % w.W + .5f) * C - s.X) < 200 && Mathf.Abs((c / w.W + .5f) * C - s.Y) < 200) { near++; break; } }
-        Log($"      objetos para coger al alcance: {near} de {things}"); Boxes(level);
+        Log($"      objetos para coger al alcance: {near} de {things}"); Boxes(level); Gaps(level);
         Check($"nivel {level + 1}: se llega a todo", got == all && exit, $"{got} de {all} cofres, salida {(exit ? "sí" : "no")}, {seen.Count} celdas");
     }
 
@@ -107,6 +159,7 @@ public sealed class AutoTest : MonoBehaviour
         if (only == "" || only == "niveles") yield return Levels();
         if (only == "capturas") yield return Gallery();
         if (only == "ritmo") yield return Pace();
+        if (only == "efectos") yield return Effects();
         Log("FIN"); Application.Quit();
     }
 
@@ -205,6 +258,27 @@ public sealed class AutoTest : MonoBehaviour
         g.NewGame(); var w = g.W; int exit = Array.FindIndex(w.Sectors, s => s.Lotag == 3);
         for (int i = 0; i < w.W * w.H; i++) if (w.CellSect(i % w.W, i / w.W) == exit) { Go((i % w.W + .5f) * 256, (i / w.W + .5f) * 256, 0); break; }
         yield return Ticks(4); yield return Picture("nivel-superado");
+    }
+
+    /// <summary>Una explosión y una descarga del tesla, paso a paso, y lo que cuestan por fotograma.</summary>
+    IEnumerator Effects()
+    {
+        yield return new WaitForSeconds(0.6f); QualitySettings.vSyncCount = 0;
+        foreach (int level in new[] { 1, 2 })
+        {
+            g.NewGame(level); foreach (var e in g.W.Sprites) if (e.Stat == Stat.Enemy) e.Timer = 100000; yield return Ticks(16); Arm(Game.Bazooka); if (level == 2) g.Ang += 110; g.MessageUntil = 0; g.K.Fire = true; yield return Ticks(3); g.K = default;
+            for (int i = 0; i < 4000 && !g.W.Sprites.Exists(s => s.Pic >= T.EXPLO0 && s.Pic <= T.EXPLO5); i++) { g.Health = 100; yield return null; }
+            int from = g.LevelClock, frames = 0; float sum = 0, worst = 0; bool boom = g.W.Sprites.Exists(s => s.Pic == T.EXPLO0);
+            foreach (int at in new[] { 1, 6, 12, 20, 32, 50 })
+            {
+                while (g.LevelClock < from + at) { g.Health = 100; yield return null; sum += Time.unscaledDeltaTime * 1000; worst = Mathf.Max(worst, Time.unscaledDeltaTime * 1000); frames++; }
+                Time.timeScale = 0; yield return Shot($"explosion-{level}-{at:00}"); Time.timeScale = 1; yield return null;
+            }
+            yield return Ticks(60); Check("explosión", boom && g.Shake == 0 && !g.W.Sprites.Exists(s => s.Stat == Stat.Effect), $"{sum / frames:0.0} ms de media, {worst:0.0} el peor; no queda nada al acabar");
+            Arm(Game.Tesla); g.K.Fire = true; yield return Ticks(8); for (int i = 0; i < 3; i++) { yield return Ticks(3); yield return Shot($"tesla-{level}-{i}"); }
+            sum = frames = 0; for (float t = 0; t < 1; t += Time.deltaTime) { g.Health = 100; yield return null; sum += Time.unscaledDeltaTime * 1000; frames++; }
+            g.K = default; yield return Ticks(30); Check("tesla", g.TeslaBolt == 0, $"{sum / frames:0.0} ms de media");
+        }
     }
 
     IEnumerator Play()

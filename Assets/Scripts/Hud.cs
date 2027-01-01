@@ -8,7 +8,6 @@ public sealed class Hud
     readonly Game g;
     readonly Color32[] px = new Color32[320 * 200];
     readonly Texture2D tex = new Texture2D(320, 200, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-    readonly System.Random rng = new System.Random();
     int frame = -1;
 
     public Hud(Game game) { g = game; }
@@ -85,15 +84,72 @@ public sealed class Hud
         float k = Mathf.Clamp01((1 - Mathf.Clamp(shade, 0, 32) / 32f) * bright); var old = GUI.color; GUI.color = new Color(k, k, k, blend ? 0.5f : 1); GUI.DrawTextureWithTexCoords(r, Hd.Tex(pic), uv, true); GUI.color = old;
     }
 
-    void Bolt(float x0, float y0, float x1, float y1)      // un trozo de rayo: halo azul ancho y alma blanca
+    static Texture2D halo;
+    static Texture2D Halo                                   // una mancha de luz redonda; su corte por el medio sirve para los rayos
     {
-        Vector2 a = new Vector2(left + x0 * ux, y0 * uy), b = new Vector2(left + x1 * ux, y1 * uy), n = (b - a).normalized; n = new Vector2(-n.y, n.x); Hd.Bolt.mainTexture = Texture2D.whiteTexture; Hd.Bolt.SetPass(0); GL.Begin(GL.TRIANGLES);
-        foreach (var (wide, c) in new[] { (5f, new Color(0.02f, 0.05f, 0.16f)), (2.6f, new Color(0.04f, 0.1f, 0.3f)), (1.2f, new Color(0.12f, 0.24f, 0.6f)), (0.5f, new Color(0.8f, 0.9f, 1)) })
+        get
         {
-            var q = n * wide * uy * 0.5f; GL.Color(c); void V(Vector2 p) { GL.TexCoord2(0.5f, 0.5f); GL.Vertex3(p.x, p.y, 0); }
-            V(a - q); V(a + q); V(b + q); V(a - q); V(b + q); V(b - q);
+            if (halo != null) return halo; const int N = 64; var p = new Color32[N * N];
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { float a = Mathf.Clamp01(1 - new Vector2(x + 0.5f - N / 2, y + 0.5f - N / 2).magnitude / (N / 2)); p[y * N + x] = new Color32(255, 255, 255, (byte)(255 * a * a)); }
+            halo = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp }; halo.SetPixels32(p); halo.Apply(); return halo;
+        }
+    }
+    static void StartLight() { Hd.Bolt.mainTexture = Halo; Hd.Bolt.SetPass(0); GL.Begin(GL.TRIANGLES); }
+    static void Corner(Vector2 p, float u, float v) { GL.TexCoord2(u, v); GL.Vertex3(p.x, p.y, 0); }
+
+    void Glow(float x, float y, float size, Color c)        // un resplandor redondo
+    {
+        StartLight(); GL.Color(c); Vector2 p = new Vector2(left + x * ux, y * uy), r = new Vector2(size * uy, 0), u = new Vector2(0, size * uy);
+        Corner(p - r - u, 0, 0); Corner(p + r - u, 1, 0); Corner(p + r + u, 1, 1); Corner(p - r - u, 0, 0); Corner(p + r + u, 1, 1); Corner(p - r + u, 0, 1); GL.End();
+    }
+
+    void Bolt(Vector2[] path, float size, float force)      // un rayo: halo azul ancho, cuerpo celeste y alma blanca, afinándose hacia la punta si es una rama
+    {
+        int n = path.Length; var p = new Vector2[n]; for (int i = 0; i < n; i++) p[i] = new Vector2(left + path[i].x * ux, path[i].y * uy);
+        StartLight();
+        foreach (var (wide, c) in new[] { (26f, new Color(0.1f, 0.25f, 0.9f, 0.3f)), (9f, new Color(0.2f, 0.45f, 1, 0.6f)), (3.4f, new Color(0.75f, 0.9f, 1, 1)) })
+        {
+            GL.Color(new Color(c.r, c.g, c.b, c.a * force));
+            Vector2 Side(int i) { var d = (p[Math.Min(i + 1, n - 1)] - p[Math.Max(i - 1, 0)]).normalized; return new Vector2(-d.y, d.x) * (wide * size * uy * 0.5f * (size < 0.7f ? 1 - 0.8f * i / (n - 1) : 1)); }
+            for (int i = 0; i + 1 < n; i++)
+            {
+                Vector2 a = p[i], b = p[i + 1], q = Side(i), s = Side(i + 1);
+                Corner(a - q, 0, 0.5f); Corner(a + q, 1, 0.5f); Corner(b + s, 1, 0.5f); Corner(a - q, 0, 0.5f); Corner(b + s, 1, 0.5f); Corner(b - s, 0, 0.5f);
+            }
         }
         GL.End();
+    }
+
+    /// <summary>Un camino quebrado de a a b: cada punto se aparta al azar, menos en los extremos.</summary>
+    static Vector2[] Jagged(System.Random r, Vector2 a, Vector2 b, int parts, float wild)
+    {
+        var p = new Vector2[parts + 1]; var d = (b - a).normalized; var side = new Vector2(-d.y, d.x); float bend = ((float)r.NextDouble() * 2 - 1) * wild;
+        for (int i = 0; i <= parts; i++) { float t = i / (float)parts, k = Mathf.Sin(t * Mathf.PI); p[i] = Vector2.Lerp(a, b, t) + side * (k * bend + Mathf.Min(k * 2, 1) * ((float)r.NextDouble() * 2 - 1) * wild * 0.55f); }
+        return p;
+    }
+
+    void Lightning(Vector2 from, Vector2 to)
+    {
+        var r = new System.Random((int)(Time.time * 32)); float Rn(float a, float b) => a + (b - a) * (float)r.NextDouble();
+        void Draw(Vector2[] p, float size, float force)
+        {
+            if (Hd.On) { Bolt(p, size, force); return; }
+            int w = size > 0.9f ? 2 : size > 0.5f ? 1 : 0;
+            for (int i = 0; i + 1 < p.Length; i++) for (int o = -w; o <= w; o++) { Line(p[i].x + o, p[i].y, p[i + 1].x + o, p[i + 1].y, 152); Line(p[i].x, p[i].y + o, p[i + 1].x, p[i + 1].y + o, 152); }
+            for (int i = 0; i + 1 < p.Length; i++) { Line(p[i].x, p[i].y, p[i + 1].x, p[i + 1].y, 241); if (w > 1) Line(p[i].x + 1, p[i].y, p[i + 1].x + 1, p[i + 1].y, 241); }
+        }
+        if (Hd.On) { float k = Rn(0.7f, 1); Glow(from.x, from.y, 44 * k, new Color(0.15f, 0.35f, 1, 0.6f)); Glow(from.x, from.y, 15 * k, new Color(0.8f, 0.92f, 1, 1)); Glow(to.x, to.y, 30 * k, new Color(0.15f, 0.35f, 1, 0.45f)); }
+        for (int j = 0; j < 4; j++)
+        {
+            var p = Jagged(r, from, to, 12, j == 0 ? 5 : 15); Draw(p, j == 0 ? 1.7f : 0.8f, j == 0 ? 1 : 0.7f);
+            for (int b = 0; b < 2; b++)                     // ramas que se pierden en el aire
+            {
+                int i = 2 + r.Next(8); var d = (p[i + 1] - p[i]).normalized; float a = Rn(0.4f, 1.1f) * (r.Next(2) * 2 - 1), c = Mathf.Cos(a), s = Mathf.Sin(a);
+                Draw(Jagged(r, p[i], p[i] + new Vector2(d.x * c - d.y * s, d.x * s + d.y * c) * Rn(16, 46), 6, 6), 0.45f, 0.8f);
+            }
+        }
+        for (int j = 0; j < 4; j++) { float a = Rn(0, 6.283f); Draw(Jagged(r, from, from + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * Rn(10, 24), 5, 4), 0.4f, 0.9f); }      // las que saltan de la bobina
+        if (!Hd.On) for (int j = 0; j < 7; j++) { float a = Rn(0, 6.283f); Draw(Jagged(r, to, to + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * Rn(8, 24), 5, 4), 0.4f, 1); }  // en los mejorados, estas van en el mapa (HdView)
     }
 
     void DrawHd(float sw, float sh, float w, float viewH)
@@ -126,7 +182,6 @@ public sealed class Hud
             if ((t / 140 & 1) != 0) Text(160, 150, "PULSA ENTER PARA EMPEZAR", true, true);
             Text(160, 136, "C: CARGAR PARTIDA", false, true); Text(160, 166, "RÉCORD: " + Options.Record, false, true);
             Text(160, 178, "(C) 2026-2027 JON URRUTIA, JAVI URRUTIA", true, true);
-            Text(160, 189, "MOTOR BUILD (C) 1993-1997 KEN SILVERMAN", false, true);
             return;
         }
         if (g.State == Game.Mode.Ending) { Ending(); return; }
@@ -224,7 +279,7 @@ public sealed class Hud
 
     // ------------------------------------------------------------------ el final (ending de FORT.C): la barca se aleja hacia la luna
     static readonly (int y, bool big, string text)[] credits = { (0, true, "THE FORTRESS"), (20, false, "LA FUGA DEL CASTILLO"), (70, false, "PROGRAMMER"), (82, true, "JON URRUTIA"),
-        (126, false, "ARCHITECT"), (138, true, "JAVI URRUTIA"), (182, false, "BUILD ENGINE"), (194, true, "KEN SILVERMAN"), (214, false, "(C) 1993-1997"), (300, true, "FIN") };
+        (126, false, "ARCHITECT"), (138, true, "JAVI URRUTIA"), (224, true, "FIN") };
 
     void Ending()
     {
@@ -256,7 +311,7 @@ public sealed class Hud
         {
             float y = 200 + credits[i].y - Mathf.Floor((s - 12) * 22); if (i == credits.Length - 1) y = Mathf.Max(y, 18);
             if (y <= -20 || y >= 200) continue;
-            int w = credits[i].big ? 12 : 6; float x = 110 - credits[i].text.Length * w / 2;
+            int w = credits[i].big ? 12 : 6; float x = 160 - credits[i].text.Length * w / 2;
             foreach (char ch in credits[i].text)
             {
                 int c = Chars.IndexOf(ch);
@@ -286,18 +341,7 @@ public sealed class Hud
         if (flash && w != Game.Tnt && w != Game.Bazooka) y += 3;
         flame = flash; armed = true; Pic(x, y, T.WV_XBOW + (w - 1) * 2 + (fire ? 1 : 0), 1, flash ? 1.2f : 1 - g.Here.FloorShade / 80f, 168); armed = false;
         if (w == Game.Tesla && fire && g.Health > 0)
-            for (int j = 0; j < 2; j++)
-            {
-                float px0 = x + T.TESLAMX - T.WVX8, py0 = y + T.TESLAMY - T.WVY8, ax = px0, ay = py0;
-                for (int k = 1; k <= 7; k++)
-                {
-                    float nx = Mathf.Lerp(ax, 160, k / 7f) + (k < 7 ? rng.Next(13) - 6 : 0), ny = Mathf.Lerp(ay, 84, k / 7f) + (k < 7 ? rng.Next(9) - 4 : 0);
-                    if (Hd.On) Bolt(px0, py0, nx, ny);
-                    else for (int o = -1; o <= 1; o += 2) { Line(px0 + o, py0, nx + o, ny, 152); Line(px0, py0 + o, nx, ny + o, 152); }
-                    if (!Hd.On) Line(px0, py0, nx, ny, 241);
-                    px0 = nx; py0 = ny;
-                }
-            }
+            Lightning(new Vector2(x + T.TESLAMX - T.WVX8, y + T.TESLAMY - T.WVY8), new Vector2(160, 84));
         if (g.Health > 0) Pic(160, 84, T.CROSSHAIR, 1, 1, 168, true);
     }
 

@@ -84,7 +84,7 @@ public sealed partial class Game : MonoBehaviour
     void BeginPlay()
     {
         CloseMenu(); scored = false; sfx.StopLevel(); sfx.Level(outdoors[Level], LevelClock / (float)Tps);
-        State = Mode.Play; acc = 0; waitFire = true; Lock(true);
+        State = Mode.Play; acc = 0; Shake = 0; ZapHit = false; waitFire = true; Lock(true);
     }
 
     public void StartLevel(int n)
@@ -171,6 +171,11 @@ public sealed partial class Game : MonoBehaviour
         if (Underwater) { a += Sin(Clock * 3) * 8; p += Sin(Clock * 4 + 600) * 1.2f; }
         cam.transform.position = World.Pos(Mathf.Lerp(oldX, X, k), Mathf.Lerp(oldY, Y, k), Mathf.Lerp(oldZ, Z, k));
         float yaw = 90 + a * 360 / 2048;
+        if (Shake > 0 && State == Mode.Play)            // la sacudida mueve la vista, no la puntería
+        {
+            float N(float seed) => Mathf.PerlinNoise(Time.time * 24, seed) * 2 - 1;
+            p += N(1) * 3.2f * Shake; yaw += N(5) * 2.6f * Shake; cam.transform.position += new Vector3(N(9), N(13), N(17)) * (0.05f * Shake);
+        }
         cam.transform.rotation = Quaternion.Euler(-p, yaw, 0); cam.fieldOfView = 60;
         view.Draw(this, cam, yaw, Clock, k);
     }
@@ -188,6 +193,7 @@ public sealed partial class Game : MonoBehaviour
         if (FireTime > 0) FireTime--;
         if (Raise > 0) Raise--;
         if (PainFlash > 0) PainFlash--;
+        Shake = Shake < 0.01f ? 0 : Shake * 0.9f;
         if (DoubleTime > 0 && --DoubleTime == 0) Say("SE ACABÓ EL DOBLADOR");
         if (Health <= 0 && ++deadTime > Tps * 2)
         {
@@ -330,6 +336,7 @@ public sealed partial class Game : MonoBehaviour
         foreach (var s in W.Sprites)
         {
             if (s.Stat != Stat.Effect) continue;
+            if (s.Cool > 0) { s.Cool--; continue; }                 // todavía no ha empezado
             if (s.Pic == T.BUBBLE)
             {
                 s.Z -= 160; s.X += R(8) - 3; s.Y += R(8) - 3;
@@ -337,7 +344,7 @@ public sealed partial class Game : MonoBehaviour
                 continue;
             }
             int last = s.Pic >= T.EXPLO0 && s.Pic <= T.EXPLO5 ? T.EXPLO5 : s.Pic >= T.BLOOD0 && s.Pic <= T.BLOOD3 ? T.BLOOD3 : s.Pic >= T.ZAP0 && s.Pic <= T.ZAP3 ? T.ZAP3 : T.PUFF3;
-            if (++s.Timer >= 4) { s.Timer = 0; if (s.Pic >= last) { s.Dead = true; continue; } s.Pic++; }
+            if (++s.Timer >= (s.Burst > 0 ? s.Burst : 4)) { s.Timer = 0; if (s.Pic >= last) { s.Dead = true; continue; } s.Pic++; }
             if (last != T.EXPLO5) s.Z -= 48;
         }
     }

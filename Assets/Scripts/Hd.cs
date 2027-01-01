@@ -70,7 +70,7 @@ public static class Hd
         if (explo || zap || smoke || blood || pic == T.ROCKET || pic == T.BUBBLE || see)
         {
             m.SetFloat("_Soft", 1); m.SetFloat("_ZWrite", 0); m.SetFloat("_Src", (float)BlendMode.One); m.SetFloat("_Dst", (float)BlendMode.OneMinusSrcAlpha); m.SetFloat("_Mask", 0); m.renderQueue = 3000; m.SetFloat("_Round", 0.3f);
-            if (explo) m.SetFloat("_Fire", new[] { 2.6f, 2.4f, 2.6f, 2.8f, 2.6f, 1f }[pic - T.EXPLO0]); if (zap) m.SetFloat("_All", 3.5f); if (pic == T.ROCKET) { m.SetFloat("_Fire", 5); m.SetFloat("_All", 1); } if (pic == T.BUBBLE || (see && !explo && !zap && !smoke && !blood)) m.SetFloat("_Alpha", 0.6f);
+            if (explo) m.SetFloat("_Fire", new[] { 2.6f, 2.4f, 2.6f, 2.8f, 2.6f, 1f }[pic - T.EXPLO0]); if (zap) m.SetFloat("_All", 2); if (pic == T.ROCKET) { m.SetFloat("_Fire", 5); m.SetFloat("_All", 1); } if (pic == T.BUBBLE || (see && !explo && !zap && !smoke && !blood)) m.SetFloat("_Alpha", 0.6f);
         }
         return mats[k] = m;
     }

@@ -62,7 +62,7 @@ public sealed partial class Game
             int level = r.ReadInt32(); if (level < 0 || level >= files.Length) return false;
             r.ReadInt32();
             LoadMap(level); born.Clear();
-            StateIO(new Io { R = r }); W.Solidify();
+            var ceil = Array.ConvertAll(W.Sectors, s => s.Ceil); StateIO(new Io { R = r }); W.FixCeilings(ceil); W.Solidify();
         }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { Debug.LogWarning(e.Message); return false; }
         oldX = X; oldY = Y; oldZ = Z; fvel = svel = stepDist = 0; standOn = null; hiz = Here.Ceil; loz = Here.Floor;

@@ -34,7 +34,7 @@ public sealed partial class Game
         Kills++; AddScore(eScore[s.Type]);
         if (s.Type == Lord)
         {
-            for (int i = 0; i < 4; i++) Spawn(s.X + R(256) - 128, s.Y + R(256) - 128, s.Z - R(512) * 16, T.EXPLO0, Stat.Effect, 48);
+            for (int i = 0; i < 4; i++) Blast(s.X + R(256) - 128, s.Y + R(256) - 128, s.Z - R(512) * 16, 76);
             sfx.At("EXPLODE", s.X, s.Y, s.Z); BossDead = true;
             if (Pieces >= 4) UnlockExit(); else Say("¡EL SEÑOR DE LA FORTALEZA HA CAÍDO!");
         }

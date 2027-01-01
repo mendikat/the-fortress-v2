@@ -15,6 +15,10 @@ public sealed partial class Game
     public readonly int[] Mag = new int[10], Ammo = new int[6];
     public int Weapon = XBow, FireTime, ReloadTime, Raise, TeslaBolt;
     bool teslaShot;
+    /// <summary>Dónde da el rayo del tesla (si da en algo), para dibujar allí sus descargas.</summary>
+    public Vector3 ZapAt; public bool ZapHit;
+    /// <summary>Lo que tiembla la cámara, de 0 a 1.</summary>
+    public float Shake;
     public int WeaponSlot => weapSlot[Weapon];
     public int FireRate => rate[Weapon];
     public int ReloadLeft => Math.Max(Math.Min(ReloadTime, reload[Weapon] - ReloadTime), 0);
@@ -92,18 +96,19 @@ public sealed partial class Game
     {
         float dx = Cos(Ang + da), dy = Sin(Ang + da);
         var h = W.Ray(X, Y, Z, dx, dy, Slope + dz, 60000, true);
-        if (!h.Any) return;
         bool zap = Weapon == Tesla; var e = h.Sprite;
+        if (zap) { ZapHit = h.Any; ZapAt = World.Pos(h.X - dx * 24, h.Y - dy * 24, h.Z); Shake = Mathf.Max(Shake, 0.16f); }
+        if (!h.Any) return;
         if (e != null && e.Stat == Stat.Enemy)
         {
-            Spawn(h.X, h.Y, h.Z, zap ? T.ZAP0 : T.BLOOD0, Stat.Effect, 24);
+            if (!zap || (LevelClock & 3) == 0) Spawn(h.X, h.Y, h.Z + (zap ? 128 : 0), zap ? T.ZAP0 : T.BLOOD0, Stat.Effect, zap ? 38 : 24);
             if (zap && (LevelClock & 7) == 0) sfx.At("ZAP", h.X, h.Y, h.Z);
             bool head = h.Z < e.Z - e.Height * 0.7f;              // el tercio de arriba del dibujo
             if (e.Type == Lord) { HurtEnemy(e, head ? dmg * 3 : dmg); return; }
             if (e.Type != Piranha && head && e.State != EDie) { KillEnemy(e); sfx.Play("HEADSHOT"); Say("¡EN LA CABEZA!"); AddScore(50); return; }
             HurtEnemy(e, dmg); return;
         }
-        Spawn(h.X - dx * 32, h.Y - dy * 32, h.Z + 128, zap ? T.ZAP0 : T.PUFF0, Stat.Effect, zap ? 16 : 20);
+        if (!zap || (LevelClock & 3) == 0) Spawn(h.X - dx * 32, h.Y - dy * 32, h.Z + (zap ? 256 : 128), zap ? T.ZAP0 : T.PUFF0, Stat.Effect, zap ? 28 : 20);
         if (Weapon == XBow) sfx.At("BOLTHIT", h.X, h.Y, h.Z);
         if (zap && (LevelClock & 7) == 0) sfx.At("ZAP", h.X, h.Y, h.Z);
     }
@@ -160,9 +165,27 @@ public sealed partial class Game
         Flush();
     }
 
+    /// <summary>El dibujo de una explosión: la bola grande, otras menores que estallan alrededor un instante después, el humo que queda y la sacudida. El daño va aparte.</summary>
+    public const float Fireball = 0.35f;            // a qué altura del dibujo está el centro del fuego
+    void Blast(float x, float y, float z, int rep)
+    {
+        int k = W.SectAt(x, y); float floor = k < 0 ? z : W.Sectors[k].Floor;
+        float Foot(float at, int size) { float tall = BuildData.Tiles[T.EXPLO0].H * size * 4f; return Mathf.Min(at + tall * Fireball, floor + tall * 0.1f); }        // la bola, centrada donde estalla y sin hundirse
+        Spawn(x, y, Foot(z, rep), T.EXPLO0, Stat.Effect, rep);
+        void Around(int pic, float far, float high, int size, int wait, int slow)
+        {
+            float a = R(2048), d = far * (40 + R(61)) / 100, px = x + Cos(a) * d, py = y + Sin(a) * d, pz = z - R((int)high) * 16;
+            if (!W.CanSee(x, y, z - 2048, px, py, z - 2048)) { px = x; py = y; }                    // al otro lado de una pared, no
+            var s = Spawn(px, py, pic == T.EXPLO0 ? Foot(pz, size) : pz, pic, Stat.Effect, size); if (s != null) { s.Type = 1; s.Cool = wait; s.Burst = slow; }
+        }
+        for (int i = 0; i < 5; i++) Around(T.EXPLO0, rep * 3.2f, rep * 2, rep * (38 + R(25)) / 100, 2 + i * 2 + R(2), 4);
+        for (int i = 0; i < 7; i++) Around(T.PUFF0, rep * 2.6f, rep * 3, rep * (60 + R(40)) / 100, 10 + i * 2 + R(4), 9 + R(5));
+        Shake = Mathf.Max(Shake, Mathf.Clamp01(1.15f - Dist(X - x, Y - y) / 2600));
+    }
+
     void Explode(Spr p, float radius, float dmg, bool hurtMe)
     {
-        Spawn(p.X, p.Y, p.Z + 96 * 16, T.EXPLO0, Stat.Effect, 64); sfx.At("EXPLODE", p.X, p.Y, p.Z);
+        Blast(p.X, p.Y, p.Z, 100); sfx.At("EXPLODE", p.X, p.Y, p.Z);
         foreach (var e in W.Sprites)
         {
             if (e.Stat != Stat.Enemy || e.State == EDie) continue;
