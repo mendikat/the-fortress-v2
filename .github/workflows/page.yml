@@ -1,0 +1,58 @@
+# Publica la página de www/ en GitHub Pages, con las capturas y el vídeo del repositorio.
+# Requiere Settings > Pages > Source: GitHub Actions.
+name: Página
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'www/**'
+      - 'docs/capturas/**'
+      - 'promo/the-fortress-promo.mp4'
+      - '.github/workflows/page.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pagina
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Publicar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # En el repositorio la página enlaza a ../docs y ../promo, para poder abrirla sin publicarla.
+      # Aquí se copian a su lado, con las capturas en WebP, que pesan mucho menos.
+      - name: Preparar los ficheros
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq webp
+          cp -r www _site
+          mkdir _site/screenshots
+          for f in docs/capturas/*.png; do
+            cwebp -quiet -q 85 "$f" -o "_site/screenshots/$(basename "$f" .png).webp"
+          done
+          cp docs/capturas/titulo.png _site/cover.png
+          cp promo/the-fortress-promo.mp4 _site/
+          sed -i -E 's#\.\./docs/capturas/([a-z0-9-]+)\.png#screenshots/\1.webp#g; s#\.\./promo/##g' _site/index.html
+          if grep -n '\.\./' _site/index.html; then echo "::error::Quedan enlaces fuera de la página"; exit 1; fi
+          for f in $(grep -oE '(src|poster)="[^"]+"' _site/index.html | cut -d'"' -f2); do
+            [ -f "_site/$f" ] || { echo "::error::Falta $f"; exit 1; }
+          done
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: publicar
+        uses: actions/deploy-pages@v5
