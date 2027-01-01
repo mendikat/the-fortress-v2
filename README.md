@@ -2,7 +2,9 @@
 
 Un juego de acción en primera persona con aspecto de los años 90. Empiezas preso en las mazmorras de una fortaleza y tienes que abrirte paso por ocho niveles hasta el salón de su Señor.
 
-![Pantalla de título](docs/capturas/titulo.png)
+[![Vídeo promocional de The Fortress](docs/capturas/titulo.png)](promo/the-fortress-promo.mp4)
+
+**[▶ Ver el vídeo promocional](promo/the-fortress-promo.mp4)**
 
 ## Objetivo del proyecto
 
@@ -160,18 +162,6 @@ Cada nivel esconde seis cofres con una medalla cada uno. Reúne las seis para ab
 ### El minimapa
 
 Está arriba a la izquierda, con el norte arriba, y se mueve contigo. La flecha eres tú y los discos dorados son los cofres que todavía tienen su medalla; los que quedan lejos aparecen en el borde, en la dirección en la que están. Con las seis medallas, señala la salida.
-
-Para ver el nivel entero, entra en *Mapa* en el menú de pausa. Las zonas secretas no aparecen.
-
-### El modo desarrollador
-
-Se activa en el menú de pausa: da todas las armas y te hace invencible. Además, en *Mapa* puedes ir a cualquier sitio de cualquier nivel:
-
-1. Elige el nivel con las flechas izquierda y derecha, o con un clic en sus flechas.
-2. Marca el sitio con un clic en el mapa, o mueve la marca con W, A, S y D. Si no la mueves, irás a la entrada del nivel.
-3. Pulsa *Teletransportar*. Apareces en el hueco libre más cercano a la marca.
-
-Ir a otro nivel lo empieza de nuevo, pero conservas los puntos, las vidas y las armas.
 
 ### Controles
 
