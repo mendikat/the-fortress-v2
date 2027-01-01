@@ -3,82 +3,165 @@ using UnityEngine;
 
 public sealed partial class Game
 {
-    public const int Jailer = 0, Guard = 1, Soldier = 2, Gunner = 3, Bomber = 4, Captain = 5, Lord = 6, Piranha = 7;
-    public const int EWander = 0, EAim = 1, EFire = 2, EPain = 3, EDie = 4;
-    const int FAim = 4, FFire = 5, FPain = 6, FDie = 7;
-    static readonly int[] hp = { 60, 50, 80, 90, 60, 160, 1600, 24 }, aim = { 16, 10, 20, 12, 24, 30, 14, 0 }, eScore = { 100, 100, 150, 200, 150, 400, 5000, 75 },
-        dropPic = { T.AMMO_BOLTS, T.AMMO_BULLETS, T.AMMO_SHELLS, T.AMMO_BULLETS, T.AMMO_TNT, T.AMMO_ROCKETS, T.AMMO_ROCKETS, 0 }, dropLot = { 20, 21, 22, 21, 24, 23, 23, 0 };
+    public const int Jailer = 0,
+        Guard = 1,
+        Soldier = 2,
+        Gunner = 3,
+        Bomber = 4,
+        Captain = 5,
+        Lord = 6,
+        Piranha = 7;
+    public const int EWander = 0,
+        EAim = 1,
+        EFire = 2,
+        EPain = 3,
+        EDie = 4;
+    const int FAim = 4,
+        FFire = 5,
+        FPain = 6,
+        FDie = 7;
+    static readonly int[] hp =  { 60, 50, 80, 90, 60, 160, 1600, 24 },
+        aim =  { 16, 10, 20, 12, 24, 30, 14, 0 },
+        eScore =  { 100, 100, 150, 200, 150, 400, 5000, 75 },
+        dropPic =  { T.AMMO_BOLTS, T.AMMO_BULLETS, T.AMMO_SHELLS, T.AMMO_BULLETS, T.AMMO_TNT, T.AMMO_ROCKETS, T.AMMO_ROCKETS, 0 },
+        dropLot =  { 20, 21, 22, 21, 24, 23, 23, 0 };
     static readonly string[] eSound = { "JXBOW", "PISTOL", "SHOTGUN", "MG", "THROW", "ROCKET", "MG", "BITE" };
-    public Spr Boss; public bool BossAwake, BossDead;
+    public Spr Boss;
+    public bool BossAwake,
+        BossDead;
     public static int BossHp => hp[Lord];
 
     static int EPic(Spr s, int f) => (s.Type == Piranha ? T.PIRANHA : T.JAILER + s.Type * 11) + f;
+
     float ToMe(Spr s) => AngleTo(X - s.X, Y - s.Y);
 
     void InitEnemies()
     {
-        Boss = null; BossAwake = BossDead = false;
+        Boss = null;
+        BossAwake = BossDead = false;
         foreach (var s in W.Sprites)
         {
-            if (s.Stat != Stat.Enemy) continue;
-            NumEnemies++; s.Type = s.Lotag >= 0 && s.Lotag < 8 ? s.Lotag : 0;
-            if (s.Type == Lord) Boss = s;
-            s.Hp = hp[s.Type]; s.State = EWander; s.Timer = 40 + R(64); s.Cool = R(64);
+            if (s.Stat != Stat.Enemy)
+                continue;
+            NumEnemies++;
+            s.Type = s.Lotag >= 0 && s.Lotag < 8 ? s.Lotag : 0;
+            if (s.Type == Lord)
+                Boss = s;
+            s.Hp = hp[s.Type];
+            s.State = EWander;
+            s.Timer = 40 + R(64);
+            s.Cool = R(64);
         }
     }
 
     void KillEnemy(Spr s)
     {
-        s.State = EDie; s.Timer = 0; s.Pic = EPic(s, FDie); s.Cstat &= ~257;
+        s.State = EDie;
+        s.Timer = 0;
+        s.Pic = EPic(s, FDie);
+        s.Cstat &= ~257;
         sfx.At(s.Type == Piranha ? "KNIFEHIT" : "JDEATH", s.X, s.Y, s.Z);
-        Kills++; AddScore(eScore[s.Type]);
+        Kills++;
+        AddScore(eScore[s.Type]);
         if (s.Type == Lord)
         {
-            for (int i = 0; i < 4; i++) Blast(s.X + R(256) - 128, s.Y + R(256) - 128, s.Z - R(512) * 16, 76);
-            sfx.At("EXPLODE", s.X, s.Y, s.Z); BossDead = true;
-            if (Pieces >= NumPieces) UnlockExit(); else Say("¡EL SEÑOR DE LA FORTALEZA HA CAÍDO!");
+            for (int i = 0; i < 4; i++)
+                Blast(s.X + R(256) - 128, s.Y + R(256) - 128, s.Z - R(512) * 16, 76);
+            sfx.At("EXPLODE", s.X, s.Y, s.Z);
+            BossDead = true;
+            if (Pieces >= NumPieces)
+                UnlockExit();
+            else
+                Say("¡EL SEÑOR DE LA FORTALEZA HA CAÍDO!");
         }
-        if (s.Type == Piranha || (s.Type == Jailer && R(2) == 0)) return;
-        var d = Spawn(s.X + R(64) - 32, s.Y + R(64) - 32, s.Z, dropPic[s.Type], Stat.Pickup, 15); if (d != null) d.Lotag = dropLot[s.Type];
+        if (s.Type == Piranha || (s.Type == Jailer && R(2) == 0))
+            return;
+        var d = Spawn(s.X + R(64) - 32, s.Y + R(64) - 32, s.Z, dropPic[s.Type], Stat.Pickup, 15);
+        if (d != null)
+            d.Lotag = dropLot[s.Type];
     }
 
     void HurtEnemy(Spr s, int dmg)
     {
-        if (s.State == EDie) return;
-        if ((s.Hp -= dmg) <= 0) { KillEnemy(s); return; }
-        if (s.Type == Lord)
+        if (s.State == EDie)
+            return;
+        if ((s.Hp -= dmg) <= 0)
         {
-            if (s.State == EWander) { s.State = EAim; s.Timer = aim[Lord]; s.Pic = EPic(s, FAim); }
-            if (R(16) == 0) sfx.At("JPAIN", s.X, s.Y, s.Z);
+            KillEnemy(s);
             return;
         }
-        if (s.Type == Piranha) { s.Burst = 20; s.Ang = R(2048); return; }
-        s.State = EPain; s.Timer = 8; s.Pic = EPic(s, FPain); s.Ang = ToMe(s);
-        if (R(4) == 0) sfx.At("JPAIN", s.X, s.Y, s.Z);
+        if (s.Type == Lord)
+        {
+            if (s.State == EWander)
+            {
+                s.State = EAim;
+                s.Timer = aim[Lord];
+                s.Pic = EPic(s, FAim);
+            }
+            if (R(16) == 0)
+                sfx.At("JPAIN", s.X, s.Y, s.Z);
+            return;
+        }
+        if (s.Type == Piranha)
+        {
+            s.Burst = 20;
+            s.Ang = R(2048);
+            return;
+        }
+        s.State = EPain;
+        s.Timer = 8;
+        s.Pic = EPic(s, FPain);
+        s.Ang = ToMe(s);
+        if (R(4) == 0)
+            sfx.At("JPAIN", s.X, s.Y, s.Z);
     }
 
     void MoveEnemy(Spr s, float speed)
     {
-        float ox = s.X, oy = s.Y, feet = s.Z, head = s.Z - 416 * 16;
-        if (W.Move(ref s.X, ref s.Y, Cos(s.Ang) * speed, Sin(s.Ang) * speed, 100, feet, head, StepZ, s)) s.Cool = 0;
-        float r = 100 + Half;                                               // no se mete encima del jugador
-        if (Mathf.Abs(s.X - X) < r && Mathf.Abs(s.Y - Y) < r && Dist(s.X - X, s.Y - Y) < Dist(ox - X, oy - Y) && Z + Eye > head && Z < feet) { s.X = ox; s.Y = oy; s.Cool = 0; }
+        float ox = s.X,
+            oy = s.Y,
+            feet = s.Z,
+            head = s.Z - 416 * 16;
+        if (W.Move(ref s.X, ref s.Y, Cos(s.Ang) * speed, Sin(s.Ang) * speed, 100, feet, head, StepZ, s))
+            s.Cool = 0;
+        float r = 100 + Half; // no se mete encima del jugador
+        if (Mathf.Abs(s.X - X) < r && Mathf.Abs(s.Y - Y) < r && Dist(s.X - X, s.Y - Y) < Dist(ox - X, oy - Y) && Z + Eye > head && Z < feet)
+        {
+            s.X = ox;
+            s.Y = oy;
+            s.Cool = 0;
+        }
         int k = W.SectAt(s.X, s.Y);
-        if (k < 0 || (W.Sectors[k].Deep && !W.Sectors[s.Sect].Deep)) { s.X = ox; s.Y = oy; s.Cool = 0; k = s.Sect; }      // no saben nadar
+        // no saben nadar
+        if (k < 0 || (W.Sectors[k].Deep && !W.Sectors[s.Sect].Deep))
+        {
+            s.X = ox;
+            s.Y = oy;
+            s.Cool = 0;
+            k = s.Sect;
+        }
         s.Sect = k;
-        W.Range(s.X, s.Y, 100, feet, head, StepZ, out _, out float fz, out _, s); s.Z = fz;
+        W.Range(s.X, s.Y, 100, feet, head, StepZ, out _, out float fz, out _, s);
+        s.Z = fz;
     }
 
     // todos los que disparan pueden fallar, también de cerca
     bool Roll(float d, float b, float div, float lo) => R(256) < Mathf.Max(b - d / div, lo);
+
     // tres de cada cinco proyectiles salen bien dirigidos; los otros, claramente a un lado
     float WildAim(int side) => R(5) < 3 ? R(32) - 16 : (side + R(110)) * (R(2) == 0 ? 1 : -1);
 
     void EnemyRocket(Spr s, float a, float ahead, float up, float speed, int rep, float d)
     {
         float sz = s.Z - up * 16;
-        var j = Spawn(s.X + Cos(a) * ahead, s.Y + Sin(a) * ahead, sz, T.ROCKET, Stat.Proj, rep); if (j == null) return;
-        j.VX = Cos(a) * speed; j.VY = Sin(a) * speed; j.VZ = Mathf.Clamp((Z + 160 * 16 - sz) * speed / Mathf.Max(d, 1), -2000, 2000); j.Ang = a; j.Owner = s;
+        var j = Spawn(s.X + Cos(a) * ahead, s.Y + Sin(a) * ahead, sz, T.ROCKET, Stat.Proj, rep);
+        if (j == null)
+            return;
+        j.VX = Cos(a) * speed;
+        j.VY = Sin(a) * speed;
+        j.VZ = Mathf.Clamp((Z + 160 * 16 - sz) * speed / Mathf.Max(d, 1), -2000, 2000);
+        j.Ang = a;
+        j.Owner = s;
     }
 
     void Attack(Spr s, float d)
@@ -86,97 +169,246 @@ public sealed partial class Game
         sfx.At(eSound[s.Type], s.X, s.Y, s.Z);
         switch (s.Type)
         {
-            case Jailer: if (Roll(d, 160, 28, 16)) HurtPlayer(5 + R(6)); break;
-            case Guard: if (Roll(d, 160, 28, 14)) HurtPlayer(4 + R(4)); break;
-            case Soldier: if (Roll(d, 170, 28, 12)) for (int k = 0; k < 6; k++) if (Roll(d, 180, 22, 36)) HurtPlayer(3 + R(3)); break;
-            case Gunner: if (Roll(d, 105, 33, 9)) HurtPlayer(3 + R(3)); break;
-            case Captain: EnemyRocket(s, ToMe(s) + WildAim(90), 190, 400, 40, 24, d); break;
+            case Jailer:
+                if (Roll(d, 160, 28, 16))
+                    HurtPlayer(5 + R(6));
+                break;
+            case Guard:
+                if (Roll(d, 160, 28, 14))
+                    HurtPlayer(4 + R(4));
+                break;
+            case Soldier:
+                if (Roll(d, 170, 28, 12))
+                    for (int k = 0; k < 6; k++)
+                        if (Roll(d, 180, 22, 36))
+                            HurtPlayer(3 + R(3));
+                break;
+            case Gunner:
+                if (Roll(d, 105, 33, 9))
+                    HurtPlayer(3 + R(3));
+                break;
+            case Captain:
+                EnemyRocket(s, ToMe(s) + WildAim(90), 190, 400, 40, 24, d);
+                break;
             case Lord:
                 if (s.Burst == 8 || s.Burst == 3)
                 {
-                    float off = WildAim(150); sfx.At("ROCKET", s.X, s.Y, s.Z);
-                    for (int k = -1; k <= 1; k++) EnemyRocket(s, ToMe(s) + k * 70 + off, 260, 560, 44, 30, d);
+                    float off = WildAim(150);
+                    sfx.At("ROCKET", s.X, s.Y, s.Z);
+                    for (int k = -1; k <= 1; k++)
+                        EnemyRocket(s, ToMe(s) + k * 70 + off, 260, 560, 44, 30, d);
                 }
-                else if (Roll(d, 145, 33, 18)) HurtPlayer(4 + R(4));
+                else if (Roll(d, 145, 33, 18))
+                    HurtPlayer(4 + R(4));
                 break;
             case Bomber:
-                float w = WildAim(90), a = ToMe(s) + w, sz = s.Z - 400 * 16; const float t = 35;      // vuela unos 35 movimientos
+                // vuela unos 35 movimientos
+                float w = WildAim(90),
+                    a = ToMe(s) + w,
+                    sz = s.Z - 400 * 16;
+                const float t = 35;
                 float v = Mathf.Clamp(d / t + (Mathf.Abs(w) > 20 ? 32 : 0), 8, 90);
-                var j = Spawn(s.X + Cos(a) * 170, s.Y + Sin(a) * 170, sz, T.TNTFLY, Stat.Proj, 20); if (j == null) break;
-                j.VX = Cos(a) * v; j.VY = Sin(a) * v; j.VZ = Mathf.Clamp((Z + Eye - sz - 20 * t * (t + 1)) / t, -1400, 0); j.Timer = 50; j.Owner = s;
+                var j = Spawn(s.X + Cos(a) * 170, s.Y + Sin(a) * 170, sz, T.TNTFLY, Stat.Proj, 20);
+                if (j == null)
+                    break;
+                j.VX = Cos(a) * v;
+                j.VY = Sin(a) * v;
+                j.VZ = Mathf.Clamp((Z + Eye - sz - 20 * t * (t + 1)) / t, -1400, 0);
+                j.Timer = 50;
+                j.Owner = s;
                 break;
         }
     }
 
     void PiranhaTick(Spr s)
     {
-        var k = W.Sectors[s.Sect]; float speed = 7, tz;
-        float lo = Mathf.Max(k.WaterZ, k.Ceil) + 90 * 16, hi = k.Floor - 24 * 16, d = Dist(X - s.X, Y - s.Y);
-        bool prey = Health > 0 && d < 3600 && Here.Depth > 0 && Z + Eye > Here.WaterZ + 640 && W.CanSee(s.X, s.Y, s.Z - 640, X, Y, Mathf.Max(Z, Here.WaterZ + 256));
-        if (s.Timer > 0) s.Timer--;
-        if (s.Burst > 0) { s.Burst--; speed = 16; tz = s.Z; }
+        var k = W.Sectors[s.Sect];
+        float speed = 7,
+            tz;
+        float lo = Mathf.Max(k.WaterZ, k.Ceil) + 90 * 16,
+            hi = k.Floor - 24 * 16,
+            d = Dist(X - s.X, Y - s.Y);
+        bool prey =
+            Health > 0
+            && d < 3600
+            && Here.Depth > 0
+            && Z + Eye > Here.WaterZ + 640
+            && W.CanSee(s.X, s.Y, s.Z - 640, X, Y, Mathf.Max(Z, Here.WaterZ + 256));
+        if (s.Timer > 0)
+            s.Timer--;
+        if (s.Burst > 0)
+        {
+            s.Burst--;
+            speed = 16;
+            tz = s.Z;
+        }
         else if (prey)
         {
-            speed = d < 210 ? 4 : 22; s.Ang += Mathf.Clamp(AngDiff(ToMe(s) - s.Ang), -130, 130); tz = Z + 110 * 16;
+            speed = d < 210 ? 4 : 22;
+            s.Ang += Mathf.Clamp(AngDiff(ToMe(s) - s.Ang), -130, 130);
+            tz = Z + 110 * 16;
             if (d < 230 && Mathf.Abs(s.Z - 480 - (Z + 1280)) < 260 * 16 && s.Timer <= 0)
             {
-                sfx.At("BITE", s.X, s.Y, s.Z); Spawn((X + s.X) / 2, (Y + s.Y) / 2, s.Z, T.BLOOD0, Stat.Effect, 20);
-                HurtPlayer(3 + R(4)); s.Timer = 64; s.Burst = 26; s.Ang += 700 + R(512);
+                sfx.At("BITE", s.X, s.Y, s.Z);
+                Spawn((X + s.X) / 2, (Y + s.Y) / 2, s.Z, T.BLOOD0, Stat.Effect, 20);
+                HurtPlayer(3 + R(4));
+                s.Timer = 64;
+                s.Burst = 26;
+                s.Ang += 700 + R(512);
             }
         }
-        else { tz = s.Z + Sin(Clock * 2 + s.Hp * 300) * 32; if (--s.Cool <= 0) { s.Ang = R(2048); s.Cool = 40 + R(64); } }
+        else
+        {
+            tz = s.Z + Sin(Clock * 2 + s.Hp * 300) * 32;
+            if (--s.Cool <= 0)
+            {
+                s.Ang = R(2048);
+                s.Cool = 40 + R(64);
+            }
+        }
         s.Z = Mathf.Max(Mathf.Min(s.Z + Mathf.Clamp(tz - s.Z, -140, 140), hi), lo);
-        float ox = s.X, oy = s.Y;
-        if (W.Move(ref s.X, ref s.Y, Cos(s.Ang) * speed, Sin(s.Ang) * speed, 64, s.Z, s.Z - 448, 0, s) && !prey) s.Cool = 0;
+        float ox = s.X,
+            oy = s.Y;
+        if (W.Move(ref s.X, ref s.Y, Cos(s.Ang) * speed, Sin(s.Ang) * speed, 64, s.Z, s.Z - 448, 0, s) && !prey)
+            s.Cool = 0;
         int n = W.SectAt(s.X, s.Y);
-        if (n < 0 || !W.Sectors[n].Deep) { s.X = ox; s.Y = oy; s.Ang = R(2048); } else s.Sect = n;                        // del agua no sale
-        s.Pic = EPic(s, s.Timer > 52 ? FFire : prey && d < 700 && (Clock & 32) != 0 ? FAim : (int)(Clock >> 4) & 3);
-        if (Mathf.Repeat(s.Ang - AngleTo(s.X - X, s.Y - Y), 2048) < 1024) s.Cstat &= ~4; else s.Cstat |= 4;               // de perfil, hacia donde nada
+        // del agua no sale
+        if (n < 0 || !W.Sectors[n].Deep)
+        {
+            s.X = ox;
+            s.Y = oy;
+            s.Ang = R(2048);
+        }
+        else
+            s.Sect = n;
+        s.Pic = EPic(
+            s,
+            s.Timer > 52 ? FFire
+                : prey && d < 700 && (Clock & 32) != 0 ? FAim
+                : (int)(Clock >> 4) & 3
+        );
+        // de perfil, hacia donde nada
+        if (Mathf.Repeat(s.Ang - AngleTo(s.X - X, s.Y - Y), 2048) < 1024)
+            s.Cstat &= ~4;
+        else
+            s.Cstat |= 4;
     }
 
     /// <summary>A más de esta distancia no pueden ver al jugador ni se les ve andar: no se mueven.</summary>
     const float Asleep = 11000;
+
     void EnemiesTick()
     {
         foreach (var s in W.Sprites)
         {
-            if (s.Stat != Stat.Enemy) continue;
+            if (s.Stat != Stat.Enemy)
+                continue;
             if (s.State == EDie)
             {
                 var k = W.Sectors[s.Sect];
-                if (s.Type == Piranha) s.Z = Mathf.Max(s.Z - 224, Mathf.Max(k.WaterZ, k.Ceil) + 480);
-                if (++s.Timer < 6) continue;
-                s.Timer = 0; if (s.Pic < EPic(s, FDie + 3)) s.Pic++;
-                if (s.Pic == EPic(s, FDie + 3)) { s.Rep = s.Type == Lord ? 44 : s.Type == Piranha ? 20 : 26; s.Stat = Stat.Corpse; }
+                if (s.Type == Piranha)
+                    s.Z = Mathf.Max(s.Z - 224, Mathf.Max(k.WaterZ, k.Ceil) + 480);
+                if (++s.Timer < 6)
+                    continue;
+                s.Timer = 0;
+                if (s.Pic < EPic(s, FDie + 3))
+                    s.Pic++;
+                if (s.Pic == EPic(s, FDie + 3))
+                {
+                    s.Rep =
+                        s.Type == Lord ? 44
+                        : s.Type == Piranha ? 20
+                        : 26;
+                    s.Stat = Stat.Corpse;
+                }
                 continue;
             }
-            float d = Dist(X - s.X, Y - s.Y); if (d > Asleep) continue;
-            if (s.Type == Piranha) { PiranhaTick(s); continue; }
-            bool sees = Health > 0 && d < (Underwater ? 700 : 9000) && W.CanSee(s.X, s.Y, s.Z - BuildData.Tiles[T.JAILER].H * s.Rep * 4 + 1024, X, Y, Z);
+            float d = Dist(X - s.X, Y - s.Y);
+            if (d > Asleep)
+                continue;
+            if (s.Type == Piranha)
+            {
+                PiranhaTick(s);
+                continue;
+            }
+            bool sees =
+                Health > 0
+                && d < (Underwater ? 700 : 9000)
+                && W.CanSee(s.X, s.Y, s.Z - BuildData.Tiles[T.JAILER].H * s.Rep * 4 + 1024, X, Y, Z);
             switch (s.State)
             {
-                case EPain: if (--s.Timer <= 0) { s.State = EAim; s.Timer = aim[s.Type] * 3 / 4; s.Pic = EPic(s, FAim); } break;
+                case EPain:
+                    if (--s.Timer <= 0)
+                    {
+                        s.State = EAim;
+                        s.Timer = aim[s.Type] * 3 / 4;
+                        s.Pic = EPic(s, FAim);
+                    }
+                    break;
                 case EAim:
                     s.Ang = ToMe(s);
-                    if (!sees) { s.State = EWander; s.Cool = 20; break; }
-                    if (--s.Timer > 0) break;
-                    s.State = EFire; s.Timer = 6; s.Pic = EPic(s, FFire); s.Burst = s.Type == Gunner ? 5 : s.Type == Lord ? 8 : 0;
-                    if (s.Type == Lord && !BossAwake) { BossAwake = true; sfx.At("JALERT", s.X, s.Y, s.Z); }
+                    if (!sees)
+                    {
+                        s.State = EWander;
+                        s.Cool = 20;
+                        break;
+                    }
+                    if (--s.Timer > 0)
+                        break;
+                    s.State = EFire;
+                    s.Timer = 6;
+                    s.Pic = EPic(s, FFire);
+                    s.Burst =
+                        s.Type == Gunner ? 5
+                        : s.Type == Lord ? 8
+                        : 0;
+                    if (s.Type == Lord && !BossAwake)
+                    {
+                        BossAwake = true;
+                        sfx.At("JALERT", s.X, s.Y, s.Z);
+                    }
                     Attack(s, d);
                     break;
                 case EFire:
                     if (s.Burst > 0 && (s.Timer & 1) == 0 && sees)
                     {
-                        s.Ang = ToMe(s); s.Pic = EPic(s, (s.Burst & 1) != 0 ? FFire : FAim);
-                        if (s.Timer <= 2) { s.Burst--; s.Timer = 6; Attack(s, d); }
+                        s.Ang = ToMe(s);
+                        s.Pic = EPic(s, (s.Burst & 1) != 0 ? FFire : FAim);
+                        if (s.Timer <= 2)
+                        {
+                            s.Burst--;
+                            s.Timer = 6;
+                            Attack(s, d);
+                        }
                     }
-                    if (--s.Timer <= 0) { s.State = EWander; s.Pic = EPic(s, 0); s.Cool = 30 + R(32); s.Timer = 50 + R(64); }
+                    if (--s.Timer <= 0)
+                    {
+                        s.State = EWander;
+                        s.Pic = EPic(s, 0);
+                        s.Cool = 30 + R(32);
+                        s.Timer = 50 + R(64);
+                    }
                     break;
                 default:
-                    if (s.Timer > 0) s.Timer--;
-                    if (sees && s.Timer <= 0) { s.State = EAim; s.Timer = aim[s.Type]; s.Pic = EPic(s, FAim); s.Ang = ToMe(s); if (R(4) == 0) sfx.At("JALERT", s.X, s.Y, s.Z); break; }
-                    if (--s.Cool <= 0) { s.Ang = sees && R(2) == 0 ? ToMe(s) + R(512) - 256 : R(2048); s.Cool = 40 + R(64); }
-                    MoveEnemy(s, 10); s.Pic = EPic(s, (int)(Clock >> 3) & 3);
+                    if (s.Timer > 0)
+                        s.Timer--;
+                    if (sees && s.Timer <= 0)
+                    {
+                        s.State = EAim;
+                        s.Timer = aim[s.Type];
+                        s.Pic = EPic(s, FAim);
+                        s.Ang = ToMe(s);
+                        if (R(4) == 0)
+                            sfx.At("JALERT", s.X, s.Y, s.Z);
+                        break;
+                    }
+                    if (--s.Cool <= 0)
+                    {
+                        s.Ang = sees && R(2) == 0 ? ToMe(s) + R(512) - 256 : R(2048);
+                        s.Cool = 40 + R(64);
+                    }
+                    MoveEnemy(s, 10);
+                    s.Pic = EPic(s, (int)(Clock >> 3) & 3);
                     break;
             }
         }

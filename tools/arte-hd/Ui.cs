@@ -81,21 +81,27 @@ public static class Ui
         var g = Glyphs[ch];
         var img = new Img(7, 9, false);
         for (int pass = 0; pass < 2; pass++)
-            for (int y = 0; y < 7; y++)
-                for (int x = 0; x < 5; x++)
-                {
-                    if (g[y][x] != '#') continue;
-                    if (pass == 0)
-                    {   // sombra/borde: abajo a la derecha
-                        img.Set(x + 1, y + 1, 12, 8, 4); img.Set(x + 2, y + 2, 12, 8, 4); img.Set(x + 2, y + 1, 12, 8, 4); img.Set(x + 1, y + 2, 12, 8, 4);
-                    }
-                    else
-                    {
-                        double t = y / 6.0;
-                        if (white) img.Set(x + 1, y + 1, 250 - 70 * t, 246 - 70 * t, 236 - 70 * t);
-                        else img.Set(x + 1, y + 1, 255 - 40 * t, 236 - 110 * t, 140 - 110 * t);
-                    }
-                }
+        for (int y = 0; y < 7; y++)
+        for (int x = 0; x < 5; x++)
+        {
+            if (g[y][x] != '#')
+                continue;
+            if (pass == 0)
+            { // sombra/borde: abajo a la derecha
+                img.Set(x + 1, y + 1, 12, 8, 4);
+                img.Set(x + 2, y + 2, 12, 8, 4);
+                img.Set(x + 2, y + 1, 12, 8, 4);
+                img.Set(x + 1, y + 2, 12, 8, 4);
+            }
+            else
+            {
+                double t = y / 6.0;
+                if (white)
+                    img.Set(x + 1, y + 1, 250 - 70 * t, 246 - 70 * t, 236 - 70 * t);
+                else
+                    img.Set(x + 1, y + 1, 255 - 40 * t, 236 - 110 * t, 140 - 110 * t);
+            }
+        }
         return img;
     }
 
@@ -108,28 +114,43 @@ public static class Ui
     {
         var bar = new Img(320, 32);
         var stone = Textures.Ashlar(901, (120, 116, 108), 16, 30, 60, 0.4);
-        for (int y = 0; y < 32; y++) for (int x = 0; x < 320; x++) { var c = stone.Get(x % 128, y % 128); bar.Set(x, y, c.r * 0.8, c.g * 0.8, c.b * 0.8); }
-        for (int x = 0; x < 320; x++) { bar.Set(x, 0, 200, 190, 170); bar.Set(x, 1, 150, 140, 125); bar.Shade(x, 31, 0.4); }
+        for (int y = 0; y < 32; y++)
+        for (int x = 0; x < 320; x++)
+        {
+            var c = stone.Get(x % 128, y % 128);
+            bar.Set(x, y, c.r * 0.8, c.g * 0.8, c.b * 0.8);
+        }
+        for (int x = 0; x < 320; x++)
+        {
+            bar.Set(x, 0, 200, 190, 170);
+            bar.Set(x, 1, 150, 140, 125);
+            bar.Shade(x, 31, 0.4);
+        }
         void Panel(int x0, int x1)
         {
             for (int y = 5; y <= 26; y++)
-                for (int x = x0; x <= x1; x++)
-                {
-                    bar.Set(x, y, 22, 18, 16);
-                    if (y == 5 || x == x0) bar.Set(x, y, 8, 6, 5);
-                    if (y == 26 || x == x1) bar.Set(x, y, 170, 160, 140);
-                }
+            for (int x = x0; x <= x1; x++)
+            {
+                bar.Set(x, y, 22, 18, 16);
+                if (y == 5 || x == x0)
+                    bar.Set(x, y, 8, 6, 5);
+                if (y == 26 || x == x1)
+                    bar.Set(x, y, 170, 160, 140);
+            }
         }
-        Panel(4, 70);      // vida
-        Panel(76, 160);    // piezas
-        Panel(166, 236);   // virotes
-        Panel(242, 315);   // puntos
+        Panel(4, 70); // vida
+        Panel(76, 160); // piezas
+        Panel(166, 236); // virotes
+        Panel(242, 315); // puntos
         // corazón (vida)
-        bar.Ellipse(13, 13, 4, 4, (a, b) => (220, 30, 30)); bar.Ellipse(19, 13, 4, 4, (a, b) => (220, 30, 30));
+        bar.Ellipse(13, 13, 4, 4, (a, b) => (220, 30, 30));
+        bar.Ellipse(19, 13, 4, 4, (a, b) => (220, 30, 30));
         bar.Poly(new (double, double)[] { (9, 14), (23, 14), (16, 23) }, (x, y) => (200, 24, 24));
         bar.Ellipse(12, 12, 1.5, 1.5, (a, b) => (255, 190, 190));
         // virote (munición)
-        bar.Line(172, 21, 190, 11, 150, 104, 60, 2); bar.Line(188, 12, 192, 10, 200, 200, 210, 2); bar.Rect(171, 19, 174, 22, 200, 40, 30);
+        bar.Line(172, 21, 190, 11, 150, 104, 60, 2);
+        bar.Line(188, 12, 192, 10, 200, 200, 210, 2);
+        bar.Rect(171, 19, 174, 22, 200, 40, 30);
         return bar;
     }
 
@@ -138,38 +159,44 @@ public static class Ui
     {
         var img = new Img(320, 200);
         for (int y = 0; y < 200; y++)
-            for (int x = 0; x < 320; x++)
-            {
-                double t = y / 200.0;
-                img.Set(x, y, 8 + 30 * t, 10 + 22 * t, 30 + 40 * t);
-                if (Noise.Rand(x, y, 3) > 0.997 && y < 120) img.Set(x, y, 220, 220, 240);
-            }
+        for (int x = 0; x < 320; x++)
+        {
+            double t = y / 200.0;
+            img.Set(x, y, 8 + 30 * t, 10 + 22 * t, 30 + 40 * t);
+            if (Noise.Rand(x, y, 3) > 0.997 && y < 120)
+                img.Set(x, y, 220, 220, 240);
+        }
         img.Ellipse(250, 40, 16, 16, (dx, dy) => (236 - dx * 10, 232 - dx * 10, 200));
-        img.Ellipse(256, 36, 14, 14, (dx, dy) => (16, 16, 40));   // creciente
+        img.Ellipse(256, 36, 14, 14, (dx, dy) => (16, 16, 40)); // creciente
         // colinas
         for (int x = 0; x < 320; x++)
         {
             int h = 168 + (int)(10 * Math.Sin(x * 0.02) + 6 * Math.Sin(x * 0.05 + 1));
-            for (int y = h; y < 200; y++) img.Set(x, y, 10, 14, 10);
+            for (int y = h; y < 200; y++)
+                img.Set(x, y, 10, 14, 10);
         }
         // castillo: muralla con almenas, torres y torre del homenaje
         (double, double, double) sil = (4, 4, 8);
         void Block(int x0, int y0, int x1, int y1, int merlon = 6)
         {
             img.Rect(x0, y0, x1, y1, sil.Item1, sil.Item2, sil.Item3);
-            for (int x = x0; x <= x1 - merlon / 2; x += merlon * 2 / 1) img.Rect(x, y0 - merlon / 2 - 2, Math.Min(x1, x + merlon - 2), y0 - 1, sil.Item1, sil.Item2, sil.Item3);
+            for (int x = x0; x <= x1 - merlon / 2; x += merlon * 2 / 1)
+                img.Rect(x, y0 - merlon / 2 - 2, Math.Min(x1, x + merlon - 2), y0 - 1, sil.Item1, sil.Item2, sil.Item3);
         }
         Block(40, 130, 280, 175);
-        Block(30, 100, 62, 175); Block(258, 100, 290, 175);
+        Block(30, 100, 62, 175);
+        Block(258, 100, 290, 175);
         Block(120, 80, 200, 175);
         Block(145, 50, 175, 80);
         img.Poly(new (double, double)[] { (143, 50), (177, 50), (160, 26) }, (x, y) => sil);
         img.Poly(new (double, double)[] { (28, 100), (64, 100), (46, 78) }, (x, y) => sil);
         img.Poly(new (double, double)[] { (256, 100), (292, 100), (274, 78) }, (x, y) => sil);
         // ventanas
-        foreach (var (wx, wy) in new[] { (154, 60), (164, 60), (135, 100), (185, 100), (44, 115), (272, 115), (160, 120), (90, 145), (230, 145) })
+        foreach (
+            var (wx, wy) in new[] { (154, 60), (164, 60), (135, 100), (185, 100), (44, 115), (272, 115), (160, 120), (90, 145), (230, 145) }
+        )
             img.Rect(wx, wy, wx + 3, wy + 6, 255, 190, 70);
-        img.Rect(150, 150, 170, 175, 30, 18, 10);   // portón
+        img.Rect(150, 150, 170, 175, 30, 18, 10); // portón
         return img;
     }
 }

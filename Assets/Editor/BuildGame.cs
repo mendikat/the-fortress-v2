@@ -11,8 +11,12 @@ public static class BuildGame
     [MenuItem("Fortress/Preparar proyecto")]
     public static void Setup()
     {
-        PlayerSettings.productName = "The Fortress"; PlayerSettings.companyName = "Fortress"; PlayerSettings.colorSpace = ColorSpace.Gamma;
-        PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.runInBackground = true; PlayerSettings.resizableWindow = true;
+        PlayerSettings.productName = "The Fortress";
+        PlayerSettings.companyName = "Fortress";
+        PlayerSettings.colorSpace = ColorSpace.Gamma;
+        PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+        PlayerSettings.runInBackground = true;
+        PlayerSettings.resizableWindow = true;
         if (!File.Exists(Scene))
         {
             var s = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -27,10 +31,13 @@ public static class BuildGame
     public static void Windows()
     {
         // en la línea de órdenes, -salida fichero.exe compila en otro sitio (p. ej. con el juego abierto)
-        var a = System.Environment.GetCommandLineArgs(); int k = System.Array.IndexOf(a, "-salida"); string exe = k >= 0 && k + 1 < a.Length ? a[k + 1] : "Build/Fortress.exe";
+        var a = System.Environment.GetCommandLineArgs();
+        int k = System.Array.IndexOf(a, "-salida");
+        string exe = k >= 0 && k + 1 < a.Length ? a[k + 1] : "Build/Fortress.exe";
         Setup();
         var r = BuildPipeline.BuildPlayer(new[] { Scene }, exe, BuildTarget.StandaloneWindows64, BuildOptions.None);
         Debug.Log($"COMPILACIÓN: {r.summary.result}, {r.summary.totalErrors} errores, {r.summary.totalSize / 1048576} MB");
-        if (Application.isBatchMode && r.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
+        if (Application.isBatchMode && r.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+            EditorApplication.Exit(1);
     }
 }

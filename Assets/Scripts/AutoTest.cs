@@ -5,449 +5,1330 @@ using System.IO;
 using UnityEngine;
 
 /// <summary>Prueba automática: Fortress.exe -prueba carpeta. Juega trozos del nivel 1 y guarda capturas y un informe.
-/// Con -solo capturas rehace las imágenes de docs/capturas, cada una con un arma. Con -solo menus, -solo juego o -solo niveles hace solo esa parte (así pueden ir varias a la vez).
-/// Con -solo efectos fotografía paso a paso una explosión y el tesla. Con -solo tormenta, los relámpagos y la niebla de los niveles al raso. Con -solo ritmo mide los milisegundos por fotograma de cada nivel.</summary>
+/// Con -solo capturas rehace las imágenes de docs/capturas, cada una con un arma. Con -solo menus, -solo juego o -solo niveles
+/// hace solo esa parte (así pueden ir varias a la vez).
+/// Con -solo efectos fotografía paso a paso una explosión y el tesla. Con -solo tormenta, los relámpagos y la niebla de los
+/// niveles al raso. Con -solo ritmo mide los milisegundos por fotograma de cada nivel.</summary>
 public sealed class AutoTest : MonoBehaviour
 {
-    Game g; string dir; StreamWriter log; int shots;
+    Game g;
+    string dir;
+    StreamWriter log;
+    int shots;
 
-    void Awake()                                // con las opciones de fábrica y sin tocar las del jugador ni sus partidas
+    void Awake() // con las opciones de fábrica y sin tocar las del jugador ni sus partidas
     {
-        Options.Persist = false; Options.Effects = Options.Music = Options.MaxVol; Options.Sens = Options.DefSens; Options.Classic = false; Options.Records.Clear();
+        Options.Persist = false;
+        Options.Effects = Options.Music = Options.MaxVol;
+        Options.Sens = Options.DefSens;
+        Options.Classic = false;
+        Options.Records.Clear();
     }
 
-    void Log(string s) { log.WriteLine(s); log.Flush(); }
+    void Log(string s)
+    {
+        log.WriteLine(s);
+        log.Flush();
+    }
+
     void Check(string what, bool ok, string extra = "") => Log((ok ? "BIEN  " : "MAL   ") + what + (extra == "" ? "" : ": " + extra));
 
     IEnumerator Shot(string name)
     {
-        yield return null; yield return new WaitForEndOfFrame();
-        ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"{++shots:00}-{name}.png")); yield return null; yield return null;
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"{++shots:00}-{name}.png"));
+        yield return null;
+        yield return null;
     }
-    static IEnumerator Ticks(int n) { yield return new WaitForSeconds(n / (float)Game.Tps); }
+
+    static IEnumerator Ticks(int n)
+    {
+        yield return new WaitForSeconds(n / (float)Game.Tps);
+    }
 
     void Go(float x, float y, float ang, float pitch = 0)
     {
-        g.X = x; g.Y = y; g.Ang = ang; g.Pitch = pitch; g.Sect = g.W.SectAt(x, y); g.Eye = 448 * 16; g.Z = g.Here.Floor - g.Eye; g.Health = 100; g.K = default;
+        g.X = x;
+        g.Y = y;
+        g.Ang = ang;
+        g.Pitch = pitch;
+        g.Sect = g.W.SectAt(x, y);
+        g.Eye = 448 * 16;
+        g.Z = g.Here.Floor - g.Eye;
+        g.Health = 100;
+        g.K = default;
     }
+
     static float Face(float dx, float dy) => Mathf.Repeat(Mathf.Atan2(dy, dx) * 1024 / Mathf.PI, 2048);
 
-    bool Near(Spr s, float dist, out float x, out float y)      // un sitio despejado desde el que se ve s
+    bool Near(Spr s, float dist, out float x, out float y) // un sitio despejado desde el que se ve s
     {
         for (float d = dist; d > 200; d -= 60)
-            for (int k = 0; k < 16; k++)
-            {
-                x = s.X + Mathf.Cos(k * Mathf.PI / 8) * d; y = s.Y + Mathf.Sin(k * Mathf.PI / 8) * d; int n = g.W.SectAt(x, y);
-                if (n >= 0 && !g.W.Sectors[n].Deep && g.W.Sectors[n].Lotag == 0 && Mathf.Abs(g.W.Sectors[n].Floor - s.Z) < 96 * 16 && g.W.CanSee(x, y, g.W.Sectors[n].Floor - 7000, s.X, s.Y, s.Z - 4000)) return true;
-            }
-        x = y = 0; return false;
+        for (int k = 0; k < 16; k++)
+        {
+            x = s.X + Mathf.Cos(k * Mathf.PI / 8) * d;
+            y = s.Y + Mathf.Sin(k * Mathf.PI / 8) * d;
+            int n = g.W.SectAt(x, y);
+            if (
+                n >= 0
+                && !g.W.Sectors[n].Deep
+                && g.W.Sectors[n].Lotag == 0
+                && Mathf.Abs(g.W.Sectors[n].Floor - s.Z) < 96 * 16
+                && g.W.CanSee(x, y, g.W.Sectors[n].Floor - 7000, s.X, s.Y, s.Z - 4000)
+            )
+                return true;
+        }
+        x = y = 0;
+        return false;
     }
 
     /// <summary>A un sitio al raso, el más despejado; zone: de esa zona del nivel, si la hay (0, cualquiera).</summary>
     void Outside(int zone = 0)
     {
-        Spr best = null; float most = 0; var w = g.W; foreach (var s in w.Sprites) { if (s.Stat != Stat.Pickup || !w.Sectors[s.Sect].Sky || zone > 0 && w.Sectors[s.Sect].Hitag != zone) continue; float free = 0; for (int k = 0; k < 16; k++) free += Mathf.Min(w.Ray(s.X, s.Y, s.Z - 7000, Mathf.Cos(k * Mathf.PI / 8), Mathf.Sin(k * Mathf.PI / 8), 0, 8000, false).Dist, 8000); if (free > most) { most = free; best = s; } }
-        if (best != null) Go(best.X, best.Y, 0);
+        Spr best = null;
+        float most = 0;
+        var w = g.W;
+        foreach (var s in w.Sprites)
+        {
+            if (s.Stat != Stat.Pickup || !w.Sectors[s.Sect].Sky || zone > 0 && w.Sectors[s.Sect].Hitag != zone)
+                continue;
+            float free = 0;
+            for (int k = 0; k < 16; k++)
+                free += Mathf.Min(
+                    w.Ray(s.X, s.Y, s.Z - 7000, Mathf.Cos(k * Mathf.PI / 8), Mathf.Sin(k * Mathf.PI / 8), 0, 8000, false).Dist,
+                    8000
+                );
+            if (free > most)
+            {
+                most = free;
+                best = s;
+            }
+        }
+        if (best != null)
+            Go(best.X, best.Y, 0);
     }
 
     /// <summary>Al sitio de esa zona del nivel con mejor vista: despejada y con cosas que enseñar.</summary>
     void Scenic(int zone)
     {
-        var w = g.W; var rng = new System.Random(7); var cells = new List<int>(); float most = -1, bx = g.X, by = g.Y, ba = g.Ang; const int N = 64;
-        for (int i = 0; i < w.W * w.H; i++) { int k = w.CellSect(i % w.W, i / w.W); if (k >= 0 && w.Sectors[k].Hitag == zone && !w.Sectors[k].Moves && w.Sectors[k].Depth == 0 && w.Sectors[k].Lotag == 0) cells.Add(i); }
-        var floors = cells.ConvertAll(i => w.Sectors[w.CellSect(i % w.W, i / w.W)].Floor); floors.Sort(); float low = floors.Count > 0 ? floors[floors.Count / 2] + 100 * 16 : 0;       // ni en un foso ni en un hoyo
+        var w = g.W;
+        var rng = new System.Random(7);
+        var cells = new List<int>();
+        float most = -1,
+            bx = g.X,
+            by = g.Y,
+            ba = g.Ang;
+        const int N = 64;
+        for (int i = 0; i < w.W * w.H; i++)
+        {
+            int k = w.CellSect(i % w.W, i / w.W);
+            if (k >= 0 && w.Sectors[k].Hitag == zone && !w.Sectors[k].Moves && w.Sectors[k].Depth == 0 && w.Sectors[k].Lotag == 0)
+                cells.Add(i);
+        }
+        // ni en un foso ni en un hoyo
+        var floors = cells.ConvertAll(i => w.Sectors[w.CellSect(i % w.W, i / w.W)].Floor);
+        floors.Sort();
+        float low = floors.Count > 0 ? floors[floors.Count / 2] + 100 * 16 : 0;
         for (int n = 0; n < 240 && cells.Count > 0; n++)
         {
-            int c = cells[rng.Next(cells.Count)]; float x = (c % w.W + .5f) * 256, y = (c / w.W + .5f) * 256, z = w.Sectors[w.SectAt(x, y)].Floor - 448 * 16; if (!Clear(x, y) || z + 448 * 16 > low || w.Sprites.Exists(s => s.Stat == Stat.Enemy && Dist(s.X - x, s.Y - y) < 700)) continue;
-            var far = new float[N]; for (int k = 0; k < N; k++) far[k] = w.Ray(x, y, z, Mathf.Cos(k * 2 * Mathf.PI / N), Mathf.Sin(k * 2 * Mathf.PI / N), 0, 7000, false).Dist;
-            var seen = w.Sprites.FindAll(s => !s.Dead && Dist(s.X - x, s.Y - y) is > 500 and < 4000 && w.CanSee(x, y, z, s.X, s.Y, s.Z - 2000));
+            int c = cells[rng.Next(cells.Count)];
+            float x = (c % w.W + .5f) * 256,
+                y = (c / w.W + .5f) * 256,
+                z = w.Sectors[w.SectAt(x, y)].Floor - 448 * 16;
+            if (!Clear(x, y) || z + 448 * 16 > low || w.Sprites.Exists(s => s.Stat == Stat.Enemy && Dist(s.X - x, s.Y - y) < 700))
+                continue;
+            var far = new float[N];
+            for (int k = 0; k < N; k++)
+                far[k] = w.Ray(x, y, z, Mathf.Cos(k * 2 * Mathf.PI / N), Mathf.Sin(k * 2 * Mathf.PI / N), 0, 7000, false).Dist;
+            var seen = w.Sprites.FindAll(s =>
+                !s.Dead && Dist(s.X - x, s.Y - y) is > 500 and < 4000 && w.CanSee(x, y, z, s.X, s.Y, s.Z - 2000)
+            );
             for (int k = 0; k < N; k += 2)
             {
-                float v = 0, near = 9999; for (int d = -6; d <= 6; d++) { float r = far[(k + d + N) % N]; v += Mathf.Min(r, 5000) / 13; near = Mathf.Min(near, r); }
+                float v = 0,
+                    near = 9999;
+                for (int d = -6; d <= 6; d++)
+                {
+                    float r = far[(k + d + N) % N];
+                    v += Mathf.Min(r, 5000) / 13;
+                    near = Mathf.Min(near, r);
+                }
                 int things = seen.FindAll(s => Mathf.Abs(Mathf.DeltaAngle(k * 360f / N, Face(s.X - x, s.Y - y) * 360 / 2048)) < 32).Count;
-                v += Mathf.Min(things, 12) * 250 + Mathf.Min(near, 900); if (v > most) { most = v; bx = x; by = y; ba = k * 2048f / N; }
+                v += Mathf.Min(things, 12) * 250 + Mathf.Min(near, 900);
+                if (v > most)
+                {
+                    most = v;
+                    bx = x;
+                    by = y;
+                    ba = k * 2048f / N;
+                }
             }
         }
         Go(bx, by, ba);
     }
+
     static float Dist(float x, float y) => Mathf.Sqrt(x * x + y * y);
 
     /// <summary>Anda y dispara contra cada mueble desde los cuatro lados: ni se entra en su caja ni la cruza un disparo.</summary>
     void Boxes(int level)
     {
-        int all = 0, bad = 0, sides = 0; string which = "";
+        int all = 0,
+            bad = 0,
+            sides = 0;
+        string which = "";
         foreach (var s in g.W.Sprites)
         {
-            if (s.Stat != Stat.Decor && s.Stat != Stat.Chest || World.BoxOf(s.Pic).w == 0) continue;
+            if (s.Stat != Stat.Decor && s.Stat != Stat.Chest || World.BoxOf(s.Pic).w == 0)
+                continue;
             all++;
             foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
             {
-                float b = dx != 0 ? s.BoxX : s.BoxY, d = b + 140, x = s.X - dx * d, y = s.Y - dy * d, feet = s.Z, z = s.Z - s.Height / 2; int k = g.W.SectAt(x, y);
-                if (k < 0 || g.W.Sectors[k].Floor != g.W.Sectors[s.Sect].Floor || !g.W.CanSee(x, y, z, s.X, s.Y, z)) continue;       // ese lado da a una pared
-                sides++; float x0 = x, y0 = y; g.W.Move(ref x, ref y, dx * d, dy * d, Game.Half, feet, feet - 240 * 16, 96 * 16);
-                bool stop = Mathf.Max(Mathf.Abs(x - s.X), Mathf.Abs(y - s.Y)) > b + World.Slim - 10, shot = g.W.Ray(x0, y0, z, dx, dy, 0, 2000, true).Dist < 160;
-                if (!stop || !shot) { bad++; which += $" {s.Pic}{(stop ? "" : " se atraviesa")}{(shot ? "" : " no para el disparo")}"; }
+                float b = dx != 0 ? s.BoxX : s.BoxY,
+                    d = b + 140,
+                    x = s.X - dx * d,
+                    y = s.Y - dy * d,
+                    feet = s.Z,
+                    z = s.Z - s.Height / 2;
+                int k = g.W.SectAt(x, y);
+                if (k < 0 || g.W.Sectors[k].Floor != g.W.Sectors[s.Sect].Floor || !g.W.CanSee(x, y, z, s.X, s.Y, z))
+                    continue; // ese lado da a una pared
+                sides++;
+                float x0 = x,
+                    y0 = y;
+                g.W.Move(ref x, ref y, dx * d, dy * d, Game.Half, feet, feet - 240 * 16, 96 * 16);
+                bool stop = Mathf.Max(Mathf.Abs(x - s.X), Mathf.Abs(y - s.Y)) > b + World.Slim - 10,
+                    shot = g.W.Ray(x0, y0, z, dx, dy, 0, 2000, true).Dist < 160;
+                if (!stop || !shot)
+                {
+                    bad++;
+                    which += $" {s.Pic}{(stop ? "" : " se atraviesa")}{(shot ? "" : " no para el disparo")}";
+                }
             }
         }
         Check($"nivel {level + 1}: cajas de los objetos", bad == 0 && sides > 0, $"{all} objetos, {sides} lados probados{which}");
     }
 
-    /// <summary>Hasta dónde se llega andando o saltando escalones, probando cada 32 unidades y sin saltar por encima de los muebles.</summary>
+    /// <summary>
+    /// Hasta dónde se llega andando o saltando escalones, probando cada 32 unidades y sin saltar por encima de los muebles.
+    /// </summary>
     HashSet<int> Flood()
     {
-        const int G = 32, N = World.Cell / G; var w = g.W; int wide = w.W * N; var seen = new HashSet<int>(); var q = new Queue<int>();
-        int first = (int)(w.StartY / G) * wide + (int)(w.StartX / G); q.Enqueue(first); seen.Add(first);
+        const int G = 32,
+            N = World.Cell / G;
+        var w = g.W;
+        int wide = w.W * N;
+        var seen = new HashSet<int>();
+        var q = new Queue<int>();
+        int first = (int)(w.StartY / G) * wide + (int)(w.StartX / G);
+        q.Enqueue(first);
+        seen.Add(first);
         while (q.Count > 0)
         {
-            int c = q.Dequeue(); float x0 = (c % wide + .5f) * G, y0 = (c / wide + .5f) * G; int k = w.SectAt(x0, y0); var s = w.Sectors[k];
+            int c = q.Dequeue();
+            float x0 = (c % wide + .5f) * G,
+                y0 = (c / wide + .5f) * G;
+            int k = w.SectAt(x0, y0);
+            var s = w.Sectors[k];
             for (int i = 0; i < 4; i++)
             {
-                int dx = i == 0 ? 1 : i == 1 ? -1 : 0, dy = i == 2 ? 1 : i == 3 ? -1 : 0, id = c + dy * wide + dx; if (seen.Contains(id)) continue;
-                int n = w.SectAt(x0 + dx * G, y0 + dy * G); if (n < 0) continue;
-                for (int f = 0; f < 3; f++)              // andando; de un salto; en el agua, desde la superficie
+                int dx = i == 0 ? 1
+                    : i == 1 ? -1
+                    : 0,
+                    dy = i == 2 ? 1
+                    : i == 3 ? -1
+                    : 0,
+                    id = c + dy * wide + dx;
+                if (seen.Contains(id))
+                    continue;
+                int n = w.SectAt(x0 + dx * G, y0 + dy * G);
+                if (n < 0)
+                    continue;
+                for (int f = 0; f < 3; f++) // andando; de un salto; en el agua, desde la superficie
                 {
-                    if (f == 2 && !s.Deep) break; if (f == 1 && !s.Deep && w.Sectors[n].Floor == s.Floor && s.Lotag != 0) continue;
-                    float x = x0, y = y0, feet = f == 2 ? s.WaterZ + 184 * 16 : s.Floor;
-                    if (w.Move(ref x, ref y, dx * G, dy * G, Game.Half, feet, feet - 240 * 16, (f == 0 ? 96 : 200) * 16)) continue;
-                    if (f == 1 && w.Sectors[n].Floor == s.Floor && !Clear(x, y)) continue;      // un mueble bajo no cuenta como paso
-                    seen.Add(id); q.Enqueue(id); break;
+                    if (f == 2 && !s.Deep)
+                        break;
+                    if (f == 1 && !s.Deep && w.Sectors[n].Floor == s.Floor && s.Lotag != 0)
+                        continue;
+                    float x = x0,
+                        y = y0,
+                        feet = f == 2 ? s.WaterZ + 184 * 16 : s.Floor;
+                    if (w.Move(ref x, ref y, dx * G, dy * G, Game.Half, feet, feet - 240 * 16, (f == 0 ? 96 : 200) * 16))
+                        continue;
+                    if (f == 1 && w.Sectors[n].Floor == s.Floor && !Clear(x, y))
+                        continue; // un mueble bajo no cuenta como paso
+                    seen.Add(id);
+                    q.Enqueue(id);
+                    break;
                 }
             }
         }
         return seen;
     }
-    bool Clear(float x, float y) => !g.W.Sprites.Exists(s => (s.Cstat & 1) != 0 && !s.Dead && Mathf.Abs(x - s.X) < World.Slim + s.BoxX && Mathf.Abs(y - s.Y) < World.Slim + s.BoxY);
+
+    bool Clear(float x, float y) =>
+        !g.W.Sprites.Exists(s =>
+            (s.Cstat & 1) != 0 && !s.Dead && Mathf.Abs(x - s.X) < World.Slim + s.BoxX && Mathf.Abs(y - s.Y) < World.Slim + s.BoxY
+        );
 
     /// <summary>¿Hay algún sitio en el que se cabría pero al que los muebles no dejan llegar?</summary>
     void Gaps(int level)
     {
-        const int G = 32; var w = g.W; int wide = w.W * World.Cell / G; var with = Flood(); var solid = w.Sprites.FindAll(s => (s.Cstat & 1) != 0); foreach (var s in solid) s.Cstat &= ~1;
-        var free = Flood(); foreach (var s in solid) s.Cstat |= 1;
-        var lost = new HashSet<int>(); foreach (int c in free) if (!with.Contains(c) && Clear((c % wide + .5f) * G, (c / wide + .5f) * G)) lost.Add(c);
-        int groups = 0, big = 0; string where = "";
-        bool Near2(HashSet<int> set, Spr s) { foreach (int c in set) if (Mathf.Abs((c % wide + .5f) * G - s.X) < s.BoxX + 80 && Mathf.Abs((c / wide + .5f) * G - s.Y) < s.BoxY + 80) return true; return false; }
-        if (lost.Count > 500) foreach (var s in solid) if (Near2(with, s) && Near2(lost, s)) where += $" ({s.Pic} tapa en {s.X / 256:0.0},{s.Y / 256:0.0} caja {s.BoxX:0}x{s.BoxY:0})";
+        const int G = 32;
+        var w = g.W;
+        int wide = w.W * World.Cell / G;
+        var with = Flood();
+        var solid = w.Sprites.FindAll(s => (s.Cstat & 1) != 0);
+        foreach (var s in solid)
+            s.Cstat &= ~1;
+        var free = Flood();
+        foreach (var s in solid)
+            s.Cstat |= 1;
+        var lost = new HashSet<int>();
+        foreach (int c in free)
+            if (!with.Contains(c) && Clear((c % wide + .5f) * G, (c / wide + .5f) * G))
+                lost.Add(c);
+        int groups = 0,
+            big = 0;
+        string where = "";
+        bool Near2(HashSet<int> set, Spr s)
+        {
+            foreach (int c in set)
+                if (Mathf.Abs((c % wide + .5f) * G - s.X) < s.BoxX + 80 && Mathf.Abs((c / wide + .5f) * G - s.Y) < s.BoxY + 80)
+                    return true;
+            return false;
+        }
+        if (lost.Count > 500)
+            foreach (var s in solid)
+                if (Near2(with, s) && Near2(lost, s))
+                    where += $" ({s.Pic} tapa en {s.X / 256:0.0},{s.Y / 256:0.0} caja {s.BoxX:0}x{s.BoxY:0})";
         while (lost.Count > 0)
         {
-            var q = new Queue<int>(); foreach (int c in lost) { q.Enqueue(c); break; } int n = 0; long sx = 0, sy = 0; lost.Remove(q.Peek());
-            while (q.Count > 0) { int c = q.Dequeue(); n++; sx += c % wide; sy += c / wide; foreach (int d in new[] { 1, -1, wide, -wide }) if (lost.Remove(c + d)) q.Enqueue(c + d); }
-            groups++; if (n >= 8) big++; float x = (sx / (float)n + .5f) * G, y = (sy / (float)n + .5f) * G; string by = ""; foreach (var s in solid) if (Mathf.Abs(s.X - x) < 420 && Mathf.Abs(s.Y - y) < 420) by += " " + s.Pic;
+            var q = new Queue<int>();
+            foreach (int c in lost)
+            {
+                q.Enqueue(c);
+                break;
+            }
+            int n = 0;
+            long sx = 0,
+                sy = 0;
+            lost.Remove(q.Peek());
+            while (q.Count > 0)
+            {
+                int c = q.Dequeue();
+                n++;
+                sx += c % wide;
+                sy += c / wide;
+                foreach (int d in new[] { 1, -1, wide, -wide })
+                    if (lost.Remove(c + d))
+                        q.Enqueue(c + d);
+            }
+            groups++;
+            if (n >= 8)
+                big++;
+            float x = (sx / (float)n + .5f) * G,
+                y = (sy / (float)n + .5f) * G;
+            string by = "";
+            foreach (var s in solid)
+                if (Mathf.Abs(s.X - x) < 420 && Mathf.Abs(s.Y - y) < 420)
+                    by += " " + s.Pic;
             where += $" [{n} en {x / 256:0.0},{y / 256:0.0}:{by}]";
         }
-        var at = w.Sprites.ConvertAll(s => (s.X, s.Y)); w.Solidify(); float moved = 0; for (int i = 0; i < at.Count; i++) moved = Mathf.Max(moved, Mathf.Abs(w.Sprites[i].X - at[i].X) + Mathf.Abs(w.Sprites[i].Y - at[i].Y));
+        var at = w.Sprites.ConvertAll(s => (s.X, s.Y));
+        w.Solidify();
+        float moved = 0;
+        for (int i = 0; i < at.Count; i++)
+            moved = Mathf.Max(moved, Mathf.Abs(w.Sprites[i].X - at[i].X) + Mathf.Abs(w.Sprites[i].Y - at[i].Y));
         Check($"nivel {level + 1}: los muebles no se mueven al cargar", moved < 1, $"{moved:0}");
-        float low = float.MaxValue; foreach (var s in w.Sectors) if (!s.Sky && !s.Moves && s.Depth == 0) low = Mathf.Min(low, (s.Floor - s.Ceil) / 16);
-        var ceil = Array.ConvertAll(w.Sectors, s => s.Ceil); var high = w.Sprites.ConvertAll(s => s.Z);
-        foreach (var s in w.Sectors) if (!s.Sky && !s.Moves) s.Ceil += World.Raise; foreach (var s in w.Sprites) if (World.Hangs(s.Pic)) s.Z += World.Raise;
-        w.FixCeilings(ceil); bool same = true; for (int i = 0; i < ceil.Length; i++) same &= w.Sectors[i].Ceil == ceil[i]; for (int i = 0; i < high.Count; i++) same &= w.Sprites[i].Z == high[i];
+        float low = float.MaxValue;
+        foreach (var s in w.Sectors)
+            if (!s.Sky && !s.Moves && s.Depth == 0)
+                low = Mathf.Min(low, (s.Floor - s.Ceil) / 16);
+        var ceil = Array.ConvertAll(w.Sectors, s => s.Ceil);
+        var high = w.Sprites.ConvertAll(s => s.Z);
+        foreach (var s in w.Sectors)
+            if (!s.Sky && !s.Moves)
+                s.Ceil += World.Raise;
+        foreach (var s in w.Sprites)
+            if (World.Hangs(s.Pic))
+                s.Z += World.Raise;
+        w.FixCeilings(ceil);
+        bool same = true;
+        for (int i = 0; i < ceil.Length; i++)
+            same &= w.Sectors[i].Ceil == ceil[i];
+        for (int i = 0; i < high.Count; i++)
+            same &= w.Sprites[i].Z == high[i];
         Check($"nivel {level + 1}: techos altos, también en partidas viejas", low >= 768 && same, $"el más bajo, {low / 256:0.00} m");
-        Check($"nivel {level + 1}: se pasa por todas partes", big == 0, $"{with.Count} de {free.Count} puntos, {groups} huecos cerrados{where}");
+        Check(
+            $"nivel {level + 1}: se pasa por todas partes",
+            big == 0,
+            $"{with.Count} de {free.Count} puntos, {groups} huecos cerrados{where}"
+        );
     }
 
     /// <summary>Recorre el mapa celda a celda con los choques del juego (andando, saltando y nadando, con las puertas abiertas).</summary>
     void Reach(int level)
     {
-        var w = g.W; const int C = World.Cell; var seen = new HashSet<int>(); var q = new Queue<int>();
-        foreach (var s in w.Sectors) if (s.Moves) s.Ceil = s.Floor - s.Hitag * 16;
-        foreach (var s in w.Sprites) if (s.Stat == Stat.Enemy) s.Cstat &= ~1;          // los enemigos se mueven y se matan: no cuentan como pared
-        int first = (int)(w.StartY / C) * w.W + (int)(w.StartX / C); q.Enqueue(first); seen.Add(first); bool exit = false;
+        var w = g.W;
+        const int C = World.Cell;
+        var seen = new HashSet<int>();
+        var q = new Queue<int>();
+        foreach (var s in w.Sectors)
+            if (s.Moves)
+                s.Ceil = s.Floor - s.Hitag * 16;
+        foreach (var s in w.Sprites)
+            if (s.Stat == Stat.Enemy)
+                s.Cstat &= ~1; // los enemigos se mueven y se matan: no cuentan como pared
+        int first = (int)(w.StartY / C) * w.W + (int)(w.StartX / C);
+        q.Enqueue(first);
+        seen.Add(first);
+        bool exit = false;
         while (q.Count > 0)
         {
-            int c = q.Dequeue(), cx = c % w.W, cy = c / w.W; var s = w.Sectors[w.CellSect(cx, cy)]; exit |= s.Lotag == 3;
+            int c = q.Dequeue(),
+                cx = c % w.W,
+                cy = c / w.W;
+            var s = w.Sectors[w.CellSect(cx, cy)];
+            exit |= s.Lotag == 3;
             foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
             {
-                int n = w.CellSect(cx + dx, cy + dy), id = (cy + dy) * w.W + cx + dx; if (n < 0 || seen.Contains(id)) continue;
+                int n = w.CellSect(cx + dx, cy + dy),
+                    id = (cy + dy) * w.W + cx + dx;
+                if (n < 0 || seen.Contains(id))
+                    continue;
                 // en seco, desde el suelo; en el agua, desde el fondo o desde la superficie
                 foreach (float feet in s.Deep ? new[] { s.Floor, s.WaterZ + 184 * 16 } : new[] { s.Floor })
                 {
-                    float x = (cx + .5f) * C, y = (cy + .5f) * C;
+                    float x = (cx + .5f) * C,
+                        y = (cy + .5f) * C;
                     w.Move(ref x, ref y, dx * C, dy * C, Game.Half, feet, feet - 240 * 16, 200 * 16);
-                    if (w.SectAt(x, y) != n && Mathf.Abs(x - (cx + .5f) * C) + Mathf.Abs(y - (cy + .5f) * C) < C * .6f) continue;
-                    if (seen.Add(id)) q.Enqueue(id); break;
+                    if (w.SectAt(x, y) != n && Mathf.Abs(x - (cx + .5f) * C) + Mathf.Abs(y - (cy + .5f) * C) < C * .6f)
+                        continue;
+                    if (seen.Add(id))
+                        q.Enqueue(id);
+                    break;
                 }
             }
         }
-        int got = 0, all = 0;
-        foreach (var s in w.Sprites) if (s.Stat == Stat.Chest) { all++; foreach (int c in seen) if (Mathf.Abs((c % w.W + .5f) * C - s.X) + Mathf.Abs((c / w.W + .5f) * C - s.Y) < 300) { got++; break; } }
-        int things = 0, near = 0;                      // munición, armas y pociones, aunque la caja de un mueble quede cerca
-        foreach (var s in w.Sprites) if (s.Stat == Stat.Pickup) { things++; foreach (int c in seen) if (Mathf.Abs((c % w.W + .5f) * C - s.X) < 200 && Mathf.Abs((c / w.W + .5f) * C - s.Y) < 200) { near++; break; } }
-        Log($"      objetos para coger al alcance: {near} de {things}"); Boxes(level); Gaps(level);
-        Check($"nivel {level + 1}: se llega a todo", got == all && exit, $"{got} de {all} cofres, salida {(exit ? "sí" : "no")}, {seen.Count} celdas");
+        int got = 0,
+            all = 0;
+        foreach (var s in w.Sprites)
+            if (s.Stat == Stat.Chest)
+            {
+                all++;
+                foreach (int c in seen)
+                    if (Mathf.Abs((c % w.W + .5f) * C - s.X) + Mathf.Abs((c / w.W + .5f) * C - s.Y) < 300)
+                    {
+                        got++;
+                        break;
+                    }
+            }
+        int things = 0,
+            near = 0; // munición, armas y pociones, aunque la caja de un mueble quede cerca
+        foreach (var s in w.Sprites)
+            if (s.Stat == Stat.Pickup)
+            {
+                things++;
+                foreach (int c in seen)
+                    if (Mathf.Abs((c % w.W + .5f) * C - s.X) < 200 && Mathf.Abs((c / w.W + .5f) * C - s.Y) < 200)
+                    {
+                        near++;
+                        break;
+                    }
+            }
+        Log($"      objetos para coger al alcance: {near} de {things}");
+        Boxes(level);
+        Gaps(level);
+        Check(
+            $"nivel {level + 1}: se llega a todo",
+            got == all && exit,
+            $"{got} de {all} cofres, salida {(exit ? "sí" : "no")}, {seen.Count} celdas"
+        );
     }
 
     IEnumerator Start()
     {
-        var a = Environment.GetCommandLineArgs(); dir = a[Array.IndexOf(a, "-prueba") + 1]; Directory.CreateDirectory(dir);
+        var a = Environment.GetCommandLineArgs();
+        dir = a[Array.IndexOf(a, "-prueba") + 1];
+        Directory.CreateDirectory(dir);
         log = new StreamWriter(Path.Combine(dir, "informe.txt"));
-        Application.logMessageReceived += (m, st, t) => { if (t == LogType.Error || t == LogType.Exception) Log("ERROR " + m + "\n" + st); };
-        g = GetComponent<Game>(); g.Scripted = true; Game.SaveDir = Path.Combine(dir, "partidas");
-        int o = Array.IndexOf(a, "-solo"); string only = o >= 0 && o + 1 < a.Length ? a[o + 1] : "";
-        if (only == "" || only == "menus") yield return Menus();
-        if (only == "" || only == "juego") yield return Play();
-        if (only == "" || only == "niveles") yield return Levels();
-        if (only == "capturas") yield return Gallery();
-        if (only == "ritmo") yield return Pace();
-        if (only == "efectos") yield return Effects();
-        if (only == "tormenta") yield return Storm();
-        Log("FIN"); Application.Quit();
+        Application.logMessageReceived += (m, st, t) =>
+        {
+            if (t == LogType.Error || t == LogType.Exception)
+                Log("ERROR " + m + "\n" + st);
+        };
+        g = GetComponent<Game>();
+        g.Scripted = true;
+        Game.SaveDir = Path.Combine(dir, "partidas");
+        int o = Array.IndexOf(a, "-solo");
+        string only = o >= 0 && o + 1 < a.Length ? a[o + 1] : "";
+        if (only == "" || only == "menus")
+            yield return Menus();
+        if (only == "" || only == "juego")
+            yield return Play();
+        if (only == "" || only == "niveles")
+            yield return Levels();
+        if (only == "capturas")
+            yield return Gallery();
+        if (only == "ritmo")
+            yield return Pace();
+        if (only == "efectos")
+            yield return Effects();
+        if (only == "tormenta")
+            yield return Storm();
+        Log("FIN");
+        Application.Quit();
     }
 
     float loud;
-    IEnumerator Listen(float secs)              // lo más fuerte que suena de verdad en la salida del juego
+
+    IEnumerator Listen(float secs) // lo más fuerte que suena de verdad en la salida del juego
     {
-        var b = new float[1024]; loud = 0;
-        for (float t = 0; t < secs; t += Time.unscaledDeltaTime) { yield return null; AudioListener.GetOutputData(b, 0); float s = 0; foreach (float v in b) s += v * v; loud = Mathf.Max(loud, Mathf.Sqrt(s / b.Length)); }
+        var b = new float[1024];
+        loud = 0;
+        for (float t = 0; t < secs; t += Time.unscaledDeltaTime)
+        {
+            yield return null;
+            AudioListener.GetOutputData(b, 0);
+            float s = 0;
+            foreach (float v in b)
+                s += v * v;
+            loud = Mathf.Max(loud, Mathf.Sqrt(s / b.Length));
+        }
     }
 
-    void Go(params Game.Nav[] keys) { foreach (var k in keys) g.Navigate(k); }
+    void Go(params Game.Nav[] keys)
+    {
+        foreach (var k in keys)
+            g.Navigate(k);
+    }
 
     IEnumerator Menus()
     {
-        const Game.Nav Up = Game.Nav.Up, Down = Game.Nav.Down, Left = Game.Nav.Left, Right = Game.Nav.Right, Ok = Game.Nav.Ok, Esc = Game.Nav.Back;
-        yield return Listen(2); Check("suena la música en el título", loud > 0.01f, $"{loud:0.000}"); yield return Shot("titulo");
-        g.Open(Game.Page.Main); yield return Shot("menu-principal");
-        Go(Down, Down, Ok); Check("sin partida no se guarda", g.Menu == Game.Page.Main && g.Notice != ""); yield return Shot("menu-sin-partida"); Go(Down, Ok); Check("abrir volumen", g.Menu == Game.Page.Volume); yield return Shot("menu-volumen");
-        Go(Down); for (int i = 0; i < 10; i++) Go(Left); yield return new WaitForSeconds(0.5f); yield return Listen(1); Check("música a cero: silencio", Options.Music == 0 && loud < 0.001f, $"{loud:0.0000}");
-        for (int i = 0; i < 10; i++) Go(Right); yield return Listen(1); Check("música otra vez al máximo", Options.Music == 10 && loud > 0.01f, $"{loud:0.000}");
-        g.Pointer(100 + 4 * 12 + 4, 80, true, true, true); g.Pointer(0, 0, true, false, false); Check("velas con el ratón", Options.Effects == 5, $"efectos {Options.Effects}"); yield return Shot("menu-volumen-raton");
-        Options.Effects = 10; Go(Esc); Check("volver al principal", g.Menu == Game.Page.Main && g.Sel == 3);
+        const Game.Nav Up = Game.Nav.Up,
+            Down = Game.Nav.Down,
+            Left = Game.Nav.Left,
+            Right = Game.Nav.Right,
+            Ok = Game.Nav.Ok,
+            Esc = Game.Nav.Back;
+        yield return Listen(2);
+        Check("suena la música en el título", loud > 0.01f, $"{loud:0.000}");
+        yield return Shot("titulo");
+        g.Open(Game.Page.Main);
+        yield return Shot("menu-principal");
+        Go(Down, Down, Ok);
+        Check("sin partida no se guarda", g.Menu == Game.Page.Main && g.Notice != "");
+        yield return Shot("menu-sin-partida");
+        Go(Down, Ok);
+        Check("abrir volumen", g.Menu == Game.Page.Volume);
+        yield return Shot("menu-volumen");
+        Go(Down);
+        for (int i = 0; i < 10; i++)
+            Go(Left);
+        yield return new WaitForSeconds(0.5f);
+        yield return Listen(1);
+        Check("música a cero: silencio", Options.Music == 0 && loud < 0.001f, $"{loud:0.0000}");
+        for (int i = 0; i < 10; i++)
+            Go(Right);
+        yield return Listen(1);
+        Check("música otra vez al máximo", Options.Music == 10 && loud > 0.01f, $"{loud:0.000}");
+        g.Pointer(100 + 4 * 12 + 4, 80, true, true, true);
+        g.Pointer(0, 0, true, false, false);
+        Check("velas con el ratón", Options.Effects == 5, $"efectos {Options.Effects}");
+        yield return Shot("menu-volumen-raton");
+        Options.Effects = 10;
+        Go(Esc);
+        Check("volver al principal", g.Menu == Game.Page.Main && g.Sel == 3);
 
-        Go(Down, Ok); Check("abrir controles", g.Menu == Game.Page.Controls); yield return Shot("menu-controles");
-        Go(Right, Right, Right); Check("sensibilidad con las flechas", Options.Sens == 13 && Mathf.Abs(Options.MouseScale - 1.3f) < 0.001f, $"{Options.Sens}");
-        g.Pointer(160, 80, true, true, true); int mid = Options.Sens; g.Pointer(300, 150, true, false, true); int hi = Options.Sens; g.Pointer(20, 10, true, false, true); int lo = Options.Sens; g.Pointer(220, 80, true, false, false);
-        Check("arrastrar la barra de sensibilidad", mid > 8 && mid < 13 && hi == 20 && lo == 1 && Options.Sens == 1, $"{mid}, {hi}, {lo}, al soltar {Options.Sens}");
+        Go(Down, Ok);
+        Check("abrir controles", g.Menu == Game.Page.Controls);
+        yield return Shot("menu-controles");
+        Go(Right, Right, Right);
+        Check("sensibilidad con las flechas", Options.Sens == 13 && Mathf.Abs(Options.MouseScale - 1.3f) < 0.001f, $"{Options.Sens}");
+        g.Pointer(160, 80, true, true, true);
+        int mid = Options.Sens;
+        g.Pointer(300, 150, true, false, true);
+        int hi = Options.Sens;
+        g.Pointer(20, 10, true, false, true);
+        int lo = Options.Sens;
+        g.Pointer(220, 80, true, false, false);
+        Check(
+            "arrastrar la barra de sensibilidad",
+            mid > 8 && mid < 13 && hi == 20 && lo == 1 && Options.Sens == 1,
+            $"{mid}, {hi}, {lo}, al soltar {Options.Sens}"
+        );
         Options.Sens = 10;
 
-        var held = new HashSet<KeyCode>(); Func<KeyCode, bool> k = held.Contains;
-        Game.Keys Press(params KeyCode[] c) { held.Clear(); held.UnionWith(c); return Game.ReadKeys(k, false); }
-        Check("teclas estándar", Press(KeyCode.W).F && Press(KeyCode.S).B && Press(KeyCode.A).L && Press(KeyCode.D).R && Press(KeyCode.Space).Up && Press(KeyCode.LeftControl).Down && !Press(KeyCode.LeftControl).Fire
-            && Press(KeyCode.LeftShift).Run && Game.JumpKey == KeyCode.Space && Game.UseKey(c => c == KeyCode.E) && !Game.UseKey(c => c == KeyCode.Space) && Game.ReadKeys(k, true).Fire);
-        Go(Down, Ok); yield return Shot("menu-controles-clasicas");
-        Check("teclas clásicas", Options.Classic && Press(KeyCode.UpArrow).F && Press(KeyCode.DownArrow).B && Press(KeyCode.Comma).L && Press(KeyCode.Period).R && Press(KeyCode.A).Up && !Press(KeyCode.A).L && Press(KeyCode.Z).Down
-            && Press(KeyCode.LeftControl).Fire && !Press(KeyCode.LeftControl).Down && Press(KeyCode.LeftShift).Run && Game.JumpKey == KeyCode.A && Game.UseKey(c => c == KeyCode.Space) && Game.UseKey(c => c == KeyCode.Return));
-        g.Health = 100; g.Ang = 1000; held.Clear(); held.Add(KeyCode.LeftArrow); for (int i = 0; i < 40; i++) g.Look(k, 0.025f, 0, 0); float turned = g.Ang; g.Pitch = 0; held.Clear(); held.Add(KeyCode.PageUp); for (int i = 0; i < 20; i++) g.Look(k, 0.025f, 0, 0);
-        float up = g.Pitch; held.Clear(); held.Add(KeyCode.Home); g.Look(k, 0.025f, 0, 0); Check("girar y mirar con las clásicas", turned < 500 && up > 20 && g.Pitch == 0, $"ángulo {turned:0}, mirada {up:0}");
-        Go(Ok); Check("volver a estándar", !Options.Classic); Go(Down, Ok);
+        var held = new HashSet<KeyCode>();
+        Func<KeyCode, bool> k = held.Contains;
+        Game.Keys Press(params KeyCode[] c)
+        {
+            held.Clear();
+            held.UnionWith(c);
+            return Game.ReadKeys(k, false);
+        }
+        Check(
+            "teclas estándar",
+            Press(KeyCode.W).F
+                && Press(KeyCode.S).B
+                && Press(KeyCode.A).L
+                && Press(KeyCode.D).R
+                && Press(KeyCode.Space).Up
+                && Press(KeyCode.LeftControl).Down
+                && !Press(KeyCode.LeftControl).Fire
+                && Press(KeyCode.LeftShift).Run
+                && Game.JumpKey == KeyCode.Space
+                && Game.UseKey(c => c == KeyCode.E)
+                && !Game.UseKey(c => c == KeyCode.Space)
+                && Game.ReadKeys(k, true).Fire
+        );
+        Go(Down, Ok);
+        yield return Shot("menu-controles-clasicas");
+        Check(
+            "teclas clásicas",
+            Options.Classic
+                && Press(KeyCode.UpArrow).F
+                && Press(KeyCode.DownArrow).B
+                && Press(KeyCode.Comma).L
+                && Press(KeyCode.Period).R
+                && Press(KeyCode.A).Up
+                && !Press(KeyCode.A).L
+                && Press(KeyCode.Z).Down
+                && Press(KeyCode.LeftControl).Fire
+                && !Press(KeyCode.LeftControl).Down
+                && Press(KeyCode.LeftShift).Run
+                && Game.JumpKey == KeyCode.A
+                && Game.UseKey(c => c == KeyCode.Space)
+                && Game.UseKey(c => c == KeyCode.Return)
+        );
+        g.Health = 100;
+        g.Ang = 1000;
+        held.Clear();
+        held.Add(KeyCode.LeftArrow);
+        for (int i = 0; i < 40; i++)
+            g.Look(k, 0.025f, 0, 0);
+        float turned = g.Ang;
+        g.Pitch = 0;
+        held.Clear();
+        held.Add(KeyCode.PageUp);
+        for (int i = 0; i < 20; i++)
+            g.Look(k, 0.025f, 0, 0);
+        float up = g.Pitch;
+        held.Clear();
+        held.Add(KeyCode.Home);
+        g.Look(k, 0.025f, 0, 0);
+        Check("girar y mirar con las clásicas", turned < 500 && up > 20 && g.Pitch == 0, $"ángulo {turned:0}, mirada {up:0}");
+        Go(Ok);
+        Check("volver a estándar", !Options.Classic);
+        Go(Down, Ok);
 
-        Go(Down, Ok); Check("abrir récords", g.Menu == Game.Page.Records); yield return Shot("menu-records-vacio"); Go(Ok, Up);
-        Go(Up, Up, Up, Ok); yield return Shot("menu-cargar-vacio"); Go(Ok); Check("una ranura vacía no se carga", g.State == Game.Mode.Title && g.Menu == Game.Page.Load); Go(Esc);
-        Go(Up, Ok); Check("empezar desde el menú", g.State == Game.Mode.Play && g.Menu == Game.Page.None);
-        yield return Listen(2); Check("suena la música en el nivel", loud > 0.005f, $"{loud:0.000}");
+        Go(Down, Ok);
+        Check("abrir récords", g.Menu == Game.Page.Records);
+        yield return Shot("menu-records-vacio");
+        Go(Ok, Up);
+        Go(Up, Up, Up, Ok);
+        yield return Shot("menu-cargar-vacio");
+        Go(Ok);
+        Check("una ranura vacía no se carga", g.State == Game.Mode.Title && g.Menu == Game.Page.Load);
+        Go(Esc);
+        Go(Up, Ok);
+        Check("empezar desde el menú", g.State == Game.Mode.Play && g.Menu == Game.Page.None);
+        yield return Listen(2);
+        Check("suena la música en el nivel", loud > 0.005f, $"{loud:0.000}");
 
         // guardar, estropearlo todo y cargar
-        g.NewGame(1); g.AllWeapons(); var w = g.W; var chest = w.Sprites.Find(s => s.Stat == Stat.Chest); chest.Stat = Stat.Decor; chest.Pic = T.CHEST_OPEN; g.Pieces = 1; g.Score = 777; g.NoteMouse(0, true);
-        foreach (var e in w.Sprites) if (e.Stat == Stat.Enemy) e.Timer = 100000;
-        yield return Ticks(30); g.PauseGame(); yield return Shot("menu-pausa");
-        float x = g.X, y = g.Y, ang = g.Ang; int n = w.Sprites.Count, clock = g.LevelClock, foes = w.Sprites.FindAll(s => s.Stat == Stat.Enemy).Count;
-        Go(Down, Ok, Down, Ok); Check("guardar", g.State == Game.Mode.Play && File.Exists(Path.Combine(Game.SaveDir, "fort2.sav")));
-        g.NewGame(4); yield return Ticks(20); g.PauseGame(); Go(Down, Down, Ok); yield return Shot("menu-cargar"); Go(Down, Ok);
-        w = g.W; Check("cargar", g.State == Game.Mode.Play && g.Level == 1 && Mathf.Abs(g.X - x) + Mathf.Abs(g.Y - y) < 1 && g.Ang == ang && g.Score == 777 && g.Pieces == 1 && g.LevelClock == clock && g.UsedMouse && g.Have[Game.Tesla]
-            && w.Sprites.Count == n && w.Sprites.FindAll(s => s.Stat == Stat.Enemy).Count == foes && w.Sprites.FindAll(s => s.Stat == Stat.Chest).Count == Game.NumPieces - 1, $"nivel {g.Level + 1}, puntos {g.Score}, {w.Sprites.Count} objetos de {n}, {foes} enemigos");
-        yield return Ticks(20); yield return Shot("partida-cargada");
-        g.PauseGame(); Go(Down, Down, Down, Down, Down, Ok); Check("modo desarrollador", g.DevMode); yield return Shot("menu-desarrollador"); Go(Ok); Go(Down, Ok); Check("abandonar", g.State == Game.Mode.Title && g.Menu == Game.Page.Main && Options.Record == 777);
-        Go(Down, Down, Ok, Down, Down, Ok); Check("guardar desde el menú principal", g.Menu == Game.Page.Main && File.Exists(Path.Combine(Game.SaveDir, "fort3.sav")));
-        for (int i = 1; i <= 9; i++) Options.AddRecord(i * 200, i % 8);
-        var rec = Options.Records; Check("tabla de récords", rec.Count == Options.MaxRecords && rec[0].score == 1800 && rec[5].score == 800 && rec[6].score == 777 && rec[7].score == 600, string.Join(" ", rec.ConvertAll(r => r.score)));
-        Go(Down, Down, Down, Ok); yield return Shot("menu-records"); Go(Ok); yield return Shot("menu-guardada");
+        g.NewGame(1);
+        g.AllWeapons();
+        var w = g.W;
+        var chest = w.Sprites.Find(s => s.Stat == Stat.Chest);
+        chest.Stat = Stat.Decor;
+        chest.Pic = T.CHEST_OPEN;
+        g.Pieces = 1;
+        g.Score = 777;
+        g.NoteMouse(0, true);
+        foreach (var e in w.Sprites)
+            if (e.Stat == Stat.Enemy)
+                e.Timer = 100000;
+        yield return Ticks(30);
+        g.PauseGame();
+        yield return Shot("menu-pausa");
+        float x = g.X,
+            y = g.Y,
+            ang = g.Ang;
+        int n = w.Sprites.Count,
+            clock = g.LevelClock,
+            foes = w.Sprites.FindAll(s => s.Stat == Stat.Enemy).Count;
+        Go(Down, Ok, Down, Ok);
+        Check("guardar", g.State == Game.Mode.Play && File.Exists(Path.Combine(Game.SaveDir, "fort2.sav")));
+        g.NewGame(4);
+        yield return Ticks(20);
+        g.PauseGame();
+        Go(Down, Down, Ok);
+        yield return Shot("menu-cargar");
+        Go(Down, Ok);
+        w = g.W;
+        Check(
+            "cargar",
+            g.State == Game.Mode.Play
+                && g.Level == 1
+                && Mathf.Abs(g.X - x) + Mathf.Abs(g.Y - y) < 1
+                && g.Ang == ang
+                && g.Score == 777
+                && g.Pieces == 1
+                && g.LevelClock == clock
+                && g.UsedMouse
+                && g.Have[Game.Tesla]
+                && w.Sprites.Count == n
+                && w.Sprites.FindAll(s => s.Stat == Stat.Enemy).Count == foes
+                && w.Sprites.FindAll(s => s.Stat == Stat.Chest).Count == Game.NumPieces - 1,
+            $"nivel {g.Level + 1}, puntos {g.Score}, {w.Sprites.Count} objetos de {n}, {foes} enemigos"
+        );
+        yield return Ticks(20);
+        yield return Shot("partida-cargada");
+        g.PauseGame();
+        Go(Down, Down, Down, Down, Down, Ok);
+        Check("modo desarrollador", g.DevMode);
+        yield return Shot("menu-desarrollador");
+        Go(Ok);
+        Go(Down, Ok);
+        Check("abandonar", g.State == Game.Mode.Title && g.Menu == Game.Page.Main && Options.Record == 777);
+        Go(Down, Down, Ok, Down, Down, Ok);
+        Check("guardar desde el menú principal", g.Menu == Game.Page.Main && File.Exists(Path.Combine(Game.SaveDir, "fort3.sav")));
+        for (int i = 1; i <= 9; i++)
+            Options.AddRecord(i * 200, i % 8);
+        var rec = Options.Records;
+        Check(
+            "tabla de récords",
+            rec.Count == Options.MaxRecords && rec[0].score == 1800 && rec[5].score == 800 && rec[6].score == 777 && rec[7].score == 600,
+            string.Join(" ", rec.ConvertAll(r => r.score))
+        );
+        Go(Down, Down, Down, Ok);
+        yield return Shot("menu-records");
+        Go(Ok);
+        yield return Shot("menu-guardada");
 
         // el final, a saltos
-        g.StartEnding(); yield return Listen(2); Check("suena la canción del final", loud > 0.002f, $"{loud:0.000}");
-        foreach (float s in new[] { 6f, 16f, 29f, 35f, 60f, 150f }) { g.EndingStart = Time.time - s; yield return Shot("final-" + (int)s); }
-        g.EndingStart = Time.time - Game.EndingLength; yield return null; yield return null; Check("del final al título", g.State == Game.Mode.Title && g.Menu == Game.Page.Main);
+        g.StartEnding();
+        yield return Listen(2);
+        Check("suena la canción del final", loud > 0.002f, $"{loud:0.000}");
+        foreach (float s in new[] { 6f, 16f, 29f, 35f, 60f, 150f })
+        {
+            g.EndingStart = Time.time - s;
+            yield return Shot("final-" + (int)s);
+        }
+        g.EndingStart = Time.time - Game.EndingLength;
+        yield return null;
+        yield return null;
+        Check("del final al título", g.State == Game.Mode.Title && g.Menu == Game.Page.Main);
     }
 
     IEnumerator Picture(string name)
     {
-        yield return null; yield return new WaitForEndOfFrame();
-        ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + ".png")); yield return null; yield return null;
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + ".png"));
+        yield return null;
+        yield return null;
     }
-    void Arm(int weapon) { g.AllWeapons(); g.Weapon = weapon; g.Raise = g.FireTime = g.ReloadTime = 0; g.Health = 100; }
+
+    void Arm(int weapon)
+    {
+        g.AllWeapons();
+        g.Weapon = weapon;
+        g.Raise = g.FireTime = g.ReloadTime = 0;
+        g.Health = 100;
+    }
 
     IEnumerator Gallery()
     {
-        yield return new WaitForSeconds(1); while (Game.Clock / 140 % 2 == 0) yield return null;
-        yield return Picture("titulo"); g.Open(Game.Page.Main); yield return Picture("menu");
+        yield return new WaitForSeconds(1);
+        while (Game.Clock / 140 % 2 == 0)
+            yield return null;
+        yield return Picture("titulo");
+        g.Open(Game.Page.Main);
+        yield return Picture("menu");
         int[] arms = { Game.Knife, Game.Pistol, Game.Shot, Game.Shot2, Game.MG, Game.Bazooka, Game.Tnt, Game.Tesla };
-        for (int n = 0; n < 8; n++) { g.NewGame(n); foreach (var e in g.W.Sprites) if (e.Stat == Stat.Enemy) e.Timer = 100000; Scenic(n + 1); yield return Ticks(20); Arm(arms[n]); yield return Picture("nivel" + (n + 1)); }
-        foreach (var (n, zone, name) in new[] { (0, 9, "alcantarillas"), (3, 14, "aldea"), (1, 11, "mansion"), (2, 17, "foso"), (6, 18, "cantera"), (7, 15, "jardines"), (4, 16, "abadia"), (2, 21, "palacio") })
-        { g.NewGame(n); foreach (var e in g.W.Sprites) if (e.Stat == Stat.Enemy) e.Timer = 100000; Scenic(zone); yield return Ticks(20); Arm(Game.Pistol); g.MessageUntil = 0; yield return Picture("zona-" + name); }
-
-        g.NewGame(); var enemies = g.W.Sprites.FindAll(s => s.Stat == Stat.Enemy); foreach (var e in enemies) e.Timer = 100000;
-        foreach (var (type, name, weapon) in new[] { (Game.Jailer, "monje-tenebroso", Game.Shot), (Game.Guard, "monje-gris", Game.Pistol), (Game.Soldier, "monje-azul", Game.Shot2), (Game.Bomber, "granadero", Game.Bazooka) })
+        for (int n = 0; n < 8; n++)
         {
-            float x = 0, y = 0; var e = enemies.Find(s => s.Type == type && Near(s, 620, out x, out y)); if (e == null) { Log("MAL   sin sitio para " + name); continue; }
-            Go(x, y, Face(e.X - x, e.Y - y)); Arm(weapon); g.MessageUntil = 0; yield return Ticks(3); yield return Picture(name);
+            g.NewGame(n);
+            foreach (var e in g.W.Sprites)
+                if (e.Stat == Stat.Enemy)
+                    e.Timer = 100000;
+            Scenic(n + 1);
+            yield return Ticks(20);
+            Arm(arms[n]);
+            yield return Picture("nivel" + (n + 1));
         }
-        var fish = enemies.Find(s => s.Type == Game.Piranha); Go(fish.X, fish.Y, 0); g.Z = g.Here.WaterZ - 2000; Arm(Game.MG); yield return Ticks(50); yield return Picture("agua");
+        foreach (
+            var (n, zone, name) in new[]
+            {
+                (0, 9, "alcantarillas"),
+                (3, 14, "aldea"),
+                (1, 11, "mansion"),
+                (2, 17, "foso"),
+                (6, 18, "cantera"),
+                (7, 15, "jardines"),
+                (4, 16, "abadia"),
+                (2, 21, "palacio"),
+            }
+        )
+        {
+            g.NewGame(n);
+            foreach (var e in g.W.Sprites)
+                if (e.Stat == Stat.Enemy)
+                    e.Timer = 100000;
+            Scenic(zone);
+            yield return Ticks(20);
+            Arm(Game.Pistol);
+            g.MessageUntil = 0;
+            yield return Picture("zona-" + name);
+        }
+
+        g.NewGame();
+        var enemies = g.W.Sprites.FindAll(s => s.Stat == Stat.Enemy);
+        foreach (var e in enemies)
+            e.Timer = 100000;
+        foreach (
+            var (type, name, weapon) in new[]
+            {
+                (Game.Jailer, "monje-tenebroso", Game.Shot),
+                (Game.Guard, "monje-gris", Game.Pistol),
+                (Game.Soldier, "monje-azul", Game.Shot2),
+                (Game.Bomber, "granadero", Game.Bazooka),
+            }
+        )
+        {
+            float x = 0,
+                y = 0;
+            var e = enemies.Find(s => s.Type == type && Near(s, 620, out x, out y));
+            if (e == null)
+            {
+                Log("MAL   sin sitio para " + name);
+                continue;
+            }
+            Go(x, y, Face(e.X - x, e.Y - y));
+            Arm(weapon);
+            g.MessageUntil = 0;
+            yield return Ticks(3);
+            yield return Picture(name);
+        }
+        var fish = enemies.Find(s => s.Type == Game.Piranha);
+        Go(fish.X, fish.Y, 0);
+        g.Z = g.Here.WaterZ - 2000;
+        Arm(Game.MG);
+        yield return Ticks(50);
+        yield return Picture("agua");
         foreach (var (name, weapon) in new[] { ("ametralladora", Game.MG), ("tesla", Game.Tesla) })
         {
-            g.NewGame(); Scenic(weapon == Game.Tesla ? 9 : 1); yield return Ticks(16); Arm(weapon); g.MessageUntil = 0; g.K.Fire = true; yield return Ticks(3); yield return Picture(name); g.K = default;
+            g.NewGame();
+            Scenic(weapon == Game.Tesla ? 9 : 1);
+            yield return Ticks(16);
+            Arm(weapon);
+            g.MessageUntil = 0;
+            g.K.Fire = true;
+            yield return Ticks(3);
+            yield return Picture(name);
+            g.K = default;
         }
-        g.NewGame(2); Scenic(3); yield return Ticks(16); Arm(Game.Bazooka); g.MessageUntil = 0; g.K.Fire = true; yield return Ticks(3); g.K = default;
-        for (int i = 0; i < 400 && !g.W.Sprites.Exists(s => s.Pic == T.EXPLO2); i++) { g.Health = 100; yield return null; } yield return Picture("explosion");
-        g.NewGame(); var w = g.W; int exit = Array.FindIndex(w.Sectors, s => s.Lotag == 3);
-        for (int i = 0; i < w.W * w.H; i++) if (w.CellSect(i % w.W, i / w.W) == exit) { Go((i % w.W + .5f) * 256, (i / w.W + .5f) * 256, 0); break; }
-        yield return Ticks(4); yield return Picture("nivel-superado");
+        g.NewGame(2);
+        Scenic(3);
+        yield return Ticks(16);
+        Arm(Game.Bazooka);
+        g.MessageUntil = 0;
+        g.K.Fire = true;
+        yield return Ticks(3);
+        g.K = default;
+        for (int i = 0; i < 400 && !g.W.Sprites.Exists(s => s.Pic == T.EXPLO2); i++)
+        {
+            g.Health = 100;
+            yield return null;
+        }
+        yield return Picture("explosion");
+        g.NewGame();
+        var w = g.W;
+        int exit = Array.FindIndex(w.Sectors, s => s.Lotag == 3);
+        for (int i = 0; i < w.W * w.H; i++)
+            if (w.CellSect(i % w.W, i / w.W) == exit)
+            {
+                Go((i % w.W + .5f) * 256, (i / w.W + .5f) * 256, 0);
+                break;
+            }
+        yield return Ticks(4);
+        yield return Picture("nivel-superado");
     }
 
     /// <summary>Una explosión y una descarga del tesla, paso a paso, y lo que cuestan por fotograma.</summary>
     IEnumerator Effects()
     {
-        yield return new WaitForSeconds(0.6f); QualitySettings.vSyncCount = 0;
+        yield return new WaitForSeconds(0.6f);
+        QualitySettings.vSyncCount = 0;
         foreach (int level in new[] { 1, 2 })
         {
-            g.NewGame(level); foreach (var e in g.W.Sprites) if (e.Stat == Stat.Enemy) e.Timer = 100000; yield return Ticks(16); Arm(Game.Bazooka); if (level == 2) g.Ang += 110; g.MessageUntil = 0; g.K.Fire = true; yield return Ticks(3); g.K = default;
-            for (int i = 0; i < 4000 && !g.W.Sprites.Exists(s => s.Pic >= T.EXPLO0 && s.Pic <= T.EXPLO5); i++) { g.Health = 100; yield return null; }
-            int from = g.LevelClock, frames = 0; float sum = 0, worst = 0; bool boom = g.W.Sprites.Exists(s => s.Pic == T.EXPLO0);
+            g.NewGame(level);
+            foreach (var e in g.W.Sprites)
+                if (e.Stat == Stat.Enemy)
+                    e.Timer = 100000;
+            yield return Ticks(16);
+            Arm(Game.Bazooka);
+            if (level == 2)
+                g.Ang += 110;
+            g.MessageUntil = 0;
+            g.K.Fire = true;
+            yield return Ticks(3);
+            g.K = default;
+            for (int i = 0; i < 4000 && !g.W.Sprites.Exists(s => s.Pic >= T.EXPLO0 && s.Pic <= T.EXPLO5); i++)
+            {
+                g.Health = 100;
+                yield return null;
+            }
+            int from = g.LevelClock,
+                frames = 0;
+            float sum = 0,
+                worst = 0;
+            bool boom = g.W.Sprites.Exists(s => s.Pic == T.EXPLO0);
             foreach (int at in new[] { 1, 6, 12, 20, 32, 50 })
             {
-                while (g.LevelClock < from + at) { g.Health = 100; yield return null; sum += Time.unscaledDeltaTime * 1000; worst = Mathf.Max(worst, Time.unscaledDeltaTime * 1000); frames++; }
-                Time.timeScale = 0; yield return Shot($"explosion-{level}-{at:00}"); Time.timeScale = 1; yield return null;
+                while (g.LevelClock < from + at)
+                {
+                    g.Health = 100;
+                    yield return null;
+                    sum += Time.unscaledDeltaTime * 1000;
+                    worst = Mathf.Max(worst, Time.unscaledDeltaTime * 1000);
+                    frames++;
+                }
+                Time.timeScale = 0;
+                yield return Shot($"explosion-{level}-{at:00}");
+                Time.timeScale = 1;
+                yield return null;
             }
-            yield return Ticks(60); Check("explosión", boom && g.Shake == 0 && !g.W.Sprites.Exists(s => s.Stat == Stat.Effect), $"{sum / frames:0.0} ms de media, {worst:0.0} el peor; no queda nada al acabar");
-            Arm(Game.Tesla); g.K.Fire = true; yield return Ticks(8); for (int i = 0; i < 3; i++) { yield return Ticks(3); yield return Shot($"tesla-{level}-{i}"); }
-            sum = frames = 0; for (float t = 0; t < 1; t += Time.deltaTime) { g.Health = 100; yield return null; sum += Time.unscaledDeltaTime * 1000; frames++; }
-            g.K = default; yield return Ticks(30); Check("tesla", g.TeslaBolt == 0, $"{sum / frames:0.0} ms de media");
+            yield return Ticks(60);
+            Check(
+                "explosión",
+                boom && g.Shake == 0 && !g.W.Sprites.Exists(s => s.Stat == Stat.Effect),
+                $"{sum / frames:0.0} ms de media, {worst:0.0} el peor; no queda nada al acabar"
+            );
+            Arm(Game.Tesla);
+            g.K.Fire = true;
+            yield return Ticks(8);
+            for (int i = 0; i < 3; i++)
+            {
+                yield return Ticks(3);
+                yield return Shot($"tesla-{level}-{i}");
+            }
+            sum = frames = 0;
+            for (float t = 0; t < 1; t += Time.deltaTime)
+            {
+                g.Health = 100;
+                yield return null;
+                sum += Time.unscaledDeltaTime * 1000;
+                frames++;
+            }
+            g.K = default;
+            yield return Ticks(30);
+            Check("tesla", g.TeslaBolt == 0, $"{sum / frames:0.0} ms de media");
         }
     }
 
-    /// <summary>Los niveles al raso: en calma, con un relámpago entre nubes, con un rayo a tierra y, en el cementerio, la niebla al moverse por ella.</summary>
+    /// <summary>
+    /// Los niveles al raso: en calma, con un relámpago entre nubes, con un rayo a tierra y, en el cementerio, la niebla al
+    /// moverse por ella.
+    /// </summary>
     IEnumerator Storm()
     {
         yield return new WaitForSeconds(0.6f);
         foreach (int level in new[] { 5, 1, 3 })
         {
-            g.NewGame(level); foreach (var e in g.W.Sprites) if (e.Stat == Stat.Enemy) e.Timer = 100000; Outside(level == 5 ? 6 : level == 1 ? 2 : 4); yield return Ticks(20); g.Weather.Auto = false; Arm(Game.Knife); g.MessageUntil = 0;
-            int best = 0; for (int k = 0; k < 32; k++) { float a = k * 64, far = g.W.Ray(g.X, g.Y, g.Z, Mathf.Cos(a * Mathf.PI / 1024), Mathf.Sin(a * Mathf.PI / 1024), 0, 60000, false).Dist, old = g.W.Ray(g.X, g.Y, g.Z, Mathf.Cos(best * Mathf.PI / 1024), Mathf.Sin(best * Mathf.PI / 1024), 0, 60000, false).Dist; if (far > old) best = (int)a; }
-            g.Ang = best; g.Pitch = 8; yield return Ticks(4); yield return Shot($"calma-{level + 1}");
+            g.NewGame(level);
+            foreach (var e in g.W.Sprites)
+                if (e.Stat == Stat.Enemy)
+                    e.Timer = 100000;
+            Outside(
+                level == 5 ? 6
+                : level == 1 ? 2
+                : 4
+            );
+            yield return Ticks(20);
+            g.Weather.Auto = false;
+            Arm(Game.Knife);
+            g.MessageUntil = 0;
+            int best = 0;
+            for (int k = 0; k < 32; k++)
+            {
+                float a = k * 64,
+                    far = g.W.Ray(g.X, g.Y, g.Z, Mathf.Cos(a * Mathf.PI / 1024), Mathf.Sin(a * Mathf.PI / 1024), 0, 60000, false).Dist,
+                    old =
+                        g.W.Ray(g.X, g.Y, g.Z, Mathf.Cos(best * Mathf.PI / 1024), Mathf.Sin(best * Mathf.PI / 1024), 0, 60000, false).Dist;
+                if (far > old)
+                    best = (int)a;
+            }
+            g.Ang = best;
+            g.Pitch = 8;
+            yield return Ticks(4);
+            yield return Shot($"calma-{level + 1}");
             foreach (bool ground in new[] { false, true })
             {
-                g.Weather.Launch(g.Ang / 2048 + 0.02f, ground, 1); yield return Ticks(ground ? 3 : 5); Time.timeScale = 0; yield return Shot($"{(ground ? "rayo" : "relampago")}-{level + 1}"); Check($"nivel {level + 1}: {(ground ? "rayo" : "relámpago")}", g.Weather.Flash.b > 0.1f, $"{g.Weather.Flash.b:0.00}"); Time.timeScale = 1; yield return Ticks(100);
+                g.Weather.Launch(g.Ang / 2048 + 0.02f, ground, 1);
+                yield return Ticks(ground ? 3 : 5);
+                Time.timeScale = 0;
+                yield return Shot($"{(ground ? "rayo" : "relampago")}-{level + 1}");
+                Check($"nivel {level + 1}: {(ground ? "rayo" : "relámpago")}", g.Weather.Flash.b > 0.1f, $"{g.Weather.Flash.b:0.00}");
+                Time.timeScale = 1;
+                yield return Ticks(100);
                 Check("se apaga", g.Weather.Flash.b == 0);
             }
-            Options.Music = 0; GetComponent<Sfx>().Volumes(); g.Weather.Launch(g.Ang / 2048, true, 1); yield return Ticks(20); yield return Listen(5); Check("trueno", loud > 0.02f, $"{loud:0.000}"); Options.Music = Options.MaxVol;
-            if (level != 5) continue;
-            g.Pitch = -14; yield return Shot("niebla"); yield return Ticks(160); yield return Shot("niebla-4s"); g.K.F = g.K.Run = true; yield return Ticks(60); g.K = default; g.Ang += 1024; yield return Ticks(3); yield return Shot("niebla-estela");
-            Arm(Game.Bazooka); g.Pitch = -6; g.K.Fire = true; yield return Ticks(3); g.K = default; yield return Ticks(60); yield return Shot("niebla-explosion");
+            Options.Music = 0;
+            GetComponent<Sfx>().Volumes();
+            g.Weather.Launch(g.Ang / 2048, true, 1);
+            yield return Ticks(20);
+            yield return Listen(5);
+            Check("trueno", loud > 0.02f, $"{loud:0.000}");
+            Options.Music = Options.MaxVol;
+            if (level != 5)
+                continue;
+            g.Pitch = -14;
+            yield return Shot("niebla");
+            yield return Ticks(160);
+            yield return Shot("niebla-4s");
+            g.K.F = g.K.Run = true;
+            yield return Ticks(60);
+            g.K = default;
+            g.Ang += 1024;
+            yield return Ticks(3);
+            yield return Shot("niebla-estela");
+            Arm(Game.Bazooka);
+            g.Pitch = -6;
+            g.K.Fire = true;
+            yield return Ticks(3);
+            g.K = default;
+            yield return Ticks(60);
+            yield return Shot("niebla-explosion");
         }
     }
 
     IEnumerator Play()
     {
         yield return new WaitForSeconds(0.6f);
-        g.NewGame(); yield return Shot("inicio");
-        var w = g.W; Log($"Nivel 1: {w.Sectors.Length} sectores, {w.Walls.Length} paredes, {w.Sprites.Count} objetos, {g.NumEnemies} enemigos");
+        g.NewGame();
+        yield return Shot("inicio");
+        var w = g.W;
+        Log($"Nivel 1: {w.Sectors.Length} sectores, {w.Walls.Length} paredes, {w.Sprites.Count} objetos, {g.NumEnemies} enemigos");
 
         // andar, saltar y no salirse nunca del mapa
         var enemies = w.Sprites.FindAll(s => s.Stat == Stat.Enemy);
-        float x0 = g.X, y0 = g.Y; g.K.F = true; g.K.Run = true; float far = 0; bool inside = true;
-        for (int i = 0; i < 12; i++) { yield return Ticks(8); far = Mathf.Max(far, Mathf.Abs(g.X - x0) + Mathf.Abs(g.Y - y0)); inside &= w.SectAt(g.X, g.Y) >= 0; g.Ang += 300; }
-        g.K = default; Check("andar", far > 200 && inside, $"{far:0} unidades"); yield return Ticks(20);
-        float z = g.Z, top = 0; g.Jump(); for (float t = 0; t < 0.6f; t += Time.deltaTime) { yield return null; top = Mathf.Max(top, z - g.Z); } Check("saltar", top > 150 * 16, $"{top / 16:0} unidades"); yield return Ticks(30);
+        float x0 = g.X,
+            y0 = g.Y;
+        g.K.F = true;
+        g.K.Run = true;
+        float far = 0;
+        bool inside = true;
+        for (int i = 0; i < 12; i++)
+        {
+            yield return Ticks(8);
+            far = Mathf.Max(far, Mathf.Abs(g.X - x0) + Mathf.Abs(g.Y - y0));
+            inside &= w.SectAt(g.X, g.Y) >= 0;
+            g.Ang += 300;
+        }
+        g.K = default;
+        Check("andar", far > 200 && inside, $"{far:0} unidades");
+        yield return Ticks(20);
+        float z = g.Z,
+            top = 0;
+        g.Jump();
+        for (float t = 0; t < 0.6f; t += Time.deltaTime)
+        {
+            yield return null;
+            top = Mathf.Max(top, z - g.Z);
+        }
+        Check("saltar", top > 150 * 16, $"{top / 16:0} unidades");
+        yield return Ticks(30);
 
         // una puerta: se abre, se cruza y se cierra sola
-        int door = -1; float dx = 0, dy = 0, px = 0, py = 0;
-        for (int cy = 1; cy < w.H - 1 && door < 0; cy++) for (int cx = 1; cx < w.W - 1; cx++)
+        int door = -1;
+        float dx = 0,
+            dy = 0,
+            px = 0,
+            py = 0;
+        for (int cy = 1; cy < w.H - 1 && door < 0; cy++)
+        for (int cx = 1; cx < w.W - 1; cx++)
+        {
+            int k = w.CellSect(cx, cy);
+            if (k < 0 || w.Sectors[k].Lotag != 1)
+                continue;
+            foreach (var (ix, iy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
             {
-                int k = w.CellSect(cx, cy); if (k < 0 || w.Sectors[k].Lotag != 1) continue;
-                foreach (var (ix, iy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
-                {
-                    int n = w.CellSect(cx + ix, cy + iy), m = w.CellSect(cx - ix, cy - iy);
-                    if (n < 0 || m < 0 || n == k || m == k || w.Sectors[n].Depth > 0) continue;
-                    door = k; dx = -ix; dy = -iy; px = (cx + ix + .5f) * 256; py = (cy + iy + .5f) * 256; break;
-                }
-                if (door >= 0) break;
+                int n = w.CellSect(cx + ix, cy + iy),
+                    m = w.CellSect(cx - ix, cy - iy);
+                if (n < 0 || m < 0 || n == k || m == k || w.Sectors[n].Depth > 0)
+                    continue;
+                door = k;
+                dx = -ix;
+                dy = -iy;
+                px = (cx + ix + .5f) * 256;
+                py = (cy + iy + .5f) * 256;
+                break;
             }
-        foreach (var e in enemies) e.Timer = 100000;                         // que no molesten todavía
-        Go(px - dx * 20, py - dy * 20, Face(dx, dy)); yield return Shot("puerta-cerrada");
-        float c0 = w.Sectors[door].Ceil; g.PressUse(); yield return Ticks(36); Check("abrir puerta", w.Sectors[door].Ceil < c0 - 300 * 16); yield return Shot("puerta-abierta");
-        g.K.F = true; yield return Ticks(28); g.K = default; float adv = (g.X - px) * dx + (g.Y - py) * dy; Check("cruzar puerta", adv > 300, $"{adv:0} unidades");
-        yield return Ticks(260); Check("cerrarse sola", w.Sectors[door].Ceil > w.Sectors[door].Floor - 16);
+            if (door >= 0)
+                break;
+        }
+        foreach (var e in enemies)
+            e.Timer = 100000; // que no molesten todavía
+        Go(px - dx * 20, py - dy * 20, Face(dx, dy));
+        yield return Shot("puerta-cerrada");
+        float c0 = w.Sectors[door].Ceil;
+        g.PressUse();
+        yield return Ticks(36);
+        Check("abrir puerta", w.Sectors[door].Ceil < c0 - 300 * 16);
+        yield return Shot("puerta-abierta");
+        g.K.F = true;
+        yield return Ticks(28);
+        g.K = default;
+        float adv = (g.X - px) * dx + (g.Y - py) * dy;
+        Check("cruzar puerta", adv > 300, $"{adv:0} unidades");
+        yield return Ticks(260);
+        Check("cerrarse sola", w.Sectors[door].Ceil > w.Sectors[door].Floor - 16);
 
         // cada tipo de enemigo, de cerca; luego se le dispara
         var seen = new HashSet<int>();
         foreach (var e in enemies)
         {
-            if (e.Type == Game.Piranha || seen.Contains(e.Type) || !Near(e, 620, out float ex, out float ey)) continue;
-            seen.Add(e.Type); e.Timer = 100000; Go(ex, ey, Face(e.X - ex, e.Y - ey)); yield return Shot("enemigo-" + e.Type);
-            g.Pitch = -Mathf.Atan2(e.Z - e.Height * .5f - g.Z, 16 * Mathf.Sqrt((e.X - g.X) * (e.X - g.X) + (e.Y - g.Y) * (e.Y - g.Y))) * Mathf.Rad2Deg;
-            int hp = e.Hp; g.Weapon = Game.XBow; g.Mag[1] = 8; int mag = 8; g.FireTime = g.ReloadTime = g.Raise = 0; g.Ang = Face(e.X - g.X, e.Y - g.Y); var ray = w.Ray(g.X, g.Y, g.Z, Mathf.Cos(g.Ang * Mathf.PI / 1024), Mathf.Sin(g.Ang * Mathf.PI / 1024), -Mathf.Tan(g.Pitch * Mathf.Deg2Rad) * 16, 60000, true);
-            string what = ray.Sprite == e ? "él" : ray.Sprite != null ? $"otro objeto (tesela {ray.Sprite.Pic}, {ray.Sprite.Stat})" : "la pared";
-            g.K.Fire = true; yield return Ticks(3); g.K = default;
-            Check($"disparar al enemigo {e.Type}", ray.Sprite == e ? e.Hp < hp : e.Hp == hp, $"vida {hp} -> {e.Hp}, delante está {what} a {ray.Dist:0}, flechas gastadas {mag - g.Mag[1]}"); e.Timer = 0; yield return Ticks(30);
+            if (e.Type == Game.Piranha || seen.Contains(e.Type) || !Near(e, 620, out float ex, out float ey))
+                continue;
+            seen.Add(e.Type);
+            e.Timer = 100000;
+            Go(ex, ey, Face(e.X - ex, e.Y - ey));
+            yield return Shot("enemigo-" + e.Type);
+            g.Pitch =
+                -Mathf.Atan2(e.Z - e.Height * .5f - g.Z, 16 * Mathf.Sqrt((e.X - g.X) * (e.X - g.X) + (e.Y - g.Y) * (e.Y - g.Y)))
+                * Mathf.Rad2Deg;
+            int hp = e.Hp;
+            g.Weapon = Game.XBow;
+            g.Mag[1] = 8;
+            int mag = 8;
+            g.FireTime = g.ReloadTime = g.Raise = 0;
+            g.Ang = Face(e.X - g.X, e.Y - g.Y);
+            var ray = w.Ray(
+                g.X,
+                g.Y,
+                g.Z,
+                Mathf.Cos(g.Ang * Mathf.PI / 1024),
+                Mathf.Sin(g.Ang * Mathf.PI / 1024),
+                -Mathf.Tan(g.Pitch * Mathf.Deg2Rad) * 16,
+                60000,
+                true
+            );
+            string what =
+                ray.Sprite == e ? "él"
+                : ray.Sprite != null ? $"otro objeto (tesela {ray.Sprite.Pic}, {ray.Sprite.Stat})"
+                : "la pared";
+            g.K.Fire = true;
+            yield return Ticks(3);
+            g.K = default;
+            Check(
+                $"disparar al enemigo {e.Type}",
+                ray.Sprite == e ? e.Hp < hp : e.Hp == hp,
+                $"vida {hp} -> {e.Hp}, delante está {what} a {ray.Dist:0}, flechas gastadas {mag - g.Mag[1]}"
+            );
+            e.Timer = 0;
+            yield return Ticks(30);
         }
         // que ellos disparen: unos aciertan y otros fallan
         var foe = enemies.Find(e => e.Type != Game.Piranha && e.State != Game.EDie && Near(e, 900, out _, out _));
         if (foe != null)
         {
-            Near(foe, 900, out float ex, out float ey); foe.Timer = 0; int hits = 0, shotsFired = 0, last = -1;
+            Near(foe, 900, out float ex, out float ey);
+            foe.Timer = 0;
+            int hits = 0,
+                shotsFired = 0,
+                last = -1;
             for (float t = 0; t < 8; t += Time.deltaTime)
             {
-                if (g.Health < 100) { hits++; g.Health = 100; }
-                if (foe.State == Game.EFire && last != Game.EFire) shotsFired++;
-                last = foe.State; if (foe.State == Game.EWander && foe.Timer > 5) foe.Timer = 5; Go(ex, ey, Face(foe.X - ex, foe.Y - ey)); yield return null;
+                if (g.Health < 100)
+                {
+                    hits++;
+                    g.Health = 100;
+                }
+                if (foe.State == Game.EFire && last != Game.EFire)
+                    shotsFired++;
+                last = foe.State;
+                if (foe.State == Game.EWander && foe.Timer > 5)
+                    foe.Timer = 5;
+                Go(ex, ey, Face(foe.X - ex, foe.Y - ey));
+                yield return null;
             }
-            Check("el enemigo dispara", shotsFired > 2, $"tipo {foe.Type}: {shotsFired} disparos, {hits} aciertos"); yield return Shot("combate");
+            Check("el enemigo dispara", shotsFired > 2, $"tipo {foe.Type}: {shotsFired} disparos, {hits} aciertos");
+            yield return Shot("combate");
         }
-        foreach (var e in enemies) if (e.Type != Game.Piranha) e.Timer = 100000;
+        foreach (var e in enemies)
+            if (e.Type != Game.Piranha)
+                e.Timer = 100000;
 
         // cofre
         var chest = w.Sprites.Find(s => s.Stat == Stat.Chest);
-        if (chest != null && Near(chest, 420, out float qx, out float qy)) { Go(qx, qy, Face(chest.X - qx, chest.Y - qy), -15); yield return Shot("cofre"); g.PressUse(); yield return Ticks(3); Check("abrir cofre", g.Pieces == 1); }
+        if (chest != null && Near(chest, 420, out float qx, out float qy))
+        {
+            Go(qx, qy, Face(chest.X - qx, chest.Y - qy), -15);
+            yield return Shot("cofre");
+            g.PressUse();
+            yield return Ticks(3);
+            Check("abrir cofre", g.Pieces == 1);
+        }
 
         // el agua: caer, flotar, bucear, gastar aire y salir
         var fish = enemies.Find(e => e.Type == Game.Piranha);
         if (fish != null)
         {
-            Go(fish.X, fish.Y, 0); g.Z = g.Here.WaterZ - 2000; yield return Ticks(60);
-            Check("flotar", g.Swimming && !g.Underwater, $"nada {g.Swimming}, bajo el agua {g.Underwater}"); yield return Shot("flotando");
-            g.K.Down = true; yield return Ticks(50); g.K = default; int air = g.Air; Check("bucear", g.Underwater && air < Game.AirMax, $"aire {air} de {Game.AirMax}");
-            g.Ang = Face(fish.X - g.X, fish.Y - g.Y); yield return Shot("buceando"); g.Health = 100; yield return Ticks(120); Log($"      vida tras 3 s con las pirañas: {g.Health}");
-            g.Health = 100; g.K.Up = true; yield return Ticks(80); g.K = default; Check("salir a respirar", !g.Underwater);
+            Go(fish.X, fish.Y, 0);
+            g.Z = g.Here.WaterZ - 2000;
+            yield return Ticks(60);
+            Check("flotar", g.Swimming && !g.Underwater, $"nada {g.Swimming}, bajo el agua {g.Underwater}");
+            yield return Shot("flotando");
+            g.K.Down = true;
+            yield return Ticks(50);
+            g.K = default;
+            int air = g.Air;
+            Check("bucear", g.Underwater && air < Game.AirMax, $"aire {air} de {Game.AirMax}");
+            g.Ang = Face(fish.X - g.X, fish.Y - g.Y);
+            yield return Shot("buceando");
+            g.Health = 100;
+            yield return Ticks(120);
+            Log($"      vida tras 3 s con las pirañas: {g.Health}");
+            g.Health = 100;
+            g.K.Up = true;
+            yield return Ticks(80);
+            g.K = default;
+            Check("salir a respirar", !g.Underwater);
             Check("pirañas en el agua", enemies.TrueForAll(e => e.Type != Game.Piranha || w.Sectors[w.SectAt(e.X, e.Y)].Deep));
         }
 
         // todas las armas, una a una
-        g.NewGame(); w = g.W; g.AllWeapons();
+        g.NewGame();
+        w = g.W;
+        g.AllWeapons();
         foreach (int k in new[] { 9, 2, 3, 4, 5, 6, 7, 8 })
         {
-            g.Select(k); yield return Ticks(16); g.Health = 100; g.K.Fire = true; yield return Ticks(3); g.K = default;
-            if (k == 3 || k == 5 || k == 8) yield return Shot("arma-" + k);
+            g.Select(k);
+            yield return Ticks(16);
+            g.Health = 100;
+            g.K.Fire = true;
+            yield return Ticks(3);
+            g.K = default;
+            if (k == 3 || k == 5 || k == 8)
+                yield return Shot("arma-" + k);
             yield return Ticks(20);
         }
         Check("armas", true, "disparadas las nueve");
 
         // las medallas abren el portón y la salida acaba el nivel
-        int gate = Array.FindIndex(w.Sectors, s => s.Lotag == 2), exit = Array.FindIndex(w.Sectors, s => s.Lotag == 3);
-        g.AllWeapons(); foreach (var s in w.Sprites.FindAll(s => s.Stat == Stat.Chest)) { g.Health = 100; if (!Near(s, 420, out float sx, out float sy)) { Log("      cofre sin sitio en seco"); continue; } Go(sx, sy, Face(s.X - sx, s.Y - sy)); g.PressUse(); yield return Ticks(2); }
-        Check("medallas", g.Pieces == Game.NumPieces, $"{g.Pieces} de {Game.NumPieces}"); Check("hay portón y salida", gate >= 0 && exit >= 0);
-        void ToExit() { for (int i = 0; i < w.W * w.H; i++) if (w.CellSect(i % w.W, i / w.W) == exit) { Go((i % w.W + .5f) * 256, (i / w.W + .5f) * 256, 0); break; } }
-        int lives = g.Lives; ToExit();
-        yield return Ticks(4); Check("acabar el nivel", g.State == Game.Mode.Complete); Check("superar un nivel no da vidas", g.Lives == lives, $"{lives} -> {g.Lives}"); yield return Shot("nivel-superado");
-        g.NewGame(); w = g.W; g.Score = 9999; ToExit(); yield return Ticks(4); Check("sin ratón, vida extra por puntos", g.State == Game.Mode.Complete && !g.UsedMouse && g.Lives == 4, $"vidas {g.Lives}, puntos {g.Score}");
+        int gate = Array.FindIndex(w.Sectors, s => s.Lotag == 2),
+            exit = Array.FindIndex(w.Sectors, s => s.Lotag == 3);
+        g.AllWeapons();
+        foreach (var s in w.Sprites.FindAll(s => s.Stat == Stat.Chest))
+        {
+            g.Health = 100;
+            if (!Near(s, 420, out float sx, out float sy))
+            {
+                Log("      cofre sin sitio en seco");
+                continue;
+            }
+            Go(sx, sy, Face(s.X - sx, s.Y - sy));
+            g.PressUse();
+            yield return Ticks(2);
+        }
+        Check("medallas", g.Pieces == Game.NumPieces, $"{g.Pieces} de {Game.NumPieces}");
+        Check("hay portón y salida", gate >= 0 && exit >= 0);
+        void ToExit()
+        {
+            for (int i = 0; i < w.W * w.H; i++)
+                if (w.CellSect(i % w.W, i / w.W) == exit)
+                {
+                    Go((i % w.W + .5f) * 256, (i / w.W + .5f) * 256, 0);
+                    break;
+                }
+        }
+        int lives = g.Lives;
+        ToExit();
+        yield return Ticks(4);
+        Check("acabar el nivel", g.State == Game.Mode.Complete);
+        Check("superar un nivel no da vidas", g.Lives == lives, $"{lives} -> {g.Lives}");
+        yield return Shot("nivel-superado");
+        g.NewGame();
+        w = g.W;
+        g.Score = 9999;
+        ToExit();
+        yield return Ticks(4);
+        Check(
+            "sin ratón, vida extra por puntos",
+            g.State == Game.Mode.Complete && !g.UsedMouse && g.Lives == 4,
+            $"vidas {g.Lives}, puntos {g.Score}"
+        );
 
         // con el ratón tampoco la hay por los 10 000 puntos
-        g.NewGame(); w = g.W; g.NoteMouse(50, false); Check("un roce del ratón no cuenta", !g.UsedMouse); g.NoteMouse(100, false); g.Score = 9999; ToExit();
-        yield return Ticks(4); Check("con ratón, sin vida extra", g.State == Game.Mode.Complete && g.UsedMouse && g.Score >= 10000 && g.Lives == 3, $"vidas {g.Lives}, puntos {g.Score}"); yield return Shot("nivel-superado-raton");
+        g.NewGame();
+        w = g.W;
+        g.NoteMouse(50, false);
+        Check("un roce del ratón no cuenta", !g.UsedMouse);
+        g.NoteMouse(100, false);
+        g.Score = 9999;
+        ToExit();
+        yield return Ticks(4);
+        Check(
+            "con ratón, sin vida extra",
+            g.State == Game.Mode.Complete && g.UsedMouse && g.Score >= 10000 && g.Lives == 3,
+            $"vidas {g.Lives}, puntos {g.Score}"
+        );
+        yield return Shot("nivel-superado-raton");
     }
 
-    IEnumerator Pace()                          // milisegundos por fotograma, dando una vuelta desde varios sitios de cada nivel
+    IEnumerator Pace() // milisegundos por fotograma, dando una vuelta desde varios sitios de cada nivel
     {
-        QualitySettings.vSyncCount = 0; Log($"{SystemInfo.graphicsDeviceName}, {Screen.width}x{Screen.height}");
+        QualitySettings.vSyncCount = 0;
+        Log($"{SystemInfo.graphicsDeviceName}, {Screen.width}x{Screen.height}");
         for (int n = 0; n < 8; n++)
         {
-            float load = Time.realtimeSinceStartup; g.NewGame(n); yield return null; yield return null; load = Time.realtimeSinceStartup - load; g.DevMode = true; float sum = 0, worst = 0; int frames = 0; var spots = g.W.Sprites.FindAll(s => s.Stat == Stat.Pickup || s.Stat == Stat.Chest);
+            float load = Time.realtimeSinceStartup;
+            g.NewGame(n);
+            yield return null;
+            yield return null;
+            load = Time.realtimeSinceStartup - load;
+            g.DevMode = true;
+            float sum = 0,
+                worst = 0;
+            int frames = 0;
+            var spots = g.W.Sprites.FindAll(s => s.Stat == Stat.Pickup || s.Stat == Stat.Chest);
             for (int i = 0; i < 6; i++)
             {
-                if (i > 0) { var s = spots[i * (spots.Count - 1) / 5]; Go(s.X, s.Y, 0); } yield return null; yield return null;
-                for (int k = 0; k < 24; k++) { g.Health = 100; g.Ang = k * 2048 / 24; yield return null; float d = Time.unscaledDeltaTime * 1000; sum += d; worst = Mathf.Max(worst, d); frames++; }
+                if (i > 0)
+                {
+                    var s = spots[i * (spots.Count - 1) / 5];
+                    Go(s.X, s.Y, 0);
+                }
+                yield return null;
+                yield return null;
+                for (int k = 0; k < 24; k++)
+                {
+                    g.Health = 100;
+                    g.Ang = k * 2048 / 24;
+                    yield return null;
+                    float d = Time.unscaledDeltaTime * 1000;
+                    sum += d;
+                    worst = Mathf.Max(worst, d);
+                    frames++;
+                }
             }
-            Log($"nivel {n + 1}: {sum / frames:0.0} ms de media, {worst:0.0} el peor, {load * 1000:0} ms en cargar"); g.DevMode = false;
+            Log($"nivel {n + 1}: {sum / frames:0.0} ms de media, {worst:0.0} el peor, {load * 1000:0} ms en cargar");
+            g.DevMode = false;
         }
     }
 
     IEnumerator Levels()
     {
-        for (int n = 0; n < 8; n++) { g.NewGame(n); yield return Ticks(20); yield return Shot("nivel-" + (n + 1)); Reach(n); }
+        for (int n = 0; n < 8; n++)
+        {
+            g.NewGame(n);
+            yield return Ticks(20);
+            yield return Shot("nivel-" + (n + 1));
+            Reach(n);
+        }
     }
 }
