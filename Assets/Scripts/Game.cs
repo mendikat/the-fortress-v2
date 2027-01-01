@@ -250,8 +250,7 @@ public sealed partial class Game : MonoBehaviour
                 Application.Quit();
             return;
         }
-        // F: directo a la escena final
-        if (!Scripted && Down(KeyCode.F) && (State == Mode.Title || State == Mode.Play || State == Mode.Pause))
+        if (!Scripted && EndingKey(Down) && (State == Mode.Title || State == Mode.Play || State == Mode.Pause))
         {
             StartEnding();
             return;
@@ -314,6 +313,9 @@ public sealed partial class Game : MonoBehaviour
                 break;
         }
     }
+
+    /// <summary>F10, solo en modo desarrollador: directo a la escena final.</summary>
+    public bool EndingKey(Func<KeyCode, bool> pressed) => DevMode && pressed(KeyCode.F10);
 
     static bool Enter() => Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
 

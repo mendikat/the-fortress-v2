@@ -178,7 +178,7 @@ Las teclas se eligen en el menú, en *Sensibilidad y teclas*. Las clásicas son 
 | Recargar | R | R |
 | Elegir arma | 1 a 9, o rueda del ratón | 1 a 9, o rueda del ratón |
 | Menú de pausa | Esc | Esc |
-| Ir a la escena final | F | F |
+| Ir a la escena final (solo en modo desarrollador) | F10 | F10 |
 
 Los menús van con las flechas, Intro y Esc, o con el ratón.
 

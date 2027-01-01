@@ -686,9 +686,35 @@ public sealed class AutoTest : MonoBehaviour
         );
         yield return Ticks(20);
         yield return Shot("partida-cargada");
+
+        // la misma partida, como si fuera de otro mapa (ranura 4) y como se guardaba antes, sin la huella (ranura 5)
+        string Slot(int i) => Path.Combine(Game.SaveDir, $"fort{i}.sav");
+        const int PrintAt = 12;
+        var saved = new List<byte>(File.ReadAllBytes(Slot(2)));
+        var changed = new List<byte>(saved);
+        changed[PrintAt] ^= 1;
+        File.WriteAllBytes(Slot(4), changed.ToArray());
+        var older = new List<byte>(saved);
+        older[0] = (byte)'F';
+        older[3] = (byte)'2';
+        older.RemoveRange(PrintAt, 4);
+        File.WriteAllBytes(Slot(5), older.ToArray());
+        g.PauseGame();
+        var before = g.W;
+        Go(Down, Down, Ok, Down, Down, Down, Ok);
+        Check("si el mapa ha cambiado, avisa y no carga", g.W == before && g.Menu == Game.Page.Load && g.Notice.Contains("MAPA"), g.Notice);
+        yield return Shot("menu-mapa-cambiado");
+        g.NewGame(4);
+        yield return Ticks(20);
+        g.PauseGame();
+        Go(Down, Down, Ok, Down, Down, Down, Down, Ok);
+        Check("cargar una partida sin huella", g.State == Game.Mode.Play && g.Level == 1 && g.Score == 777 && g.W.Sprites.Count == n);
+
+        Check("F10 no hace nada fuera del modo desarrollador", !g.EndingKey(c => true));
         g.PauseGame();
         Go(Down, Down, Down, Down, Down, Ok);
         Check("modo desarrollador", g.DevMode);
+        Check("F10 lleva al final en modo desarrollador", g.EndingKey(c => c == KeyCode.F10) && !g.EndingKey(c => c == KeyCode.F));
         yield return Shot("menu-desarrollador");
         Go(Ok);
         Go(Down, Ok);

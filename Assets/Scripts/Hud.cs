@@ -398,7 +398,8 @@ public sealed class Hud
                 string s = $"{i + 1}. {items[i] ?? "- VACÍA -"}";
                 Text(160, g.RowY(i), i == sel ? $"> {s} <" : s, i == sel, true);
             }
-            Text(160, 148, "FLECHAS Y ENTER - ESC PARA VOLVER", false, true);
+            bool notice = Time.unscaledTime < g.NoticeUntil;
+            Text(160, 148, notice ? g.Notice : "FLECHAS Y ENTER - ESC PARA VOLVER", notice, true);
             return;
         }
         for (int i = 0; i < items.Length; i++)

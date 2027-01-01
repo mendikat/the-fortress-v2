@@ -135,9 +135,25 @@ public sealed class World
 
     public static Vector3 Pos(float x, float y, float z) => new Vector3(x * Scale, -z * Scale / 16, -y * Scale);
 
+    /// <summary>La huella de un mapa: cambia si cambia cualquier byte de su fichero (FNV-1a).</summary>
+    public static uint PrintOf(string file) => PrintOf(File.ReadAllBytes(BuildData.PathOf(file)));
+
+    static uint PrintOf(byte[] bytes)
+    {
+        uint print = 2166136261;
+        foreach (byte b in bytes)
+            print = unchecked((print ^ b) * 16777619);
+        return print;
+    }
+
+    /// <summary>La huella del mapa con el que se hizo este nivel.</summary>
+    public readonly uint Print;
+
     public World(string file)
     {
-        using var f = new BinaryReader(File.OpenRead(BuildData.PathOf(file)));
+        var bytes = File.ReadAllBytes(BuildData.PathOf(file));
+        Print = PrintOf(bytes);
+        using var f = new BinaryReader(new MemoryStream(bytes));
         if (f.ReadInt32() != 7)
             throw new Exception("Versión de mapa desconocida: " + file);
         StartX = f.ReadInt32();

@@ -6,7 +6,10 @@ using UnityEngine;
 public sealed partial class Game
 {
     public const int NumSlots = 5;
-    const int SaveMagic = 0x32555346; // "FSU2": las partidas de los mapas pequeños (FSU1) ya no sirven
+
+    // FSU3 lleva la huella del mapa; FSU2, no: se carga sin comprobarla. Las de los mapas pequeños (FSU1) ya no sirven
+    const int SaveMagic = 0x33555346,
+        SaveMagicNoPrint = 0x32555346;
     public static string SaveDir;
 
     static string SlotFile(int n) => Path.Combine(SaveDir ?? Application.persistentDataPath, $"fort{n + 1}.sav");
@@ -60,17 +63,45 @@ public sealed partial class Game
         }
     }
 
+    /// <summary>Lee el principio de una partida; falso si no es una partida que se pueda leer.</summary>
+    static bool ReadHeader(BinaryReader r, out int level, out int clock, out bool mapChanged)
+    {
+        level = clock = 0;
+        mapChanged = false;
+        int magic = r.ReadInt32();
+        if (magic != SaveMagic && magic != SaveMagicNoPrint)
+            return false;
+        level = r.ReadInt32();
+        if (level < 0 || level >= files.Length)
+            return false;
+        clock = r.ReadInt32();
+        if (magic == SaveMagic)
+            mapChanged = r.ReadUInt32() != World.PrintOf(files[level]);
+        return true;
+    }
+
+    /// <summary>¿Se guardó con otra versión del mapa? Sus puertas, paredes y objetos ya no casarían con los de ahora.</summary>
+    static bool MapChanged(int n)
+    {
+        try
+        {
+            using var r = new BinaryReader(File.OpenRead(SlotFile(n)));
+            return ReadHeader(r, out _, out _, out bool changed) && changed;
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     static string SlotText(int n)
     {
         try
         {
             using var r = new BinaryReader(File.OpenRead(SlotFile(n)));
-            if (r.ReadInt32() != SaveMagic)
+            if (!ReadHeader(r, out int level, out int clock, out _))
                 return null;
-            int level = r.ReadInt32();
-            if (level < 0 || level >= files.Length)
-                return null;
-            int s = r.ReadInt32() / Tps;
+            int s = clock / Tps;
             return $"{LevelNames[level]}  {s / 60}:{s % 60:00}";
         }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
@@ -92,6 +123,7 @@ public sealed partial class Game
                 w.Write(SaveMagic);
                 w.Write(Level);
                 w.Write(LevelClock);
+                w.Write(W.Print);
                 StateIO(new Io { W = w });
             }
             if (File.Exists(file))
@@ -111,12 +143,8 @@ public sealed partial class Game
         try
         {
             using var r = new BinaryReader(File.OpenRead(SlotFile(n)));
-            if (r.ReadInt32() != SaveMagic)
+            if (!ReadHeader(r, out int level, out _, out bool mapChanged) || mapChanged)
                 return false;
-            int level = r.ReadInt32();
-            if (level < 0 || level >= files.Length)
-                return false;
-            r.ReadInt32();
             LoadMap(level);
             born.Clear();
             var ceil = Array.ConvertAll(W.Sectors, s => s.Ceil);

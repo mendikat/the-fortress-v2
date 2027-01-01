@@ -323,6 +323,13 @@ public sealed partial class Game
                     sfx.Play("LOCKED");
                     break;
                 }
+                // se avisa sin tocar la partida en curso
+                if (MapChanged(Sel))
+                {
+                    sfx.Play("LOCKED");
+                    Warn("EL MAPA HA CAMBIADO: YA NO SIRVE");
+                    break;
+                }
                 if (!LoadGame(Sel))
                 {
                     Score = 0;
