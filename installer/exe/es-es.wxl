@@ -1,0 +1,67 @@
+<!-- Los textos de la ventana del instalador EXE -->
+<WixLocalization Culture="es-es" Language="3082" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="Caption" Value="Instalación de [WixBundleName]" />
+  <String Id="Title" Value="[WixBundleName]" />
+  <String Id="CheckingForUpdatesLabel" Value="Buscando actualizaciones" />
+  <String Id="UpdateButton" Value="&amp;Actualizar a la versión [WixStdBAUpdateAvailable]" />
+  <String Id="InstallHeader" Value="Bienvenida" />
+  <String Id="InstallMessage" Value="Se va a instalar [WixBundleName] en el equipo. Pulsa Instalar para seguir o Cancelar para salir." />
+  <String Id="InstallMessageOptions" Value="Se va a instalar [WixBundleName] en el equipo. Pulsa Instalar para seguir, Opciones para elegir la carpeta o Cancelar para salir." />
+  <String Id="InstallVersion" Value="Versión [WixBundleVersion]" />
+  <String Id="ConfirmCancelMessage" Value="¿Seguro que quieres cancelar?" />
+  <String Id="ExecuteUpgradeRelatedBundleMessage" Value="Versión anterior" />
+  <String Id="HelpHeader" Value="Ayuda de la instalación" />
+  <String Id="HelpText" Value="/install | /repair | /uninstall | /layout [carpeta] - instala, repara, desinstala o&#xA;   deja una copia completa en la carpeta. Si no se dice nada, instala.&#xA;&#xA;/passive | /quiet - solo muestra el avance, sin preguntas, o no muestra nada.&#xA;&#xA;/norestart - no reinicia nunca el equipo.&#xA;/log fichero.txt - guarda el registro en ese fichero; si no, va a %TEMP%." />
+  <String Id="HelpCloseButton" Value="&amp;Cerrar" />
+  <String Id="InstallLicenseLinkText" Value="&lt;a href=&quot;#&quot;&gt;Condiciones de licencia&lt;/a&gt; de [WixBundleName]." />
+  <String Id="InstallAcceptCheckbox" Value="&amp;Acepto las condiciones de licencia" />
+  <String Id="InstallOptionsButton" Value="&amp;Opciones" />
+  <String Id="InstallInstallButton" Value="&amp;Instalar" />
+  <String Id="InstallCancelButton" Value="&amp;Cancelar" />
+  <String Id="OptionsHeader" Value="Opciones" />
+  <String Id="OptionsLocationLabel" Value="Carpeta de instalación:" />
+  <String Id="OptionsBrowseButton" Value="&amp;Examinar" />
+  <String Id="OptionsOkButton" Value="&amp;Aceptar" />
+  <String Id="OptionsCancelButton" Value="&amp;Cancelar" />
+  <String Id="ProgressHeader" Value="Un momento..." />
+  <String Id="ProgressLabel" Value="Ahora:" />
+  <String Id="OverallProgressPackageText" Value="Preparando..." />
+  <String Id="ProgressCancelButton" Value="&amp;Cancelar" />
+  <String Id="ModifyHeader" Value="Ya está instalado" />
+  <String Id="ModifyRepairButton" Value="&amp;Reparar" />
+  <String Id="ModifyUninstallButton" Value="&amp;Desinstalar" />
+  <String Id="ModifyCancelButton" Value="&amp;Cancelar" />
+  <String Id="SuccessHeader" Value="Terminado" />
+  <String Id="SuccessCacheHeader" Value="Copia guardada" />
+  <String Id="SuccessInstallHeader" Value="Instalación terminada" />
+  <String Id="SuccessLayoutHeader" Value="Copia terminada" />
+  <String Id="SuccessModifyHeader" Value="Cambios terminados" />
+  <String Id="SuccessRepairHeader" Value="Reparación terminada" />
+  <String Id="SuccessUninstallHeader" Value="Desinstalación terminada" />
+  <String Id="SuccessUnsafeUninstallHeader" Value="Desinstalación terminada" />
+  <String Id="SuccessLaunchButton" Value="&amp;Jugar" />
+  <String Id="SuccessRestartText" Value="Hay que reiniciar el equipo antes de jugar." />
+  <String Id="SuccessUninstallRestartText" Value="Hay que reiniciar el equipo para acabar de desinstalar." />
+  <String Id="SuccessRestartButton" Value="&amp;Reiniciar" />
+  <String Id="SuccessCloseButton" Value="&amp;Cerrar" />
+  <String Id="FailureHeader" Value="No se ha podido terminar" />
+  <String Id="FailureCacheHeader" Value="No se ha podido guardar la copia" />
+  <String Id="FailureInstallHeader" Value="No se ha podido instalar" />
+  <String Id="FailureLayoutHeader" Value="No se ha podido hacer la copia" />
+  <String Id="FailureModifyHeader" Value="No se han podido hacer los cambios" />
+  <String Id="FailureRepairHeader" Value="No se ha podido reparar" />
+  <String Id="FailureUninstallHeader" Value="No se ha podido desinstalar" />
+  <String Id="FailureUnsafeUninstallHeader" Value="No se ha podido desinstalar" />
+  <String Id="FailureHyperlinkLogText" Value="Algo ha fallado. Corrígelo y vuelve a intentarlo. Los detalles están en el &lt;a href=&quot;#&quot;&gt;registro&lt;/a&gt;." />
+  <String Id="FailureRestartText" Value="Hay que reiniciar el equipo para acabar de deshacer los cambios." />
+  <String Id="FailureRestartButton" Value="&amp;Reiniciar" />
+  <String Id="FailureCloseButton" Value="&amp;Cerrar" />
+  <String Id="FilesInUseTitle" Value="Ficheros en uso" />
+  <String Id="FilesInUseLabel" Value="Estos programas están usando ficheros que hay que cambiar:" />
+  <String Id="FilesInUseNetfxCloseRadioButton" Value="Cerrar los &amp;programas." />
+  <String Id="FilesInUseCloseRadioButton" Value="Cerrar los &amp;programas e intentar abrirlos después." />
+  <String Id="FilesInUseDontCloseRadioButton" Value="&amp;No cerrarlos. Habrá que reiniciar el equipo." />
+  <String Id="FilesInUseRetryButton" Value="&amp;Reintentar" />
+  <String Id="FilesInUseIgnoreButton" Value="&amp;Omitir" />
+  <String Id="FilesInUseExitButton" Value="&amp;Salir" />
+</WixLocalization>

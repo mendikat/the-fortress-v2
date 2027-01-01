@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- build.ps1 cambia @EDITOR@ (el titular del certificado) y @VERSION@ -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap rescap">
+  <Identity Name="Fortress.TheFortress" Publisher="@EDITOR@" Version="@VERSION@" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>The Fortress</DisplayName>
+    <PublisherDisplayName>Jon Urrutia y Javi Urrutia</PublisherDisplayName>
+    <Logo>Logos\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources><Resource Language="es-ES" /></Resources>
+  <Applications>
+    <Application Id="Fortress" Executable="Fortress.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="The Fortress" Description="La fuga del castillo" BackgroundColor="transparent" Square150x150Logo="Logos\Logo150.png" Square44x44Logo="Logos\Logo44.png" />
+    </Application>
+  </Applications>
+  <Capabilities><rescap:Capability Name="runFullTrust" /></Capabilities>
+</Package>

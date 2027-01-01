@@ -6,11 +6,12 @@ Un juego de acción en primera persona con aspecto de los años 90. Empiezas pre
 
 ## Objetivo del proyecto
 
-Esta es la versión en Unity de [The Fortress](https://github.com/mendikat/the-fortress), un juego para MS-DOS hecho sobre el motor Build de Ken Silverman. Busca llevar el mismo juego a Windows, sin emulador, y conservar su forma de jugar y, si se quiere, también su aspecto original. Para ello lee directamente los mapas, dibujos, paleta y sonidos del original.
+Esta es la versión en Unity de [The Fortress](https://github.com/mendikat/the-fortress), un juego para MS-DOS hecho sobre el motor Build de Ken Silverman. Busca llevar el mismo juego a Windows, sin emulador, y conservar su forma de jugar y, si se quiere, también su aspecto original. Para ello lee directamente los dibujos, la paleta y los sonidos del original. Los mapas usan el mismo formato, pero son nuevos y mucho más grandes.
 
 Está en desarrollo.
 
-- Ocho niveles, con cofres, puertas y zonas secretas.
+- Ocho niveles enormes. Cada uno pasa por varios lugares distintos: torres, alcantarillas, aldeas, murallas, jardines, criptas, palacios…
+- Cofres, puertas y zonas secretas, y un minimapa que señala dónde están las medallas.
 - Nueve armas, del cuchillo y la ballesta al bazoka y el rayo tesla.
 - Siete tipos de enemigos y un jefe final.
 - Zonas inundadas para nadar y bucear, con oxígeno limitado y pirañas.
@@ -33,6 +34,15 @@ Con los gráficos mejorados:
 | ![Las catacumbas](docs/capturas/nivel5.png)<br>Nivel 5: Las catacumbas | ![El cementerio](docs/capturas/nivel6.png)<br>Nivel 6: El cementerio |
 | ![Las minas de hierro](docs/capturas/nivel7.png)<br>Nivel 7: Las minas de hierro | ![El salón del Señor](docs/capturas/nivel8.png)<br>Nivel 8: El salón del Señor |
 
+### Algunas de las zonas
+
+| | |
+|:---:|:---:|
+| ![Las alcantarillas](docs/capturas/zona-alcantarillas.png)<br>Las alcantarillas | ![La aldea](docs/capturas/zona-aldea.png)<br>La aldea |
+| ![La mansión](docs/capturas/zona-mansion.png)<br>La mansión | ![El foso](docs/capturas/zona-foso.png)<br>El foso |
+| ![La cantera](docs/capturas/zona-cantera.png)<br>La cantera | ![Los jardines](docs/capturas/zona-jardines.png)<br>Los jardines |
+| ![La abadía en ruinas](docs/capturas/zona-abadia.png)<br>La abadía en ruinas | ![El palacio](docs/capturas/zona-palacio.png)<br>El palacio |
+
 ### Enemigos
 
 | | |
@@ -50,7 +60,9 @@ Con los gráficos mejorados:
 
 ## Instalar
 
-Todavía no hay una versión compilada para descargar: hay que compilar el juego una vez. Necesitas:
+Los instaladores de cada versión están en la página de [Releases](https://github.com/mendikat/the-fortress-v2/releases), en *Assets*. Descarga el que acaba en `-Setup.exe` y ábrelo; necesitas Windows de 64 bits. Si Windows avisa de que el editor es desconocido, es porque el instalador no está firmado.
+
+Si todavía no hay ninguna versión publicada, o quieres modificar el juego, puedes compilarlo tú. Necesitas:
 
 - Windows de 64 bits.
 - [Git](https://git-scm.com/downloads).
@@ -76,7 +88,7 @@ Para jugar sin compilar, abre la escena `Assets/Scenes/Fortress.unity` y pulsa *
 & "C:\Program Files\Unity\Hub\Editor\6000.3.31f1\Editor\Unity.exe" -batchmode -quit -projectPath "$PWD" -executeMethod BuildGame.Windows -logFile - | Out-Host
 ```
 
-En ambos casos el juego queda en `Build/Fortress.exe`. Para llevarlo a otro equipo, copia la carpeta `Build` entera; allí no hace falta Unity.
+En ambos casos el juego queda en `Build/Fortress.exe`. Para llevarlo a otro equipo, copia la carpeta `Build` entera; allí no hace falta Unity. También puedes [crear un instalador](#crear-los-instaladores).
 
 **Desde Visual Studio Code:** la opción «Fortress: compilar y jugar» de *Ejecutar y depurar* hace todo el proceso. Antes, pon la ruta de tu Unity en `.vscode/tasks.json`.
 
@@ -88,9 +100,67 @@ En ambos casos el juego queda en `Build/Fortress.exe`. Para llevarlo a otro equi
 
 El juego se maneja solo durante cerca de un minuto y se cierra. En la carpeta indicada deja capturas de pantalla y un `informe.txt`, donde cada comprobación aparece como `BIEN` o `MAL`. Con `-solo menus`, `-solo juego` o `-solo niveles` hace solo esa parte, y con `-solo capturas` rehace las imágenes de este documento. Además, `-solo efectos` fotografía paso a paso las explosiones y el tesla, `-solo tormenta` hace lo mismo con los relámpagos y la niebla, `-solo ritmo` mide los milisegundos por fotograma de cada nivel y `-clasicos` usa los gráficos del juego de MS-DOS.
 
+## Crear los instaladores
+
+El script `installer/build.ps1` genera tres instaladores a partir del juego ya compilado en `Build`. Además de lo anterior, necesitas el [SDK de .NET](https://dotnet.microsoft.com/download) 9 o posterior y conexión a Internet la primera vez, para que se descarguen WiX y las herramientas de Windows.
+
+Desde PowerShell, en la raíz del proyecto:
+
+```powershell
+.\installer\build.ps1 -TestCertificate
+```
+
+Los instaladores quedan en `installer/output`, con la versión en el nombre:
+
+| Fichero | Qué es |
+|---|---|
+| `TheFortress-1.0.0-Setup.exe` | Instalador de un solo fichero, con su propia ventana. Es el más sencillo para repartir el juego |
+| `TheFortress-1.0.0.msi` | Paquete de Windows Installer, con asistente para elegir la carpeta |
+| `TheFortress-1.0.0.msix` | Paquete de aplicación de Windows. Solo se puede instalar si está firmado |
+
+Opciones del script:
+
+| Opción | Para qué sirve |
+|---|---|
+| `-Only msi` | Hace solo los formatos indicados: `msi`, `exe` o `msix`, separados por comas. El EXE lleva dentro el MSI, así que `-Only exe` genera los dos |
+| `-Unity "C:\...\Unity.exe"` | Compila antes el juego; el proyecto tiene que estar cerrado en el editor |
+| `-Version 1.2.0` | Cambia la versión. Si no se indica, se usa la del proyecto de Unity (*Project Settings > Player > Version*) |
+| `-TestCertificate` | Firma los instaladores con un certificado de prueba, que se crea la primera vez |
+| `-Pfx mio.pfx` | Los firma con tu propio certificado; pide la contraseña |
+
+Sin `-TestCertificate` ni `-Pfx`, los instaladores van sin firmar: el MSI y el EXE funcionan, aunque Windows puede avisar de que el editor es desconocido, pero el MSIX no se puede instalar.
+
+Para instalar un MSIX firmado con el certificado de prueba, hay que dar antes por bueno ese certificado en cada equipo. Copia allí `installer/output/test.cer` y ejecuta esto en PowerShell como administrador, en la carpeta donde lo hayas dejado:
+
+```powershell
+Import-Certificate -FilePath .\test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+```
+
+El certificado de prueba es solo para probar en equipos propios. No compartas `test.pfx`, que contiene la clave privada.
+
+### Publicar una versión
+
+Al publicar una release en GitHub, el flujo [Instaladores](.github/workflows/release.yml) compila el juego, crea los instaladores y los adjunta a ella. La etiqueta tiene que ser la versión, como `v1.2.0`, y cada release debe llevar un número mayor que la anterior, para que el instalador sustituya a la versión ya instalada.
+
+Antes de la primera vez, añade estos secretos en *Settings > Secrets and variables > Actions*:
+
+| Secreto | Contenido |
+|---|---|
+| `UNITY_EMAIL` y `UNITY_PASSWORD` | La cuenta de Unity con la que se compila. Tiene que entrar con contraseña, no con Google u otro servicio, y sin verificación en dos pasos |
+| `UNITY_SERIAL` | Opcional: el número de serie, solo con una licencia de pago |
+| `FIRMA_PFX` y `FIRMA_PASSWORD` | Opcionales: el certificado de firma, en base64, y su contraseña |
+
+Sin certificado se publican el EXE y el MSI sin firmar; con él, los tres instaladores firmados.
+
+Para hacer un ensayo sin publicar nada, ejecuta el flujo a mano desde la pestaña *Actions*: los instaladores quedan como artefactos de esa ejecución.
+
 ## Cómo se juega
 
-Cada nivel esconde cuatro cofres con una pieza cada uno. Reúne las cuatro para abrir el portón y llega a la salida. En el último nivel, además, tendrás que derrotar al Señor de la Fortaleza.
+Cada nivel esconde seis cofres con una medalla cada uno. Reúne las seis para abrir el portón y llega a la salida. En el último nivel, además, tendrás que derrotar al Señor de la Fortaleza.
+
+### El minimapa
+
+Está arriba a la izquierda, con el norte arriba, y se mueve contigo. La flecha eres tú y los discos dorados son los cofres que todavía tienen su medalla; los que quedan lejos aparecen en el borde, en la dirección en la que están. Con las seis medallas, señala la salida.
 
 ### Controles
 
@@ -145,7 +215,7 @@ Empiezas con el cuchillo y la ballesta. Las demás hay que encontrarlas.
 - Desconfía de algunas paredes: puede haber una zona secreta detrás.
 - El doblador duplica el daño y la cadencia durante 30 segundos.
 - Tienes tres vidas. Ganas otra cada 10 000 puntos, pero no en los niveles en los que uses el ratón. Superar un nivel no da vidas.
-- Hay puntos extra por acabar un nivel en menos de ocho minutos y por eliminar a todos los enemigos.
+- Hay puntos extra por acabar un nivel en menos de veinte minutos y por eliminar a todos los enemigos.
 
 ## Estructura del proyecto
 
@@ -154,12 +224,15 @@ Empiezas con el cuchillo y la ballesta. Las demás hay que encontrarlas.
 | `Assets/Scripts/` | El código del juego |
 | `Assets/Editor/` | El menú de compilación |
 | `Assets/Resources/` | Los sombreadores; los que acaban en `HD` son los de los gráficos mejorados |
-| `Assets/StreamingAssets/fort/` | Mapas, dibujos, paleta y sonidos de la versión de MS-DOS |
+| `Assets/StreamingAssets/fort/` | Los mapas, y los dibujos, la paleta y los sonidos de la versión de MS-DOS |
 | `Assets/StreamingAssets/hd/` | Los dibujos en alta resolución, en un solo fichero |
 | `tools/arte-hd/` | El programa que genera ese fichero (necesita el SDK de .NET 10): `dotnet run -c Release` |
+| `installer/` | El script y los ficheros para crear los instaladores MSI, EXE y MSIX |
+| `tools/maps/` | El programa que genera los mapas (necesita el SDK de .NET 10): `dotnet run -c Release`. Comprueba que se llega a todo y deja un plano de cada nivel en `tools/maps/out/` |
+| `.github/workflows/` | El flujo que publica los instaladores con cada release |
 | `docs/capturas/` | Las imágenes de este documento |
 
-Si cambian los recursos del juego de MS-DOS, copia los nuevos ficheros de su carpeta `run/` a `Assets/StreamingAssets/fort/`. Si además cambian los números de las teselas, hay que actualizar `Assets/Scripts/Tiles.cs` a partir de `game/TILES.H` y volver a generar los dibujos en alta resolución; mientras no coincidan, el juego usa los gráficos clásicos.
+Si cambian los recursos del juego de MS-DOS, copia los nuevos ficheros de su carpeta `run/` a `Assets/StreamingAssets/fort/`, menos los `.MAP`, que son propios de esta versión. Si además cambian los números de las teselas, hay que actualizar `Assets/Scripts/Tiles.cs` a partir de `game/TILES.H` y volver a generar los dibujos en alta resolución; mientras no coincidan, el juego usa los gráficos clásicos.
 
 ## Créditos y licencia
 

@@ -1,0 +1,22 @@
+<!-- El EXE: el MSI dentro de un instalador de un solo fichero, con su propia ventana. Recibe el MSI ya hecho (Msi). -->
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputName>TheFortress-Setup</OutputName>
+    <OutputType>Bundle</OutputType>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <Cultures>es-es</Cultures>
+    <DefineConstants>Msi=$(Msi);VersionJuego=$(VersionJuego)</DefineConstants>
+    <SignOutput Condition="'$(FIRMA_HERRAMIENTA)' != ''">true</SignOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.BootstrapperApplications.wixext" Version="5.0.2" />
+    <EmbeddedResource Remove="es-es.wxl" />
+  </ItemGroup>
+  <!-- primero se firma el motor que va dentro y luego el conjunto -->
+  <Target Name="SignBundleEngine">
+    <Exec Command="&quot;$(FIRMA_HERRAMIENTA)&quot; sign $(FIRMA_ARGS) &quot;@(SignBundleEngine->'%(FullPath)')&quot;" EchoOff="true" />
+  </Target>
+  <Target Name="SignBundle">
+    <Exec Command="&quot;$(FIRMA_HERRAMIENTA)&quot; sign $(FIRMA_ARGS) &quot;@(SignBundle->'%(FullPath)')&quot;" EchoOff="true" />
+  </Target>
+</Project>

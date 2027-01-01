@@ -1,0 +1,52 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <!-- UpgradeCode no debe cambiar nunca: con él, una versión nueva sustituye a la anterior. -->
+  <Package Name="The Fortress" Manufacturer="Jon Urrutia y Javi Urrutia" Version="$(var.VersionJuego)" Language="3082" Codepage="1252" InstallerVersion="500" Scope="perMachine" UpgradeCode="8AA728F7-CB74-4E87-A85C-396293AECD6E">
+    <SummaryInformation Description="The Fortress: la fuga del castillo" Codepage="1252" />
+    <MajorUpgrade DowngradeErrorMessage="Ya hay instalada una versión más reciente de The Fortress." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="Fortress.ico" SourceFile="..\icons\Fortress.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Fortress.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/mendikat/the-fortress-v2" />
+    <!-- msiexec /i TheFortress.msi ESCRITORIO=0: sin acceso directo en el escritorio -->
+    <Property Id="ESCRITORIO" Value="1" Secure="yes" />
+
+    <Feature Id="Juego" Title="The Fortress">
+      <ComponentGroupRef Id="Ficheros" />
+      <ComponentRef Id="Ejecutable" />
+      <ComponentRef Id="AccesoEscritorio" />
+    </Feature>
+
+    <!-- El asistente pregunta la carpeta; no hay página de licencia -->
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Jugar ahora" />
+    <Property Id="WixShellExecTarget" Value="[#Fortress.exe]" />
+    <CustomAction Id="Jugar" BinaryRef="Wix4UtilCA_X64" DllEntry="WixShellExec" Impersonate="yes" />
+    <UI>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="2" Condition="NOT Installed" />
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="Jugar" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+    </UI>
+  </Package>
+
+  <Fragment>
+    <StandardDirectory Id="ProgramFiles64Folder"><Directory Id="INSTALLFOLDER" Name="The Fortress" /></StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Component Id="Ejecutable" Directory="INSTALLFOLDER" Guid="ADEE8DA0-0B44-46D3-AE04-CB80E886367A">
+      <File Id="Fortress.exe" Source="$(var.Juego)\Fortress.exe" KeyPath="yes">
+        <Shortcut Id="AccesoInicio" Name="The Fortress" Description="La fuga del castillo" Directory="ProgramMenuFolder" WorkingDirectory="INSTALLFOLDER" Icon="Fortress.ico" Advertise="yes" />
+      </File>
+    </Component>
+    <Component Id="AccesoEscritorio" Directory="INSTALLFOLDER" Guid="1D6B87A9-5BCA-40BF-B485-6EA3D33F74E8" Condition="ESCRITORIO = 1">
+      <RegistryValue Root="HKCU" Key="Software\Fortress\The Fortress" Name="Escritorio" Type="integer" Value="1" KeyPath="yes" />
+      <Shortcut Id="AccesoEscritorio" Name="The Fortress" Description="La fuga del castillo" Directory="DesktopFolder" Target="[INSTALLFOLDER]Fortress.exe" WorkingDirectory="INSTALLFOLDER" Icon="Fortress.ico" />
+    </Component>
+    <ComponentGroup Id="Ficheros" Directory="INSTALLFOLDER">
+      <Files Include="$(var.Juego)\**">
+        <Exclude Files="$(var.Juego)\Fortress.exe" />
+      </Files>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

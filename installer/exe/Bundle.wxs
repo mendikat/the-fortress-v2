@@ -1,0 +1,14 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+  <!-- UpgradeCode no debe cambiar nunca -->
+  <Bundle Name="The Fortress" Manufacturer="Jon Urrutia y Javi Urrutia" Version="$(var.VersionJuego)" UpgradeCode="C2C0D5E4-6F0B-4B53-9C0E-5B0B1F2E7A41" IconSourceFile="..\icons\Fortress.ico" AboutUrl="https://github.com/mendikat/the-fortress-v2">
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" LicenseUrl="" ShowVersion="yes" LogoFile="..\icons\logo64.png" LocalizationFile="es-es.wxl" LaunchTarget="[InstallFolder]\Fortress.exe" LaunchWorkingFolder="[InstallFolder]" />
+    </BootstrapperApplication>
+    <Variable Name="InstallFolder" Type="formatted" Value="[ProgramFiles64Folder]The Fortress" bal:Overridable="yes" />
+    <Chain>
+      <MsiPackage Id="Juego" SourceFile="$(var.Msi)" Visible="no">
+        <MsiProperty Name="INSTALLFOLDER" Value="[InstallFolder]" />
+      </MsiPackage>
+    </Chain>
+  </Bundle>
+</Wix>

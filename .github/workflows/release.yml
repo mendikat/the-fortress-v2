@@ -1,0 +1,128 @@
+# Al publicar una release, compila el juego, crea los instaladores y los adjunta a ella.
+# La versión sale de la etiqueta (v1.2.0). Lanzado a mano sirve de ensayo: deja los instaladores como artefactos.
+# Secretos: UNITY_EMAIL y UNITY_PASSWORD; opcionales, UNITY_SERIAL, FIRMA_PFX (en base64) y FIRMA_PASSWORD.
+name: Instaladores
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versión de los instaladores de ensayo'
+        default: '0.0.1'
+        required: true
+
+permissions:
+  contents: read
+
+# una licencia de Unity no da para dos compilaciones a la vez
+concurrency:
+  group: instaladores
+  cancel-in-progress: false
+
+jobs:
+  juego:
+    name: Compilar el juego
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Comprobar la versión y los secretos
+        id: version
+        env:
+          ETIQUETA: ${{ github.event.release.tag_name || inputs.version }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          version="${ETIQUETA#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "::error::La etiqueta '$ETIQUETA' tiene que ser como v1.2 o v1.2.3."; exit 1
+          fi
+          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
+            echo "::error::Faltan los secretos UNITY_EMAIL y UNITY_PASSWORD."; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+
+      - name: Compilar con Unity
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          cliVersion: v0.1.86
+          targetPlatform: StandaloneWindows64
+          buildMethod: BuildGame.Windows    # lo deja en Build/Fortress.exe
+          versioning: None
+
+      - name: Comprobar que hay juego
+        run: test -f Build/Fortress.exe
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: juego
+          path: Build
+          if-no-files-found: error
+          retention-days: 1
+
+  instaladores:
+    name: Crear los instaladores
+    needs: juego
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write    # para adjuntar ficheros a la release
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: juego
+          path: Build
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Crear los instaladores
+        shell: powershell
+        env:
+          VERSION: ${{ needs.juego.outputs.version }}
+          FIRMA_PFX: ${{ secrets.FIRMA_PFX }}
+          FIRMA_PASSWORD: ${{ secrets.FIRMA_PASSWORD }}
+        run: |
+          # sin certificado no se hace el MSIX: Windows no deja instalarlo sin firmar
+          $opciones = @{ Version = $env:VERSION; Only = @('msi', 'exe') }
+          if ($env:FIRMA_PFX) {
+            $pfx = Join-Path $env:RUNNER_TEMP 'firma.pfx'
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:FIRMA_PFX))
+            $clave = New-Object Security.SecureString
+            foreach ($c in "$env:FIRMA_PASSWORD".ToCharArray()) { $clave.AppendChar($c) }
+            $opciones.Only += 'msix'; $opciones.Pfx = $pfx; $opciones.Password = $clave
+          }
+          try { .\installer\build.ps1 @opciones }
+          finally { if ($pfx) { Remove-Item $pfx -Force } }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: instaladores
+          path: |
+            installer/output/*.exe
+            installer/output/*.msi
+            installer/output/*.msix
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Adjuntar a la release
+        if: github.event_name == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ETIQUETA: ${{ github.event.release.tag_name }}
+        run: |
+          shopt -s nullglob
+          gh release upload "$ETIQUETA" installer/output/*.exe installer/output/*.msi installer/output/*.msix --clobber --repo "$GITHUB_REPOSITORY"

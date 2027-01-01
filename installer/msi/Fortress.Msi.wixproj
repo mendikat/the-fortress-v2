@@ -1,0 +1,17 @@
+<!-- El MSI. Lo llama build.ps1, que le pasa la carpeta del juego compilado (Juego) y la versión (VersionJuego). -->
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputName>TheFortress</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <Cultures>es-es</Cultures>
+    <DefineConstants>Juego=$(Juego);VersionJuego=$(VersionJuego)</DefineConstants>
+    <SignOutput Condition="'$(FIRMA_HERRAMIENTA)' != ''">true</SignOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+  <Target Name="SignMsi">
+    <Exec Command="&quot;$(FIRMA_HERRAMIENTA)&quot; sign $(FIRMA_ARGS) &quot;%(SignMsi.FullPath)&quot;" EchoOff="true" />
+  </Target>
+</Project>
