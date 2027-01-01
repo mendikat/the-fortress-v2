@@ -86,7 +86,7 @@ En ambos casos el juego queda en `Build/Fortress.exe`. Para llevarlo a otro equi
 .\Build\Fortress.exe -prueba "$PWD\Logs\prueba"
 ```
 
-El juego se maneja solo durante cerca de un minuto y se cierra. En la carpeta indicada deja capturas de pantalla y un `informe.txt`, donde cada comprobación aparece como `BIEN` o `MAL`. Con `-solo menus`, `-solo juego` o `-solo niveles` hace solo esa parte, y con `-solo capturas` rehace las imágenes de este documento.
+El juego se maneja solo durante cerca de un minuto y se cierra. En la carpeta indicada deja capturas de pantalla y un `informe.txt`, donde cada comprobación aparece como `BIEN` o `MAL`. Con `-solo menus`, `-solo juego` o `-solo niveles` hace solo esa parte, y con `-solo capturas` rehace las imágenes de este documento. Además, `-solo efectos` fotografía paso a paso las explosiones y el tesla, `-solo tormenta` hace lo mismo con los relámpagos y la niebla, `-solo ritmo` mide los milisegundos por fotograma de cada nivel y `-clasicos` usa los gráficos del juego de MS-DOS.
 
 ## Cómo se juega
 
@@ -118,7 +118,7 @@ Los menús van con las flechas, Intro y Esc, o con el ratón.
 
 En el menú principal y en el de pausa, *Gráficos* cambia entre dos aspectos en cualquier momento:
 
-- **Mejorados:** dibujos a cuatro veces la resolución y en color real, paredes con relieve, luces con sombras, luna en los exteriores, agua con reflejos y resplandor del fuego. Necesitan una tarjeta gráfica con DirectX 11.
+- **Mejorados:** dibujos a cuatro veces la resolución y en color real, paredes con relieve, luces con sombras, luna, nubes y relámpagos en los exteriores, niebla baja en el cementerio, agua con reflejos y resplandor del fuego. Necesitan una tarjeta gráfica con DirectX 11.
 - **Clásicos:** la paleta de 256 colores y los píxeles del juego de MS-DOS.
 
 ### Armas

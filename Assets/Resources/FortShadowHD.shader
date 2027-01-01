@@ -21,7 +21,7 @@ Shader "Fort/ShadowHD"
                 float4 C = Cell((int2)floor(float2(i.w.x, -i.w.z))); clip(0.06 - abs(C.x - i.w.y)); float a;
                 if (_Blob > 0.5) { float d = length(i.uv * 2 - 1); a = saturate(1 - d); a = a * a * (3 - 2 * a); }
                 else { float b = 0.6 + i.uv.y * 4.2; a = tex2Dlod(_MainTex, float4(i.uv, 0, b)).a * (1 - i.uv.y * 0.75); a *= smoothstep(0, 0.02, i.uv.y); }
-                return float4(0, 0, 0, a * _Force);
+                return float4(0, 0, 0, a * _Force * Mist(i.w).a);
             }
             ENDCG
         }

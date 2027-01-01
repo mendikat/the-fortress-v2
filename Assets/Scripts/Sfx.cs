@@ -4,7 +4,7 @@ using UnityEngine;
 public sealed class Sfx : MonoBehaviour
 {
     readonly AudioSource[] ch = new AudioSource[24];
-    AudioSource wind, song, tesla;
+    AudioSource wind, song, tesla, storm; AudioClip[] peals;
     int next;
 
     public void Init()
@@ -14,7 +14,7 @@ public sealed class Sfx : MonoBehaviour
             ch[i] = Make("canal " + i);
             ch[i].rolloffMode = AudioRolloffMode.Linear; ch[i].minDistance = 2; ch[i].maxDistance = 36; ch[i].dopplerLevel = 0;
         }
-        wind = Make("viento"); song = Make("canción"); tesla = Make("tesla"); wind.loop = tesla.loop = true;
+        wind = Make("viento"); song = Make("canción"); storm = Make("trueno"); peals = new[] { Weather.Peal(1, false), Weather.Peal(2, false), Weather.Peal(3, true), Weather.Peal(4, true) }; tesla = Make("tesla"); wind.loop = tesla.loop = true;
     }
 
     AudioSource Make(string n)
@@ -41,6 +41,12 @@ public sealed class Sfx : MonoBehaviour
         var a = Pick(); a.transform.position = World.Pos(x, y, z); a.clip = c; a.pitch = Random.Range(0.985f, 1.015f); a.volume = FxVol; a.spatialBlend = 1; a.Play();
     }
 
+    /// <summary>pan: de qué lado viene, de -1 a 1.</summary>
+    public void Thunder(float vol, bool near, float pan)
+    {
+        storm.panStereo = pan; storm.volume = FxVol; storm.pitch = Random.Range(0.88f, 1.06f); storm.PlayOneShot(peals[(near ? 2 : 0) + Random.Range(0, 2)], vol);
+    }
+
     public bool SongOn => song.isPlaying;
     float windVol, songVol;
 
@@ -60,7 +66,7 @@ public sealed class Sfx : MonoBehaviour
         song.Play(); song.time = Mathf.Min(secs, song.clip.length - 0.1f);
     }
     public void StopSong() => song.Stop();
-    public void StopLevel() { wind.Stop(); song.Stop(); tesla.Stop(); }
+    public void StopLevel() { wind.Stop(); song.Stop(); tesla.Stop(); storm.Stop(); }
 
     static float FxVol => Options.Effects / (float)Options.MaxVol;
     /// <summary>Pone a lo que ya está sonando de fondo el volumen elegido; el viento cuenta como música.</summary>

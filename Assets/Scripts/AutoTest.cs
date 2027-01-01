@@ -6,7 +6,7 @@ using UnityEngine;
 
 /// <summary>Prueba automática: Fortress.exe -prueba carpeta. Juega trozos del nivel 1 y guarda capturas y un informe.
 /// Con -solo capturas rehace las imágenes de docs/capturas, cada una con un arma. Con -solo menus, -solo juego o -solo niveles hace solo esa parte (así pueden ir varias a la vez).
-/// Con -solo efectos fotografía paso a paso una explosión y el tesla. Con -solo ritmo mide los milisegundos por fotograma de cada nivel. -clasicos: todo con los gráficos del juego de DOS.</summary>
+/// Con -solo efectos fotografía paso a paso una explosión y el tesla. Con -solo tormenta, los relámpagos y la niebla de los niveles al raso. Con -solo ritmo mide los milisegundos por fotograma de cada nivel. -clasicos: todo con los gráficos del juego de DOS.</summary>
 public sealed class AutoTest : MonoBehaviour
 {
     Game g; string dir; StreamWriter log; int shots;
@@ -160,6 +160,7 @@ public sealed class AutoTest : MonoBehaviour
         if (only == "capturas") yield return Gallery();
         if (only == "ritmo") yield return Pace();
         if (only == "efectos") yield return Effects();
+        if (only == "tormenta") yield return Storm();
         Log("FIN"); Application.Quit();
     }
 
@@ -224,7 +225,7 @@ public sealed class AutoTest : MonoBehaviour
 
         // el final, a saltos
         g.StartEnding(); yield return Listen(2); Check("suena la canción del final", loud > 0.002f, $"{loud:0.000}");
-        foreach (float s in new[] { 6f, 16f, 30f, 60f, 150f }) { g.EndingStart = Time.time - s; yield return Shot("final-" + (int)s); }
+        foreach (float s in new[] { 6f, 16f, 29f, 35f, 60f, 150f }) { g.EndingStart = Time.time - s; yield return Shot("final-" + (int)s); }
         g.EndingStart = Time.time - Game.EndingLength; yield return null; yield return null; Check("del final al título", g.State == Game.Mode.Title && g.Menu == Game.Page.Main);
     }
 
@@ -278,6 +279,27 @@ public sealed class AutoTest : MonoBehaviour
             Arm(Game.Tesla); g.K.Fire = true; yield return Ticks(8); for (int i = 0; i < 3; i++) { yield return Ticks(3); yield return Shot($"tesla-{level}-{i}"); }
             sum = frames = 0; for (float t = 0; t < 1; t += Time.deltaTime) { g.Health = 100; yield return null; sum += Time.unscaledDeltaTime * 1000; frames++; }
             g.K = default; yield return Ticks(30); Check("tesla", g.TeslaBolt == 0, $"{sum / frames:0.0} ms de media");
+        }
+    }
+
+    /// <summary>Los niveles al raso: en calma, con un relámpago entre nubes, con un rayo a tierra y, en el cementerio, la niebla al moverse por ella.</summary>
+    IEnumerator Storm()
+    {
+        yield return new WaitForSeconds(0.6f);
+        foreach (int level in new[] { 5, 1, 3 })
+        {
+            g.NewGame(level); foreach (var e in g.W.Sprites) if (e.Stat == Stat.Enemy) e.Timer = 100000; yield return Ticks(20); g.Weather.Auto = false; Arm(Game.Knife); g.MessageUntil = 0;
+            int best = 0; for (int k = 0; k < 32; k++) { float a = k * 64, far = g.W.Ray(g.X, g.Y, g.Z, Mathf.Cos(a * Mathf.PI / 1024), Mathf.Sin(a * Mathf.PI / 1024), 0, 60000, false).Dist, old = g.W.Ray(g.X, g.Y, g.Z, Mathf.Cos(best * Mathf.PI / 1024), Mathf.Sin(best * Mathf.PI / 1024), 0, 60000, false).Dist; if (far > old) best = (int)a; }
+            g.Ang = best; g.Pitch = 8; yield return Ticks(4); yield return Shot($"calma-{level + 1}");
+            foreach (bool ground in new[] { false, true })
+            {
+                g.Weather.Launch(g.Ang / 2048 + 0.02f, ground, 1); yield return Ticks(ground ? 3 : 5); Time.timeScale = 0; yield return Shot($"{(ground ? "rayo" : "relampago")}-{level + 1}"); Check($"nivel {level + 1}: {(ground ? "rayo" : "relámpago")}", g.Weather.Flash.b > 0.1f, $"{g.Weather.Flash.b:0.00}"); Time.timeScale = 1; yield return Ticks(100);
+                Check("se apaga", g.Weather.Flash.b == 0);
+            }
+            Options.Music = 0; GetComponent<Sfx>().Volumes(); g.Weather.Launch(g.Ang / 2048, true, 1); yield return Ticks(20); yield return Listen(5); Check("trueno", loud > 0.02f, $"{loud:0.000}"); Options.Music = Options.MaxVol;
+            if (level != 5) continue;
+            g.Pitch = -14; yield return Shot("niebla"); yield return Ticks(160); yield return Shot("niebla-4s"); g.K.F = g.K.Run = true; yield return Ticks(60); g.K = default; g.Ang += 1024; yield return Ticks(3); yield return Shot("niebla-estela");
+            Arm(Game.Bazooka); g.Pitch = -6; g.K.Fire = true; yield return Ticks(3); g.K = default; yield return Ticks(60); yield return Shot("niebla-explosion");
         }
     }
 

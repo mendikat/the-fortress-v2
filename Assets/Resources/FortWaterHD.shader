@@ -33,7 +33,7 @@ Shader "Fort/WaterHD"
                 float2 f = frac(g); float edge = 9; if (Cell((int2)floor(g) + int2(-1, 0)).x > i.w.y) edge = min(edge, f.x); if (Cell((int2)floor(g) + int2(1, 0)).x > i.w.y) edge = min(edge, 1 - f.x); if (Cell((int2)floor(g) + int2(0, -1)).x > i.w.y) edge = min(edge, f.y); if (Cell((int2)floor(g) + int2(0, 1)).x > i.w.y) edge = min(edge, 1 - f.y);
                 float foam = smoothstep(0.09 + 0.05 * sin(_FClock * 1.3 + g.x * 2 + g.y * 2), 0, edge + (h - 0.5) * 0.16) * 0.35;
                 float a = 1 - exp(-deep / max(V.y, 0.16) * 0.42); float3 body = float3(0.012, 0.05, 0.055) * (0.4 + o.dif * 1.6);
-                float3 c = body * a * (1 - F) + ref * F + o.spec + foam * o.dif * 0.5; a = saturate(a * (1 - F) + F + foam); return float4(Air(c, i.w) , a);
+                float3 c = body * a * (1 - F) + ref * F + o.spec + foam * o.dif * 0.5; a = saturate(a * (1 - F) + F + foam); return float4(Air(c, i.w, a) , a);
             }
             ENDCG
         }

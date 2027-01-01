@@ -279,7 +279,9 @@ public sealed class Hud
 
     // ------------------------------------------------------------------ el final (ending de FORT.C): la barca se aleja hacia la luna
     static readonly (int y, bool big, string text)[] credits = { (0, true, "THE FORTRESS"), (20, false, "LA FUGA DEL CASTILLO"), (70, false, "PROGRAMMER"), (82, true, "JON URRUTIA"),
-        (126, false, "ARCHITECT"), (138, true, "JAVI URRUTIA"), (224, true, "FIN") };
+        (126, false, "ARCHITECT"), (138, true, "JAVI URRUTIA"),
+        (224, false, "\"LA LIBERTAD NO TIENE PRECIO NI DUEÑO."), (238, false, "ES EL ÚLTIMO REFUGIO DEL ALMA"), (252, false, "Y LA ÚNICA BANDERA"), (266, false, "QUE MERECE LA PENA DEFENDER,"), (280, false, "INCLUSO CUANDO TODO PARECE PERDIDO\""),
+        (400, true, "FIN") };
 
     void Ending()
     {

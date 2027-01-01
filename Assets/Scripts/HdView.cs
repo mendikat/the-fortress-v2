@@ -16,6 +16,8 @@ public sealed class HdView
     readonly Mesh sparks = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; readonly List<Vector3> sv = new List<Vector3>(); readonly List<Vector2> su = new List<Vector2>(); readonly List<Color> sc = new List<Color>(); readonly List<int> st = new List<int>();
     readonly MaterialPropertyBlock mpb = new MaterialPropertyBlock();
     readonly bool outdoors;
+    /// <summary>Solo en los niveles con cielo.</summary>
+    public readonly Weather Weather;
     static readonly Vector3 Moon = Quaternion.AngleAxis(-66.8f, Vector3.down) * (Quaternion.AngleAxis(38, Vector3.forward) * Vector3.right);
     public static readonly Color MoonColor = new Color(0.30f, 0.40f, 0.66f, 1);
     /// <summary>La luz que da en el arma del jugador.</summary>
@@ -24,7 +26,7 @@ public sealed class HdView
 
     static readonly Color FireCol = new Color(1, 0.56f, 0.25f), CandleCol = new Color(1, 0.65f, 0.34f);
 
-    public HdView(World world)
+    public HdView(World world, bool cemetery)
     {
         w = world; int n = w.W * w.H;
         grid = Map(TextureFormat.RGBAHalf); edge = Map(TextureFormat.RGBA32); pics = Map(TextureFormat.RGBA32); cells = new Color[n];
@@ -49,11 +51,11 @@ public sealed class HdView
         edge.SetPixels32(e); edge.Apply(false); pics.SetPixels32(p); pics.Apply(false); Refresh();
         foreach (var s in w.Sprites) if (!s.Dead) Fixed(s);
         lists = new uint[n * (PerCell + 1)]; buf = new float[Math.Max(lights.Count, 1) * 8]; seen = new float[lights.Count]; Assign();
-        lightBuf = new ComputeBuffer(Math.Max(lights.Count, 1), 32); cellBuf = new ComputeBuffer(lists.Length, 4); cellBuf.SetData(lists); Preload();
+        lightBuf = new ComputeBuffer(Math.Max(lights.Count, 1), 32); cellBuf = new ComputeBuffer(lists.Length, 4); cellBuf.SetData(lists); if (outdoors) Weather = new Weather(w, cemetery); Preload();
     }
 
     Texture2D Map(TextureFormat f) => new Texture2D(w.W, w.H, f, false, true) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-    public void Dispose() { lightBuf?.Release(); cellBuf?.Release(); lightBuf = cellBuf = null; foreach (var o in new UnityEngine.Object[] { grid, edge, pics, sparks }) UnityEngine.Object.Destroy(o); }
+    public void Dispose() { Weather?.Dispose(); lightBuf?.Release(); cellBuf?.Release(); lightBuf = cellBuf = null; foreach (var o in new UnityEngine.Object[] { grid, edge, pics, sparks }) UnityEngine.Object.Destroy(o); }
 
     /// <summary>Las alturas; hay que repetirlo cuando se mueve una puerta.</summary>
     public void Refresh()
@@ -155,7 +157,7 @@ public sealed class HdView
     readonly List<(float d, int i)> near = new List<(float, int)>();
     public void Prepare(Game g, Camera cam, float time)
     {
-        var eye = cam.transform.position; near.Clear();
+        var eye = cam.transform.position; near.Clear(); if (Weather != null) Weather.Update(g, cam.transform); else Weather.Off();
         for (int i = 0; i < lights.Count; i++)
         {
             var l = lights[i]; float f = l.Fire ? Flicker(time, l.Phase) : 1; float j = l.Fire ? 0.035f : 0; var p = l.Pos + new Vector3(Mathf.PerlinNoise(time * 5, l.Phase) - 0.5f, Mathf.PerlinNoise(time * 6, l.Phase + 9) - 0.5f, Mathf.PerlinNoise(time * 5.5f, l.Phase + 5) - 0.5f) * j;
@@ -179,7 +181,7 @@ public sealed class HdView
         int sect = w.SectAt(eye.x * 256, -eye.z * 256); Vector3 h = Vector3.one * 0.13f;
         if (sect >= 0)
         {
-            var s = w.Sectors[sect]; if (s.Sky) h += new Vector3(MoonColor.r, MoonColor.g, MoonColor.b) * 0.4f; int id = Mathf.FloorToInt(-eye.z) * w.W + Mathf.FloorToInt(eye.x);
+            var s = w.Sectors[sect]; if (s.Sky) { h += new Vector3(MoonColor.r, MoonColor.g, MoonColor.b) * 0.4f; if (Weather != null) h += new Vector3(Weather.Flash.r, Weather.Flash.g, Weather.Flash.b) * 0.8f; } int id = Mathf.FloorToInt(-eye.z) * w.W + Mathf.FloorToInt(eye.x);
             for (int i = 0; i < lists[id * 9]; i++) { var l = lights[(int)lists[id * 9 + 1 + i]]; float d2 = (l.Pos - eye).sqrMagnitude, k = Mathf.Max(0, 1 - d2 * d2 / Mathf.Pow(l.Radius, 4)); if (k > 0 && Sees(eye, l.Pos)) h += l.Col * (k * k / (d2 + 1.2f) * 0.8f); }
         }
         foreach (var l in dyn) { float d2 = (l.Pos - eye).sqrMagnitude, k = Mathf.Max(0, 1 - d2 / (l.Radius * l.Radius)); h += l.Col * (k * 0.35f / (d2 + 1)); }

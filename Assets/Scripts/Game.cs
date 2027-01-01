@@ -14,6 +14,7 @@ public sealed partial class Game : MonoBehaviour
     public static readonly string[] LevelNames = { "NIVEL 1: LAS MAZMORRAS", "NIVEL 2: EL PATIO DE ARMAS", "NIVEL 3: LA TORRE DEL HOMENAJE", "NIVEL 4: LAS MURALLAS",
         "NIVEL 5: LAS CATACUMBAS", "NIVEL 6: EL CEMENTERIO", "NIVEL 7: LAS MINAS DE HIERRO", "NIVEL 8: EL SALÓN DEL SEÑOR" };
     static readonly bool[] outdoors = { false, true, false, true, false, true, false, false };
+    public const int Cemetery = 5;
 
     public Mode State = Mode.Title;
     public World W;
@@ -157,6 +158,9 @@ public sealed partial class Game : MonoBehaviour
         bool hd = Hd.On && show; cam.allowHDR = cam.allowMSAA = hd; cam.targetTexture = hd ? Hd.Scene(Screen.width, Screen.height * 168 / 200) : null;
         cam.rect = hd ? new Rect(0, 0, 1, 1) : new Rect(0, 32 / 200f, 1, 168 / 200f); if (!Hd.On) Hd.Release();
     }
+    public Weather Weather => view?.Hd?.Weather;
+    /// <summary>Un trueno; bajo techo se oye apagado.</summary>
+    public void Thunder(float vol, bool near, float pan) => sfx.Thunder(vol * (Here.Sky ? 1 : 0.5f) * (Underwater ? 0.4f : 1), near, pan);
     public Color HandLight => view?.Hd != null ? view.Hd.Hand : Color.white;
     /// <summary>El reloj del nivel, sin escalones entre un movimiento y otro.</summary>
     public float SmoothClock => LevelClock + (State == Mode.Play ? Mathf.Clamp01(acc) : 0);

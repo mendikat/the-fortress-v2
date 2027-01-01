@@ -123,7 +123,7 @@ public sealed class LevelView
         if (open)        // entre zonas de cielo a distinta altura no hay pared: el cielo también va detrás de todo
             Graphics.DrawMesh(dome, Matrix4x4.TRS(cam.transform.position, Quaternion.identity, Vector3.one * 200), global::Hd.On ? global::Hd.Sky : BuildData.Sky(), 0, cam, 0, null, false, false);
         if (Dirty) { Dirty = false; Build(moving, true); Hd?.Refresh(); }
-        if (global::Hd.On != (Hd != null)) { Hd?.Dispose(); Hd = global::Hd.On ? new HdView(w) : null; }
+        if (global::Hd.On != (Hd != null)) { Hd?.Dispose(); Hd = global::Hd.On ? new HdView(w, g.Level == Game.Cemetery) : null; }
         if (Hd != null) { DrawHd(g, cam, yaw, clock, ahead); return; }
         foreach (var b in new[] { fixedPart, moving })
             for (int i = 0; i < b.Mats.Length; i++) Graphics.DrawMesh(b.Mesh, Matrix4x4.identity, b.Mats[i], 0, cam, i);
