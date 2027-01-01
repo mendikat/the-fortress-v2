@@ -161,6 +161,18 @@ Cada nivel esconde seis cofres con una medalla cada uno. Reúne las seis para ab
 
 Está arriba a la izquierda, con el norte arriba, y se mueve contigo. La flecha eres tú y los discos dorados son los cofres que todavía tienen su medalla; los que quedan lejos aparecen en el borde, en la dirección en la que están. Con las seis medallas, señala la salida.
 
+Para ver el nivel entero, entra en *Mapa* en el menú de pausa. Las zonas secretas no aparecen.
+
+### El modo desarrollador
+
+Se activa en el menú de pausa: da todas las armas y te hace invencible. Además, en *Mapa* puedes ir a cualquier sitio de cualquier nivel:
+
+1. Elige el nivel con las flechas izquierda y derecha, o con un clic en sus flechas.
+2. Marca el sitio con un clic en el mapa, o mueve la marca con W, A, S y D. Si no la mueves, irás a la entrada del nivel.
+3. Pulsa *Teletransportar*. Apareces en el hueco libre más cercano a la marca.
+
+Ir a otro nivel lo empieza de nuevo, pero conservas los puntos, las vidas y las armas.
+
 ### Controles
 
 Las teclas se eligen en el menú, en *Sensibilidad y teclas*. Las clásicas son las del juego de MS-DOS.
