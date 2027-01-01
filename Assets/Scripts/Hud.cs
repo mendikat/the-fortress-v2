@@ -347,6 +347,29 @@ public sealed class Hud
         if (g.Health > 0) Pic(160, 84, T.CROSSHAIR, 1, 1, 168, true);
     }
 
+    /// <summary>El plano, arriba a la izquierda, con las medallas que faltan; las que quedan fuera se asoman al borde, hacia donde están. Dice si deja sitio a su derecha.</summary>
+    bool Mini(long t)
+    {
+        const int R = MiniMap.Half, S = MiniMap.Size; var m = g.Map; var w = g.W; float px = g.X / World.Cell, py = g.Y / World.Cell; bool lit = (t & 64) != 0; float pulse = 0.75f + 0.25f * Mathf.Sin(Time.time * 5);
+        if (!Hd.On)
+        {
+            const int O = 5; int cx = Mathf.FloorToInt(px), cy = Mathf.FloorToInt(py); void Dot(int x, int y, Color32 c, int r) { for (int j = -r; j <= r; j++) for (int i = -r; i <= r; i++) if (Mathf.Abs(i) + Mathf.Abs(j) <= r) Put(O + R + x + i, O + R + y + j, c); }
+            for (int j = -1; j <= S; j++) for (int i = -1; i <= S; i++) { if (i < 0 || j < 0 || i == S || j == S) { Put(O + i, O + j, MiniMap.Frame); continue; } var c = m.At(cx + i - R, cy + j - R); Put(O + i, O + j, c.a == 0 ? MiniMap.Back : c); }
+            foreach (var s in w.Sprites) if (s.Stat == Stat.Chest && !s.Dead) Dot(Mathf.Clamp(Mathf.FloorToInt(s.X / World.Cell) - cx, -R + 2, R - 2), Mathf.Clamp(Mathf.FloorToInt(s.Y / World.Cell) - cy, -R + 2, R - 2), lit ? MiniMap.Gold : new Color32(190, 140, 30, 255), 2);
+            if (g.Pieces >= Game.NumPieces) Dot(Mathf.Clamp(m.ExitX - cx, -R + 2, R - 2), Mathf.Clamp(m.ExitY - cy, -R + 2, R - 2), lit ? MiniMap.Open : MiniMap.Gold, 2);
+            float a = g.Ang * Mathf.PI / 1024; Dot(0, 0, Color.white, 1); for (int i = 2; i < 5; i++) Put(O + R + Mathf.RoundToInt(Mathf.Cos(a) * i), O + R + Mathf.RoundToInt(Mathf.Sin(a) * i), Color.white); return false;
+        }
+        float k = uy, x0 = Mathf.Max(5 * uy, 0), y0 = 5 * uy, size = S * k; var box = new Rect(x0, y0, size, size); var mid = new Vector2(x0 + size / 2, y0 + size / 2); var old = GUI.color;      // en la esquina de verdad de la pantalla
+        Fill(new Rect(x0 - k, y0 - k, size + 2 * k, size + 2 * k), MiniMap.Frame); Fill(box, new Color(0.03f, 0.035f, 0.055f)); GUI.color = Color.white; float half = S / 2f;
+        float u0 = Mathf.Max(px - half, 0), u1 = Mathf.Min(px + half, w.W), v0 = Mathf.Max(py - half, 0), v1 = Mathf.Min(py + half, w.H);
+        if (u1 > u0 && v1 > v0) GUI.DrawTextureWithTexCoords(new Rect(mid.x + (u0 - px) * k, mid.y + (v0 - py) * k, (u1 - u0) * k, (v1 - v0) * k), m.Tex, Rect.MinMaxRect(u0 / w.W, 1 - v1 / w.H, u1 / w.W, 1 - v0 / w.H), true);
+        void Mark(float x, float y, Texture tex, float r, Color c) { float e = half - 3.5f, dx = x - px, dy = y - py; bool far = Mathf.Abs(dx) > e || Mathf.Abs(dy) > e; if (far) { float q = e / Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)); dx *= q; dy *= q; r *= 0.8f; } GUI.color = c; GUI.DrawTexture(new Rect(mid.x + (dx - r) * k, mid.y + (dy - r) * k, 2 * r * k, 2 * r * k), tex, ScaleMode.ScaleToFit, true); }
+        foreach (var s in w.Sprites) if (s.Stat == Stat.Chest && !s.Dead) { float x = s.X / World.Cell, y = s.Y / World.Cell; Mark(x, y, Halo, 6 * pulse, new Color(1, 0.75f, 0.2f, 0.75f)); Mark(x, y, Hd.Tex(T.PIECE), 3.6f, Color.white); }
+        if (g.Pieces >= Game.NumPieces) { Mark(m.ExitX + 0.5f, m.ExitY + 0.5f, Halo, 9 * pulse, new Color(1, 0.4f, 0.1f, 1)); Mark(m.ExitX + 0.5f, m.ExitY + 0.5f, Halo, 3, Color.white); }
+        var back = GUI.matrix; GUIUtility.RotateAroundPivot(g.Ang * 360 / 2048, mid); GUI.color = Color.white; GUI.DrawTexture(new Rect(mid.x - 3.2f * k, mid.y - 3.2f * k, 6.4f * k, 6.4f * k), MiniMap.Arrow); GUI.matrix = back; GUI.color = old;
+        return left > x0 + size;
+    }
+
     void Bar(long t)
     {
         bool play = g.State == Game.Mode.Play;
@@ -363,11 +386,11 @@ public sealed class Hud
         }
         Pic(0, 168, T.STATUSBAR);
         Text(30, 180, g.Health.ToString(), true, false); Text(52, 180, "X" + g.Lives, false, false);
-        for (int i = 0; i < 4; i++) Pic(82 + i * 19, 174, i < g.Pieces ? T.PIECE : T.PIECE_OFF, 0.75f);
+        for (int i = 0; i < Game.NumPieces; i++) Pic(82 + i * 12.6f, 177, i < g.Pieces ? T.PIECE : T.PIECE_OFF, 0.5f);
         Text(198, 180, g.AmmoText, true, false); Text(226, 172, g.WeaponSlot.ToString(), false, false); Text(279, 180, g.Score.ToString("000000"), false, true);
         if (!play) return;
         if (g.DevMode) Text(238, 16, "DESARROLLADOR", false, false);
-        int y = 4;
+        bool aside = Mini(t); int y = aside ? 4 : 12 + MiniMap.Size;        // el escudo y el doblador, debajo del plano si no caben a su lado
         if (g.Armor > 0) { Pic(4, y, T.SHIELD, 0.37f); Text(22, y + 4, g.Armor.ToString(), true, false); y += 20; }
         if (g.DoubleTime > 0) { Pic(4, y, T.DOUBLER, 0.5f); Text(22, y + 4, "X2 " + g.DoubleTime / Game.Tps, (g.DoubleTime / 10 & 1) != 0, false); }
         int s = g.LevelClock / Game.Tps; string c = $"{s / 60}:{s % 60:00}"; Text(316 - c.Length * 6, 4, c, false, false);

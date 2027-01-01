@@ -96,7 +96,6 @@ public sealed class World
             s.Sect = f.ReadInt16(); s.Stat = (Stat)f.ReadInt16(); s.Ang = f.ReadInt16(); f.ReadBytes(8);
             s.Lotag = f.ReadInt16(); f.ReadBytes(4);
             if (Hangs(s.Pic)) s.Z -= Raise;
-            if (file == "MINAS.MAP" && s.Pic == T.BARREL && C(s.X) == 62 && C(s.Y) == 39) s.X -= 2 * Cell;      // encerraba un rincón
             Sprites.Add(s);
         }
         // qué sector ocupa cada celda: se rellena entre cada pareja de paredes verticales de la fila
@@ -169,8 +168,21 @@ public sealed class World
                 float go = a < b ? a - size - 4 : -(b - size - 4); if (q == 0) s.X += go; else s.Y += go; s.Sect = Mathf.Max(SectAt(s.X, s.Y), 0);
             }
         }
-        Untangle();
+        Untangle(); Index();
     }
+
+    // por casillas, los objetos que estorban (no se mueven) y, aparte, los enemigos: así chocar no cuesta más en un mapa grande
+    const int Margin = 130; static readonly List<Spr> none = new List<Spr>(); List<Spr>[] still; readonly List<Spr> foes = new List<Spr>();
+    void Index()
+    {
+        still = new List<Spr>[W * H]; foes.Clear();
+        foreach (var s in Sprites)
+        {
+            if ((s.Cstat & 1) == 0 || s.Dead) continue; if (s.Stat == Stat.Enemy) { foes.Add(s); continue; }
+            for (int cy = Mathf.Max(C(s.Y - s.BoxY - Margin), 0); cy <= Mathf.Min(C(s.Y + s.BoxY + Margin), H - 1); cy++) for (int cx = Mathf.Max(C(s.X - s.BoxX - Margin), 0); cx <= Mathf.Min(C(s.X + s.BoxX + Margin), W - 1); cx++) (still[cy * W + cx] ??= new List<Spr>()).Add(s);
+        }
+    }
+    List<Spr> Still(float x, float y) { int cx = C(x), cy = C(y); return cx < 0 || cy < 0 || cx >= W || cy >= H ? none : still[cy * W + cx] ?? none; }
 
     /// <summary>Con cuántos objetos cierra el paso s, puesto en (x, y), en un pasillo que se cruza en el sentido q: los que están al otro lado, en zigzag.</summary>
     int Shuts(Spr s, int q, float x, float y)
@@ -236,7 +248,7 @@ public sealed class World
                 if (was && Math.Max(Mathf.Abs(x - mx), Mathf.Abs(y - my)) >= Math.Max(Mathf.Abs(ox - mx), Mathf.Abs(oy - my))) continue;
                 return true;
             }
-        foreach (var s in Sprites)
+        for (int pass = 0; pass < 2; pass++) foreach (var s in pass == 0 ? Still(x, y) : foes)
         {
             if ((s.Cstat & 1) == 0 || s == self || s.Dead) continue;
             float b = Body(s, self, half); if (Mathf.Abs(x - s.X) >= b + s.BoxX || Mathf.Abs(y - s.Y) >= b + s.BoxY) continue;
@@ -276,7 +288,7 @@ public sealed class World
                 if (k == cur || Solid(k, cur, feet, head, step)) continue;
                 floor = Mathf.Min(floor, Sectors[k].Floor); ceil = Mathf.Max(ceil, Sectors[k].Ceil);
             }
-        foreach (var s in Sprites)
+        for (int pass = 0; pass < 2; pass++) foreach (var s in pass == 0 ? Still(x, y) : foes)
         {
             if ((s.Cstat & 1) == 0 || s == self || s.Dead) continue;
             float top = s.Z - s.Height, b = Body(s, self, half);

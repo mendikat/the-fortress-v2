@@ -53,9 +53,12 @@ public sealed class Sfx : MonoBehaviour
     /// <summary>El fondo de un nivel: el viento y, solo el primer minuto, el órgano, que al cargar sigue por donde iba el reloj.</summary>
     public void Level(bool outdoors, float secs)
     {
-        Wind(outdoors ? 80 : 45);
+        Wind(outdoors ? 80 : 45); air = outdoors ? 1 : 0;
         if (secs < 60) Song("ORGANO.RAW", 170, secs); else StopSong();       // el órgano dura un minuto justo
     }
+    float air;
+    /// <summary>El viento arrecia al salir al raso y se queda fuera al entrar. Se llama en cada movimiento.</summary>
+    public void Air(bool sky) { float a = Mathf.MoveTowards(air, sky ? 1 : 0, 0.02f); if (a == air) return; air = a; windVol = Mathf.Lerp(30, 90, air) / 255; Volumes(); }
     public void Title() { StopLevel(); Wind(80); Song("ORGANO.RAW", 170); song.loop = true; }
     public void Ending() { StopLevel(); Song("MEMORIA.RAW", 255); }
 

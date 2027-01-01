@@ -36,7 +36,7 @@ public sealed partial class Game
         {
             for (int i = 0; i < 4; i++) Blast(s.X + R(256) - 128, s.Y + R(256) - 128, s.Z - R(512) * 16, 76);
             sfx.At("EXPLODE", s.X, s.Y, s.Z); BossDead = true;
-            if (Pieces >= 4) UnlockExit(); else Say("¡EL SEÑOR DE LA FORTALEZA HA CAÍDO!");
+            if (Pieces >= NumPieces) UnlockExit(); else Say("¡EL SEÑOR DE LA FORTALEZA HA CAÍDO!");
         }
         if (s.Type == Piranha || (s.Type == Jailer && R(2) == 0)) return;
         var d = Spawn(s.X + R(64) - 32, s.Y + R(64) - 32, s.Z, dropPic[s.Type], Stat.Pickup, 15); if (d != null) d.Lotag = dropLot[s.Type];
@@ -134,6 +134,8 @@ public sealed partial class Game
         if (Mathf.Repeat(s.Ang - AngleTo(s.X - X, s.Y - Y), 2048) < 1024) s.Cstat &= ~4; else s.Cstat |= 4;               // de perfil, hacia donde nada
     }
 
+    /// <summary>A más de esta distancia no pueden ver al jugador ni se les ve andar: no se mueven.</summary>
+    const float Asleep = 11000;
     void EnemiesTick()
     {
         foreach (var s in W.Sprites)
@@ -148,8 +150,8 @@ public sealed partial class Game
                 if (s.Pic == EPic(s, FDie + 3)) { s.Rep = s.Type == Lord ? 44 : s.Type == Piranha ? 20 : 26; s.Stat = Stat.Corpse; }
                 continue;
             }
+            float d = Dist(X - s.X, Y - s.Y); if (d > Asleep) continue;
             if (s.Type == Piranha) { PiranhaTick(s); continue; }
-            float d = Dist(X - s.X, Y - s.Y);
             bool sees = Health > 0 && d < (Underwater ? 700 : 9000) && W.CanSee(s.X, s.Y, s.Z - BuildData.Tiles[T.JAILER].H * s.Rep * 4 + 1024, X, Y, Z);
             switch (s.State)
             {

@@ -102,7 +102,9 @@ public sealed class Weather
 
     void Mist(Vector3 eye, float dt)
     {
-        float keep = Mathf.Exp(-dt * 0.42f); for (int i = 0; i < gap.Length; i++) if (gap[i] != 0) gap[i] = gap[i] < 0.004f ? 0 : gap[i] * keep;
+        float keep = Mathf.Exp(-dt * 0.42f); const int Around = 50 * Fine;      // solo lo que se alcanza a ver; más lejos se queda como estaba
+        int ex = (int)(eye.x * Fine), ey = (int)(-eye.z * Fine), ax = Mathf.Clamp(ex - Around, 0, gw), bx = Mathf.Clamp(ex + Around, 0, gw), ay = Mathf.Clamp(ey - Around, 0, gh), by = Mathf.Clamp(ey + Around, 0, gh);
+        for (int y = ay; y < by; y++) for (int i = y * gw + ax; i < y * gw + bx; i++) if (gap[i] != 0) gap[i] = gap[i] < 0.004f ? 0 : gap[i] * keep;
         if (dt > 0)
         {
             float speed = Mathf.Min(new Vector2(eye.x - lastX, eye.z - lastZ).magnitude / dt, 6); lastX = eye.x; lastZ = eye.z; Push(eye.x, eye.z, 0.9f + speed * 0.1f, 0.3f + speed * 0.09f);
@@ -114,7 +116,7 @@ public sealed class Weather
                 else if (s.Stat == Stat.Enemy && s.Seen && Mathf.Abs(s.X - s.OldX) + Mathf.Abs(s.Y - s.OldY) > 1) Push(x, z, 0.85f, 0.6f);
             }
         }
-        for (int i = 0; i < gap.Length; i++) bytes[i] = (byte)(Mathf.Min(gap[i], 1) * 255); holes.SetPixelData(bytes, 0); holes.Apply(false);
+        for (int y = ay; y < by; y++) for (int i = y * gw + ax; i < y * gw + bx; i++) bytes[i] = (byte)(Mathf.Min(gap[i], 1) * 255); holes.SetPixelData(bytes, 0); holes.Apply(false);
         Shader.SetGlobalTexture("_FMist", mist); Shader.SetGlobalTexture("_FHoles", holes);
     }
 

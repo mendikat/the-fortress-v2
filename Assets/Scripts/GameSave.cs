@@ -6,7 +6,7 @@ using UnityEngine;
 public sealed partial class Game
 {
     public const int NumSlots = 5;
-    const int SaveMagic = 0x31555346;       // "FSU1"
+    const int SaveMagic = 0x32555346;       // "FSU2": las partidas de los mapas pequeños (FSU1) ya no sirven
     public static string SaveDir;
 
     static string SlotFile(int n) => Path.Combine(SaveDir ?? Application.persistentDataPath, $"fort{n + 1}.sav");

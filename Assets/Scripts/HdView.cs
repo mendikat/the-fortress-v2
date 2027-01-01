@@ -15,7 +15,8 @@ public sealed class HdView
     readonly List<Light> dyn = new List<Light>();
     readonly Mesh sparks = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; readonly List<Vector3> sv = new List<Vector3>(); readonly List<Vector2> su = new List<Vector2>(); readonly List<Color> sc = new List<Color>(); readonly List<int> st = new List<int>();
     readonly MaterialPropertyBlock mpb = new MaterialPropertyBlock();
-    readonly bool outdoors;
+    readonly bool outdoors; float open = -1;             // open: 1 al raso, 0 bajo techo; cambia poco a poco al cruzar una puerta
+    int[] movers;                                        // las celdas de las puertas, lo único que cambia de altura
     /// <summary>Solo en los niveles con cielo.</summary>
     public readonly Weather Weather;
     static readonly Vector3 Moon = Quaternion.AngleAxis(-66.8f, Vector3.down) * (Quaternion.AngleAxis(38, Vector3.forward) * Vector3.right);
@@ -61,12 +62,13 @@ public sealed class HdView
     public void Refresh()
     {
         const float K = -World.Scale / 16;
-        for (int i = 0; i < cells.Length; i++)
+        bool first = movers == null; var moves = first ? new List<int>() : null;
+        for (int j = 0; j < (first ? cells.Length : movers.Length); j++)
         {
-            int k = w.CellSect(i % w.W, i / w.W); if (k < 0) { cells[i] = new Color(999, -999, 0, -999); continue; }
-            var s = w.Sectors[k]; cells[i] = new Color(s.Floor * K, s.Ceil * K, s.Sky ? 1 : 0, s.Depth > 0 ? s.WaterZ * K : -999);
+            int i = first ? j : movers[j], k = w.CellSect(i % w.W, i / w.W); if (k < 0) { cells[i] = new Color(999, -999, 0, -999); continue; }
+            var s = w.Sectors[k]; if (first && s.Moves) moves.Add(i); cells[i] = new Color(s.Floor * K, s.Ceil * K, s.Sky ? 1 : 0, s.Depth > 0 ? s.WaterZ * K : -999);
         }
-        grid.SetPixels(cells); grid.Apply(false);
+        if (first) movers = moves.ToArray(); grid.SetPixels(cells); grid.Apply(false);
     }
 
     void Preload()                          // para que no dé tirones al ver algo por primera vez
@@ -160,7 +162,8 @@ public sealed class HdView
         var eye = cam.transform.position; near.Clear(); if (Weather != null) Weather.Update(g, cam.transform); else Weather.Off();
         for (int i = 0; i < lights.Count; i++)
         {
-            var l = lights[i]; float f = l.Fire ? Flicker(time, l.Phase) : 1; float j = l.Fire ? 0.035f : 0; var p = l.Pos + new Vector3(Mathf.PerlinNoise(time * 5, l.Phase) - 0.5f, Mathf.PerlinNoise(time * 6, l.Phase + 9) - 0.5f, Mathf.PerlinNoise(time * 5.5f, l.Phase + 5) - 0.5f) * j;
+            var l = lights[i]; if (seen[i] == 0 && buf[i * 8 + 3] > 0 && (l.Pos - eye).sqrMagnitude > 50 * 50) continue;      // las lejanas no parpadean
+            float f = l.Fire ? Flicker(time, l.Phase) : 1; float j = l.Fire ? 0.035f : 0; var p = l.Pos + new Vector3(Mathf.PerlinNoise(time * 5, l.Phase) - 0.5f, Mathf.PerlinNoise(time * 6, l.Phase + 9) - 0.5f, Mathf.PerlinNoise(time * 5.5f, l.Phase + 5) - 0.5f) * j;
             int o = i * 8; buf[o] = p.x; buf[o + 1] = p.y; buf[o + 2] = p.z; buf[o + 3] = l.Radius; buf[o + 4] = l.Col.x * f; buf[o + 5] = l.Col.y * f; buf[o + 6] = l.Col.z * f; buf[o + 7] = l.Size;
             float d = (l.Pos - eye).magnitude; bool vis = l.Fire && d < 26 && Sees(eye, l.Pos); seen[i] = Mathf.MoveTowards(seen[i], vis ? 1 : 0, Time.deltaTime * 6); if (seen[i] > 0) near.Add((d, i));
         }
@@ -174,8 +177,9 @@ public sealed class HdView
         Shader.SetGlobalTexture("_FGrid", grid); Shader.SetGlobalTexture("_FEdge", edge); Shader.SetGlobalTexture("_FPics", pics); Shader.SetGlobalTexture("_FSurf", Hd.Surfaces); Shader.SetGlobalTexture("_FSky", Hd.Tex(T.SKY)); Shader.SetGlobalVector("_FSize", new Vector4(w.W, w.H));
         Shader.SetGlobalBuffer("_FLights", lightBuf); Shader.SetGlobalBuffer("_FCells", cellBuf); Shader.SetGlobalFloat("_FClock", time); Shader.SetGlobalFloat("_FUnder", g.Underwater ? 1 : 0);
         Shader.SetGlobalVector("_FMoonDir", Moon); Shader.SetGlobalVector("_FMoonCol", outdoors ? (Vector4)MoonColor : Vector4.zero);
-        Shader.SetGlobalVector("_FAmbient", outdoors ? new Vector4(0.13f, 0.155f, 0.225f) : new Vector4(0.18f, 0.19f, 0.245f)); Shader.SetGlobalVector("_FFill", new Vector4(0.24f, 0.23f, 0.22f));
-        Shader.SetGlobalVector("_FFogCol", g.Underwater ? new Vector4(0.009f, 0.04f, 0.052f, 0.1f) : outdoors ? new Vector4(0.0085f, 0.012f, 0.022f, 0.016f) : new Vector4(0.0045f, 0.0045f, 0.006f, 0.022f));
+        int under = w.SectAt(eye.x * 256, -eye.z * 256); float sky = under >= 0 && w.Sectors[under].Sky ? 1 : 0; open = open < 0 ? sky : Mathf.MoveTowards(open, sky, Time.deltaTime * 0.9f);
+        Shader.SetGlobalVector("_FAmbient", Vector4.Lerp(new Vector4(0.18f, 0.19f, 0.245f), new Vector4(0.13f, 0.155f, 0.225f), open)); Shader.SetGlobalVector("_FFill", new Vector4(0.24f, 0.23f, 0.22f));
+        Shader.SetGlobalVector("_FFogCol", g.Underwater ? new Vector4(0.009f, 0.04f, 0.052f, 0.1f) : Vector4.Lerp(new Vector4(0.0045f, 0.0045f, 0.006f, 0.022f), new Vector4(0.0085f, 0.012f, 0.022f, 0.016f), open));
 
         // la luz en la mano
         int sect = w.SectAt(eye.x * 256, -eye.z * 256); Vector3 h = Vector3.one * 0.13f;

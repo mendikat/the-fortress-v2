@@ -35,7 +35,7 @@ public sealed class LevelView
     }
 
     readonly World w;
-    readonly Builder fixedPart = new Builder(), moving = new Builder();
+    readonly Builder[] fixedParts; readonly Builder moving = new Builder(); readonly Sight sight; static readonly Plane[] planes = new Plane[6];       // lo fijo, a trozos: solo se dibujan los que se pueden ver
     public bool Dirty;
     public HdView Hd;                      // null: los gráficos del juego de DOS
     readonly Dictionary<Material, int> pics = new Dictionary<Material, int>();     // de qué tesela es cada material
@@ -53,7 +53,7 @@ public sealed class LevelView
                 vertices = new[] { new Vector3(-.5f, -.5f, -.5f), new Vector3(.5f, -.5f, -.5f), new Vector3(.5f, -.5f, .5f), new Vector3(-.5f, -.5f, .5f), new Vector3(-.5f, .5f, -.5f), new Vector3(.5f, .5f, -.5f), new Vector3(.5f, .5f, .5f), new Vector3(-.5f, .5f, .5f) },
                 triangles = new[] { 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7, 4, 5, 6, 4, 6, 7 }
             };
-        Build(fixedPart, false); Build(moving, true);
+        sight = new Sight(w); fixedParts = new Builder[sight.Wide * sight.High]; Build(false); Build(true);
         if (quad == null)
             quad = new Mesh
             {
@@ -63,16 +63,27 @@ public sealed class LevelView
             };
     }
 
-    public void Dispose() { Hd?.Dispose(); Object.Destroy(fixedPart.Mesh); Object.Destroy(moving.Mesh); }
+    public void Dispose() { Hd?.Dispose(); foreach (var b in fixedParts) if (b != null) Object.Destroy(b.Mesh); Object.Destroy(moving.Mesh); }
 
     // texturas a 8 unidades por píxel
-    void WallQuad(Builder b, int pic, int shade, Wall p, Wall q, float top, float bottom, float zero)
+    void WallQuad(bool dynamic, int pic, int shade, Wall p, Wall q, float top, float bottom, float zero)
     {
-        if (bottom <= top) return;
+        if (bottom <= top) return; if (dynamic) { WallPart(moving, pic, shade, p.X, p.Y, q.X, q.Y, 0, top, bottom, zero); return; }
+        const int B = Sight.Block * World.Cell; int len = Mathf.Abs(q.X - p.X) + Mathf.Abs(q.Y - p.Y), dx = System.Math.Sign(q.X - p.X), dy = System.Math.Sign(q.Y - p.Y);
+        for (int a = 0; a < len;)                    // se corta donde cambia de trozo; el sector queda a la derecha
+        {
+            int at = dx != 0 ? p.X + dx * a : p.Y + dy * a, way = dx + dy, rest = way > 0 ? B - at % B : at % B == 0 ? B : at % B, b = Mathf.Min(len, a + rest); float mx = p.X + dx * (a + b) * 0.5f - dy * 8, my = p.Y + dy * (a + b) * 0.5f + dx * 8;
+            WallPart(Part((int)mx / World.Cell, (int)my / World.Cell), pic, shade, p.X + dx * a, p.Y + dy * a, p.X + dx * b, p.Y + dy * b, a, top, bottom, zero); a = b;
+        }
+    }
+    Builder Part(int cx, int cy) { int i = cy / Sight.Block * sight.Wide + cx / Sight.Block; return fixedParts[i] ??= new Builder(); }
+
+    void WallPart(Builder b, int pic, int shade, int px, int py, int qx, int qy, int from, float top, float bottom, float zero)
+    {
         var t = BuildData.Tiles[pic];
-        float len = (Mathf.Abs(q.X - p.X) + Mathf.Abs(q.Y - p.Y)) / 8f / t.W, v0 = (top - zero) / 128 / t.H, v1 = (bottom - zero) / 128 / t.H;
-        pics[BuildData.Mat(pic)] = pic; b.Quad(BuildData.Mat(pic), shade, World.Pos(p.X, p.Y, top), World.Pos(q.X, q.Y, top), World.Pos(q.X, q.Y, bottom), World.Pos(p.X, p.Y, bottom),
-            new Vector2(0, v0), new Vector2(len, v0), new Vector2(len, v1), new Vector2(0, v1));
+        float u0 = from / 8f / t.W, len = u0 + (Mathf.Abs(qx - px) + Mathf.Abs(qy - py)) / 8f / t.W, v0 = (top - zero) / 128 / t.H, v1 = (bottom - zero) / 128 / t.H;
+        pics[BuildData.Mat(pic)] = pic; b.Quad(BuildData.Mat(pic), shade, World.Pos(px, py, top), World.Pos(qx, qy, top), World.Pos(qx, qy, bottom), World.Pos(px, py, bottom),
+            new Vector2(u0, v0), new Vector2(len, v0), new Vector2(len, v1), new Vector2(u0, v1));
     }
 
     void Flat(Builder b, Material m, int pic, int shade, int cx0, int cx1, int cy, float z)
@@ -83,19 +94,19 @@ public sealed class LevelView
             new Vector2(x0 * ku, y0 * kv), new Vector2(x1 * ku, y0 * kv), new Vector2(x1 * ku, y1 * kv), new Vector2(x0 * ku, y1 * kv));
     }
 
-    void Build(Builder b, bool dynamic)
+    void Build(bool dynamic)
     {
-        b.Clear();
+        if (dynamic) moving.Clear();
         for (int cy = 0; cy < w.H; cy++)
             for (int cx = 0; cx < w.W;)
             {
                 int k = w.CellSect(cx, cy), x1 = cx + 1;
-                while (x1 < w.W && w.CellSect(x1, cy) == k) x1++;
+                while (x1 < w.W && (dynamic || x1 % Sight.Block != 0) && w.CellSect(x1, cy) == k) x1++;
                 if (k >= 0 && w.Sectors[k].Moves == dynamic)
                 {
-                    var s = w.Sectors[k];
-                    Flat(b, BuildData.Mat(s.FloorPic), s.FloorPic, s.FloorShade, cx, x1, cy, s.Floor);
-                    Flat(b, s.Sky ? BuildData.Sky() : BuildData.Mat(s.CeilPic), s.CeilPic, s.CeilShade, cx, x1, cy, s.Ceil);
+                    var s = w.Sectors[k]; var o = dynamic ? moving : Part(cx, cy);
+                    Flat(o, BuildData.Mat(s.FloorPic), s.FloorPic, s.FloorShade, cx, x1, cy, s.Floor);
+                    Flat(o, s.Sky ? BuildData.Sky() : BuildData.Mat(s.CeilPic), s.CeilPic, s.CeilShade, cx, x1, cy, s.Ceil);
                 }
                 cx = x1;
             }
@@ -105,32 +116,41 @@ public sealed class LevelView
                 Wall p = w.Walls[i], q = w.Walls[p.Next];
                 var n = p.NextSector < 0 ? null : w.Sectors[p.NextSector];
                 if ((s.Moves || (n != null && n.Moves)) != dynamic) continue;
-                if (n == null) { WallQuad(b, p.Pic, p.Shade, p, q, s.Ceil, s.Floor, s.Ceil); continue; }
-                if (n.Ceil > s.Ceil && !(s.Sky && n.Sky)) WallQuad(b, p.Pic, p.Shade, p, q, s.Ceil, Mathf.Min(n.Ceil, s.Floor), n.Ceil);     // colgada del dintel: la puerta sube con él
-                if (n.Floor < s.Floor) WallQuad(b, p.Pic, p.Shade, p, q, Mathf.Max(n.Floor, s.Ceil), s.Floor, n.Floor);
+                if (n == null) { WallQuad(dynamic, p.Pic, p.Shade, p, q, s.Ceil, s.Floor, s.Ceil); continue; }
+                if (n.Ceil > s.Ceil && !(s.Sky && n.Sky)) WallQuad(dynamic, p.Pic, p.Shade, p, q, s.Ceil, Mathf.Min(n.Ceil, s.Floor), n.Ceil);     // colgada del dintel: la puerta sube con él
+                if (n.Floor < s.Floor) WallQuad(dynamic, p.Pic, p.Shade, p, q, Mathf.Max(n.Floor, s.Ceil), s.Floor, n.Floor);
                 if ((p.Cstat & 16) != 0 && p.X + p.Y <= q.X + q.Y)          // las rejas, una vez por hueco
                 {
                     float top = Mathf.Max(s.Ceil, n.Ceil);
-                    WallQuad(b, p.Over, p.Shade, p, q, top, Mathf.Min(s.Floor, n.Floor), top);
+                    WallQuad(dynamic, p.Over, p.Shade, p, q, top, Mathf.Min(s.Floor, n.Floor), top);
                 }
             }
-        b.Finish();
+        if (dynamic) moving.Finish(); else foreach (var p in fixedParts) p?.Finish();
     }
+
+    /// <summary>Los trozos que puede haber a la vista.</summary>
+    IEnumerable<Builder> Seen(Camera cam)
+    {
+        GeometryUtility.CalculateFrustumPlanes(cam, planes); for (int i = 0; i < fixedParts.Length; i++) if (fixedParts[i] != null && sight.Chunk(i) && GeometryUtility.TestPlanesAABB(planes, fixedParts[i].Mesh.bounds)) yield return fixedParts[i]; yield return moving;
+    }
+    bool Hidden(Spr s, Vector3 eye) { float dx = s.X * World.Scale - eye.x, dz = -s.Y * World.Scale - eye.z; var (fx, fz) = look; return !sight.Around((int)s.X / World.Cell, (int)s.Y / World.Cell) || dx * fx + dz * fz < -4; }
+    (float x, float z) look;
 
     /// <summary>ahead: cuánto se ha avanzado hacia el movimiento siguiente (solo lo usan los gráficos mejorados).</summary>
     public void Draw(Game g, Camera cam, float yaw, long clock, float ahead)
     {
         if (open)        // entre zonas de cielo a distinta altura no hay pared: el cielo también va detrás de todo
             Graphics.DrawMesh(dome, Matrix4x4.TRS(cam.transform.position, Quaternion.identity, Vector3.one * 200), global::Hd.On ? global::Hd.Sky : BuildData.Sky(), 0, cam, 0, null, false, false);
-        if (Dirty) { Dirty = false; Build(moving, true); Hd?.Refresh(); }
+        sight.Update(cam.transform.position, Dirty); var fwd = cam.transform.forward; float flat = Mathf.Sqrt(fwd.x * fwd.x + fwd.z * fwd.z); look = flat < 0.5f ? (0, 0) : (fwd.x / flat, fwd.z / flat);      // mirando muy arriba o muy abajo, se dibuja todo lo de alrededor
+        if (Dirty) { Dirty = false; Build(true); Hd?.Refresh(); }
         if (global::Hd.On != (Hd != null)) { Hd?.Dispose(); Hd = global::Hd.On ? new HdView(w, g.Level == Game.Cemetery) : null; }
         if (Hd != null) { DrawHd(g, cam, yaw, clock, ahead); return; }
-        foreach (var b in new[] { fixedPart, moving })
+        foreach (var b in Seen(cam))
             for (int i = 0; i < b.Mats.Length; i++) Graphics.DrawMesh(b.Mesh, Matrix4x4.identity, b.Mats[i], 0, cam, i);
         var face = Quaternion.Euler(0, yaw, 0);
         foreach (var s in w.Sprites)
         {
-            if (s.Dead || (s.Stat == Stat.Effect && s.Cool > 0)) continue;
+            if (s.Dead || (s.Stat == Stat.Effect && s.Cool > 0) || Hidden(s, cam.transform.position)) continue;
             int pic = BuildData.Anim(s.Pic, clock); var t = BuildData.Tiles[pic];
             float k = s.Rep / 4f * World.Scale, sx = t.W * k * ((s.Cstat & 4) != 0 ? -1 : 1), sy = t.H * k;
             var pos = World.Pos(s.X, s.Y, s.Z); Quaternion rot;
@@ -157,12 +177,12 @@ public sealed class LevelView
     void DrawHd(Game g, Camera cam, float yaw, long clock, float ahead)
     {
         Hd.Prepare(g, cam, Time.time);
-        foreach (var b in new[] { fixedPart, moving })
+        foreach (var b in Seen(cam))
             for (int i = 0; i < b.Mats.Length; i++) { int pic = pics[b.Mats[i]]; Graphics.DrawMesh(b.Mesh, Matrix4x4.identity, pic < 0 ? global::Hd.Sky : global::Hd.Mat(pic, false), 0, cam, i, null, false, false); }
         var face = Quaternion.Euler(0, yaw, 0);
         foreach (var s in w.Sprites)
         {
-            if (s.Dead || (s.Stat == Stat.Effect && s.Cool > 0)) continue;
+            if (s.Dead || (s.Stat == Stat.Effect && s.Cool > 0) || Hidden(s, cam.transform.position)) continue;
             int pic = BuildData.Anim(s.Pic, clock); var t = BuildData.Tiles[pic]; bool flat = (s.Cstat & 48) == 32, wall = (s.Cstat & 48) == 16, water = pic >= T.WATER && pic <= T.WATERS3;
             float z = s.Rep / 4f * World.Scale, sx = t.W * z * ((s.Cstat & 4) != 0 ? -1 : 1), sy = t.H * z, x = s.X, y = s.Y, h = s.Z;
             if (s.Seen && Mathf.Abs(s.X - s.OldX) + Mathf.Abs(s.Y - s.OldY) < 400) { x = Mathf.Lerp(s.OldX, x, ahead); y = Mathf.Lerp(s.OldY, y, ahead); h = Mathf.Lerp(s.OldZ, h, ahead); }      // entre dos movimientos, sin tirones

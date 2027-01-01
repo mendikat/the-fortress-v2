@@ -13,12 +13,20 @@ public sealed partial class Game : MonoBehaviour
     static readonly string[] files = { "MAZMORRA.MAP", "PATIO.MAP", "TORRE.MAP", "MURALLA.MAP", "CATACUMB.MAP", "CEMENTER.MAP", "MINAS.MAP", "SENOR.MAP" };
     public static readonly string[] LevelNames = { "NIVEL 1: LAS MAZMORRAS", "NIVEL 2: EL PATIO DE ARMAS", "NIVEL 3: LA TORRE DEL HOMENAJE", "NIVEL 4: LAS MURALLAS",
         "NIVEL 5: LAS CATACUMBAS", "NIVEL 6: EL CEMENTERIO", "NIVEL 7: LAS MINAS DE HIERRO", "NIVEL 8: EL SALÓN DEL SEÑOR" };
-    static readonly bool[] outdoors = { false, true, false, true, false, true, false, false };
+    // cada nivel encadena varias zonas; el mapa lleva el número de cada una (tools/maps/Zones.cs) y se anuncia al entrar
+    static readonly string[] ZoneNames = { "", "LAS MAZMORRAS", "EL PATIO DE ARMAS", "LA TORRE DEL HOMENAJE", "LAS MURALLAS", "LAS CATACUMBAS", "EL CEMENTERIO", "LAS MINAS DE HIERRO", "EL SALÓN DEL SEÑOR", "LAS ALCANTARILLAS",
+        "LA TORRE", "LA MANSIÓN", "EL CUARTEL", "EL MONASTERIO", "LA ALDEA", "LOS JARDINES", "LA ABADÍA EN RUINAS", "EL FOSO", "LA CANTERA", "LAS CAVERNAS", "EL LABERINTO DE CRIPTAS", "EL PALACIO" };
+    /// <summary>Las medallas que abren el portón, una en cada cofre.</summary>
+    public const int NumPieces = 6;
+    /// <summary>Por debajo de este tiempo, en segundos, hay puntos extra.</summary>
+    public const int ParTime = 1200;
     public const int Cemetery = 5;
 
     public Mode State = Mode.Title;
     public World W;
     public int Level;
+    public MiniMap Map;
+    int zone = -1;
     LevelView view;
     Sfx sfx;
     Hud hud;
@@ -78,13 +86,13 @@ public sealed partial class Game : MonoBehaviour
     {
         Level = n; Suspended = false;
         W = new World(files[n]);
-        view?.Dispose(); view = new LevelView(W);
+        view?.Dispose(); view = new LevelView(W); Map?.Dispose(); Map = new MiniMap(W);
         doorTime = new int[W.Sectors.Length]; doorGoal = new float[W.Sectors.Length]; doorVel = new float[W.Sectors.Length];
     }
 
     void BeginPlay()
     {
-        CloseMenu(); scored = false; sfx.StopLevel(); sfx.Level(outdoors[Level], LevelClock / (float)Tps);
+        CloseMenu(); scored = false; sfx.StopLevel(); sfx.Level(Here.Sky, LevelClock / (float)Tps); zone = -1;
         State = Mode.Play; acc = 0; Shake = 0; ZapHit = false; waitFire = true; Lock(true);
     }
 
@@ -160,7 +168,7 @@ public sealed partial class Game : MonoBehaviour
     }
     public Weather Weather => view?.Hd?.Weather;
     /// <summary>Un trueno; bajo techo se oye apagado.</summary>
-    public void Thunder(float vol, bool near, float pan) => sfx.Thunder(vol * (Here.Sky ? 1 : 0.5f) * (Underwater ? 0.4f : 1), near, pan);
+    public void Thunder(float vol, bool near, float pan) => sfx.Thunder(vol * (Here.Sky ? 1 : 0.4f) * (Underwater ? 0.4f : 1), near, pan);
     public Color HandLight => view?.Hd != null ? view.Hd.Hand : Color.white;
     /// <summary>El reloj del nivel, sin escalones entre un movimiento y otro.</summary>
     public float SmoothClock => LevelClock + (State == Mode.Play ? Mathf.Clamp01(acc) : 0);
@@ -191,7 +199,7 @@ public sealed partial class Game : MonoBehaviour
         LevelClock++; foreach (var s in W.Sprites) { s.OldX = s.X; s.OldY = s.Y; s.OldZ = s.Z; s.Seen = true; }
         PlayerTick();
         Doors(); EnemiesTick(); Projectiles(); Effects(); Pickups(); ReloadTick();
-        if (Health > 0) CheckSecret();
+        if (Health > 0) { CheckSecret(); CheckZone(); }
         W.Sprites.RemoveAll(s => s.Dead);
         if (DevMode) ammoMax.CopyTo(Ammo, 0);
         if (FireTime > 0) FireTime--;
@@ -210,7 +218,7 @@ public sealed partial class Game : MonoBehaviour
     public int Bonus, KillBonus;
     void Complete()
     {
-        Bonus = Mathf.Max(0, (480 - LevelClock / Tps) * 5); KillBonus = Kills >= NumEnemies ? 500 : 0;
+        Bonus = Mathf.Max(0, (ParTime - LevelClock / Tps) * 2); KillBonus = Kills >= NumEnemies ? 500 : 0;
         AddScore(Bonus + KillBonus);
         sfx.StopLevel(); State = Mode.Complete; Lock(false);
     }
@@ -261,7 +269,7 @@ public sealed partial class Game : MonoBehaviour
             }
             if (s.Lotag == 2)
             {
-                if (Pieces < 4) { sfx.Play("LOCKED"); Say($"EL PORTÓN ESTÁ SELLADO: FALTAN {4 - Pieces} PIEZAS"); }
+                if (Pieces < NumPieces) { sfx.Play("LOCKED"); Say(NumPieces - Pieces == 1 ? "EL PORTÓN ESTÁ SELLADO: FALTA 1 MEDALLA" : $"EL PORTÓN ESTÁ SELLADO: FALTAN {NumPieces - Pieces} MEDALLAS"); }
                 else if (Boss != null && !BossDead) { sfx.Play("LOCKED"); Say("EL SEÑOR DE LA FORTALEZA TE CIERRA EL PASO"); }
                 else if (s.Ceil == s.Floor) { sfx.Play("PORTON"); MoveDoor(k, open, 128); }
                 return;
@@ -277,13 +285,13 @@ public sealed partial class Game : MonoBehaviour
         int a = wAmmo[Weapon] >= 0 ? wAmmo[Weapon] : 0;
         Ammo[a] = Math.Min(Ammo[a] + 12, ammoMax[a]);
         AddScore(250);
-        if (Pieces >= 4) UnlockExit(); else Say($"PIEZA {Pieces} DE 4  +12 {ammoName[a]}");
+        if (Pieces >= NumPieces) UnlockExit(); else Say($"MEDALLA {Pieces} DE {NumPieces}  +12 {ammoName[a]}");
     }
 
     void UnlockExit()
     {
         sfx.Play("PIECE");
-        if (Boss != null && !BossDead) { Say("¡LAS 4 PIEZAS! AHORA, ACABA CON EL SEÑOR DE LA FORTALEZA"); return; }
+        if (Boss != null && !BossDead) { Say("¡TODAS LAS MEDALLAS! AHORA, ACABA CON EL SEÑOR DE LA FORTALEZA"); return; }
         foreach (var w in W.Walls) if (w.Pic == T.PORTON) w.Pic = T.PORTON_OPEN;
         view.Dirty = true; Say("¡EL PORTÓN SE HA ABIERTO!");
     }
@@ -293,6 +301,12 @@ public sealed partial class Game : MonoBehaviour
         if (Here.Lotag != 5) return;
         Here.Lotag = 0; Secrets++; sfx.Play("SECRET"); AddScore(500);
         Say($"¡ZONA SECRETA! ({Secrets} DE {NumSecrets})");
+    }
+
+    void CheckZone()
+    {
+        int z = Here.Moves ? 0 : Here.Hitag; sfx.Air(Here.Sky); if (z <= 0 || z == zone || z >= ZoneNames.Length) return;
+        if (zone >= 0) { if (Time.time < MessageUntil) return; Say(ZoneNames[z]); } zone = z;
     }
 
     void Pickups()

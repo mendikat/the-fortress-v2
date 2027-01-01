@@ -8,6 +8,7 @@
 /[Mm]emoryCaptures/
 *.csproj
 !/tools/arte-hd/arte-hd.csproj
+!/tools/maps/maps.csproj
 *.sln
 *.slnx
 *.user
@@ -27,3 +28,6 @@ sysinfo.txt
 crashlytics-build.properties
 .DS_Store
 Thumbs.db
+/tools/*/bin/
+/tools/*/obj/
+/tools/maps/out/
