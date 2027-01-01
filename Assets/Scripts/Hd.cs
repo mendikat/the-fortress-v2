@@ -25,16 +25,19 @@ public static class Hd
             return "Falta el fichero hd/ARTE.HD. Vuelve a instalar el juego.";
         using var f = new BinaryReader(File.OpenRead(path));
         int n = f.ReadInt32();
-        if (n != BuildData.Tiles.Length)
+        if (n != T.NUMTILES_FORT || BuildData.Tiles.Length != n + T.Own.Length)
             return "El fichero hd/ARTE.HD no es de esta versión. Vuelve a instalar el juego.";
         var len = new int[n];
         for (int i = 0; i < n; i++)
             len[i] = f.ReadInt32();
-        tex = new Texture2D[n];
-        mats = new Material[n];
-        files = new byte[n][];
+        int all = BuildData.Tiles.Length;
+        tex = new Texture2D[all];
+        mats = new Material[all];
+        files = new byte[all][];
         for (int i = 0; i < n; i++)
             files[i] = f.ReadBytes(len[i]);
+        for (int i = n; i < all; i++)
+            files[i] = System.Array.Empty<byte>();
         return null;
     }
 
@@ -54,6 +57,8 @@ public static class Hd
         };
         if (files[pic].Length > 0)
             t.LoadImage(files[pic], !Surface(pic));
+        else if (pic >= T.NUMTILES_FORT)
+            Decor3D.Outline(pic, t); // los muebles sin dibujo: su silueta, para la sombra
         if (pic == T.SKY)
         {
             t.wrapModeU = TextureWrapMode.Repeat;

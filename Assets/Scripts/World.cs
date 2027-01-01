@@ -299,8 +299,13 @@ public sealed class World
             T.D_RACK => (248, 116),
             T.D_MAIDEN => (136, 132),
             T.D_DUMMY => (76, 76),
+            T.D_TROPHY => (0, 0), // va en la pared
+            >= T.NUMTILES_FORT => (T.Own[pic - T.NUMTILES_FORT].W * 4, T.Own[pic - T.NUMTILES_FORT].D * 4),
             _ => (0, 0),
         };
+
+    /// <summary>¿Lo ha colocado el generador de mapas en su sitio exacto? Entonces no se mueve, y mira hacia Lotag - 1.</summary>
+    static bool Set(Spr s) => s.Stat == Stat.Decor && s.Lotag is >= 1 and <= 4;
 
     float Free(Spr s, int q) =>
         Ray(
@@ -326,9 +331,27 @@ public sealed class World
     {
         foreach (var s in Sprites)
         {
+            var (w, d) = BoxOf(s.Pic);
+            if (Game.Covering(s))
+            {
+                s.Turn = Mathf.RoundToInt(s.Ang / 512) & 3;
+                s.SizeX = (s.Turn & 1) == 0 ? d : w;
+                s.SizeY = (s.Turn & 1) == 0 ? w : d;
+                if (s.State == 0 && w > 0) // quieta; mientras se aparta, o ya hundida, no estorba
+                    s.Cstat |= 257;
+                continue;
+            }
             if (s.Stat != Stat.Chest && s.Stat != Stat.Decor || !s.Face)
                 continue;
-            var (w, d) = BoxOf(s.Pic);
+            if (Set(s))
+            {
+                s.Turn = s.Lotag - 1;
+                s.SizeX = (s.Turn & 1) == 0 ? d : w;
+                s.SizeY = (s.Turn & 1) == 0 ? w : d;
+                if (w > 0)
+                    s.Cstat |= 257;
+                continue;
+            }
             if (w == 0)
                 continue;
             // la espalda, a la pared más cercana; los bancos, hacia el altar
@@ -484,7 +507,8 @@ public sealed class World
     List<Spr>[] still;
     readonly List<Spr> foes = new List<Spr>();
 
-    void Index()
+    /// <summary>Hay que repetirlo cuando cambia de sitio algo que estorba.</summary>
+    public void Index()
     {
         still = new List<Spr>[W * H];
         foes.Clear();
@@ -548,7 +572,7 @@ public sealed class World
             float bx = 0,
                 by = 0;
             foreach (var s in Sprites)
-                for (int q = 0; q < 2 && s.SizeX > 0 && !s.Dead; q++)
+                for (int q = 0; q < 2 && s.SizeX > 0 && !s.Dead && !Set(s); q++)
                 {
                     float a = Free(s, q),
                         b = Free(s, q + 2),
@@ -801,7 +825,7 @@ public sealed class World
         if (sprites)
             foreach (var s in Sprites)
             {
-                if ((s.Cstat & 256) == 0 || s.Dead || !s.Face)
+                if ((s.Cstat & 256) == 0 || s.Dead || !s.Face && s.SizeX <= 0)
                     continue;
                 if (s.Stat == Stat.Decor || s.Stat == Stat.Chest) // los objetos tienen volumen; los enemigos, el ancho del dibujo
                 {

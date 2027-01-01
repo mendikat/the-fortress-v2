@@ -32,6 +32,8 @@ public sealed partial class Game
         Armor,
         PainFlash,
         DoubleTime,
+        CloakTime,
+        MirrorTime,
         Air = AirMax;
     int deadTime,
         wetTick;

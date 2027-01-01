@@ -9,7 +9,11 @@ string root = d?.FullName ?? throw new Exception("No encuentro la raíz del proy
 string fort = Path.Combine(root, "Assets", "StreamingAssets", "fort"),
     plans = Path.Combine(root, "tools", "maps", "out");
 Directory.CreateDirectory(plans);
-var tiles = new Tiles(Path.Combine(root, "Assets", "Scripts", "Tiles.cs"), Path.Combine(fort, "TILES000.ART"));
+var tiles = new Tiles(
+    Path.Combine(root, "Assets", "Scripts", "Tiles.cs"),
+    Path.Combine(fort, "TILES000.ART"),
+    Path.Combine(root, "Assets", "Scripts", "World.cs")
+);
 Decor.Tiles = tiles;
 bool dos = args.Contains("--dos");
 if (dos)

@@ -315,6 +315,98 @@ public static class T
     public const int PIRANHA_DIE2 = 505;
     public const int PIRANHA_DIE3 = 506;
     public const int NUMTILES_FORT = 507;
+
+    // los muebles propios de esta versión: van detrás de las teselas del juego de DOS y no tienen dibujo, solo modelo (Furniture.cs)
+    public const int D_BOOKCASE = 507;
+    public const int D_BOOKROW = 508;
+    public const int D_DESK = 509;
+    public const int D_LECTERN = 510;
+    public const int D_GLOBE = 511;
+    public const int D_BOOKPILE = 512;
+    public const int D_STOVE = 513;
+    public const int D_COUNTER = 514;
+    public const int D_DRESSER = 515;
+    public const int D_SINK = 516;
+    public const int D_BASKET = 517;
+    public const int D_CASKS = 518;
+    public const int D_WINERACK = 519;
+    public const int D_HEARTH = 520;
+    public const int D_CANOPY = 521;
+    public const int D_WARDROBE = 522;
+    public const int D_VANITY = 523;
+    public const int D_CHAIR = 524;
+    public const int D_BENCH = 525;
+    public const int D_BANQUET = 526;
+    public const int D_ARMOR = 527;
+    public const int D_SPEARS = 528;
+    public const int D_FORGE = 529;
+    public const int D_WORKBENCH = 530;
+    public const int D_GRINDER = 531;
+    public const int D_FONT = 532;
+    public const int D_ORGAN = 533;
+    public const int D_ALCHEMY = 534;
+    public const int D_JARS = 535;
+    public const int D_TUB = 536;
+    public const int D_THRONE = 537;
+    public const int D_HARP = 538;
+    public const int D_GAMES = 539;
+    public const int D_PLANTER = 540;
+    public const int D_COINS = 541;
+    public const int D_LOOM = 542;
+    public const int D_MAPTABLE = 543;
+    public const int D_TROPHY = 544;
+    public const int D_TOMB = 545;
+    public const int CLOAK = 546;
+    public const int MIRROR = 547;
+    public const int D_CASKET = 548;
+
+    /// <summary>Ancho, alto y fondo de cada uno, en píxeles (32 por celda). También los lee tools/maps.</summary>
+    public static readonly (int Pic, int W, int H, int D)[] Own =
+    {
+        (D_BOOKCASE, 60, 92, 14),
+        (D_BOOKROW, 60, 74, 24),
+        (D_DESK, 52, 44, 26),
+        (D_LECTERN, 22, 44, 20),
+        (D_GLOBE, 24, 42, 24),
+        (D_BOOKPILE, 24, 18, 20),
+        (D_STOVE, 62, 92, 26),
+        (D_COUNTER, 60, 36, 24),
+        (D_DRESSER, 56, 88, 16),
+        (D_SINK, 48, 40, 22),
+        (D_BASKET, 22, 20, 22),
+        (D_CASKS, 64, 58, 32),
+        (D_WINERACK, 58, 70, 17),
+        (D_HEARTH, 72, 84, 20),
+        (D_CANOPY, 60, 82, 46),
+        (D_WARDROBE, 48, 84, 21),
+        (D_VANITY, 44, 60, 18),
+        (D_CHAIR, 16, 42, 16),
+        (D_BENCH, 52, 16, 12),
+        (D_BANQUET, 94, 42, 30),
+        (D_ARMOR, 24, 64, 20),
+        (D_SPEARS, 56, 62, 13),
+        (D_FORGE, 58, 96, 31),
+        (D_WORKBENCH, 60, 50, 25),
+        (D_GRINDER, 28, 34, 26),
+        (D_FONT, 26, 36, 26),
+        (D_ORGAN, 68, 106, 24),
+        (D_ALCHEMY, 58, 54, 24),
+        (D_JARS, 48, 80, 14),
+        (D_TUB, 34, 30, 34),
+        (D_THRONE, 34, 78, 30),
+        (D_HARP, 28, 58, 13),
+        (D_GAMES, 32, 30, 32),
+        (D_PLANTER, 26, 50, 26),
+        (D_COINS, 33, 18, 31),
+        (D_LOOM, 50, 62, 33),
+        (D_MAPTABLE, 62, 34, 40),
+        (D_TROPHY, 28, 32, 20),
+        (D_TOMB, 42, 64, 14),
+        (CLOAK, 24, 30, 24),
+        (MIRROR, 28, 30, 6),
+        (D_CASKET, 72, 22, 28),
+    };
+
     public const int WVX1 = 70;
     public const int WVY1 = 105;
     public const int WVX2 = 140;

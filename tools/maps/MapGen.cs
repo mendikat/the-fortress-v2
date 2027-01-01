@@ -27,7 +27,21 @@ public sealed record RoomDef(
     int Zone = 0
 ); // Zone: el número con el que el juego la anuncia. Parapet: almena; el jugador no puede subirse (los disparos sí pasan)
 
-public sealed record MapObject(int X, int Y, char Kind, int Ang = 0, string Name = ""); // Kind 'D': un adorno de Decor, con su nombre
+public sealed record MapObject(int X, int Y, char Kind, int Ang = 0, string Name = "") // Kind 'D': un adorno de Decor, con su nombre
+{
+    /// <summary>Hacia dónde mira un mueble puesto en su sitio exacto (Spr.Turn); -1, lo decide el juego.</summary>
+    public int Turn { get; init; } = -1;
+
+    /// <summary>Lo que se aparta su centro del de la celda, en unidades.</summary>
+    public int Ox { get; init; }
+    public int Oy { get; init; }
+
+    /// <summary>Lo que tapa un paso secreto: cómo se quita (Secrets.cs); 0, no tapa nada.</summary>
+    public int Tag { get; init; }
+
+    /// <summary>Las celdas que ocupa, respecto a la suya.</summary>
+    public (int x, int y)[] Over { get; init; } = { (0, 0) };
+}
 
 /// <summary>
 /// Un mapa por celdas (CELL unidades): cada celda tiene una letra de sala o '#' (roca).
@@ -124,6 +138,41 @@ public sealed class GridMap
         }
         if (Start != default)
             Start = (X(Start.x), Y(Start.y), Ang(Start.ang));
+    }
+
+    /// <summary>
+    /// El mapa con algunas columnas y filas repetidas («10*3»: tres más como la 10), que así ensanchan las salas que cruzan.
+    /// Devuelve también a dónde va a parar cada celda. Hay que hacerlo antes de amueblar.
+    /// </summary>
+    public (GridMap map, Func<int, int, (int x, int y)> move) Stretch(string cols, string rows)
+    {
+        static int[] Starts(string what, int n) // dónde empieza cada fila o columna, y el final
+        {
+            var more = what.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(t => t.Split('*'))
+                .ToDictionary(p => int.Parse(p[0]), p => int.Parse(p[1]));
+            var at = new int[n + 1];
+            for (int i = 0; i < n; i++)
+                at[i + 1] = at[i] + 1 + more.GetValueOrDefault(i);
+            return at;
+        }
+        int[] ax = Starts(cols, W),
+            ay = Starts(rows, H);
+        var m = new GridMap(ax[W], ay[H]) { nextKey = nextKey };
+        foreach (var (k, d) in Rooms)
+            m.Rooms[k] = d;
+        foreach (var (d, k) in auto)
+            m.auto[d] = k;
+        for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++)
+            m.Fill(ax[x], ay[y], ax[x + 1] - 1, ay[y + 1] - 1, Cells[x, y]);
+        foreach (var p in pools)
+            m.pools.Add((ax[p.x0], ay[p.y0], ax[p.x1 + 1] - 1, ay[p.y1 + 1] - 1, p.level));
+        bool Rock(int x, int y) => x < 0 || y < 0 || x >= W || y >= H || Cells[x, y] == '#';
+        foreach (var o in Objects) // lo que está contra una pared, sigue contra ella
+            m.Objects.Add(o with { X = Rock(o.X + 1, o.Y) ? ax[o.X + 1] - 1 : ax[o.X], Y = Rock(o.X, o.Y + 1) ? ay[o.Y + 1] - 1 : ay[o.Y] });
+        m.Start = (ax[Start.x], ay[Start.y], Start.ang);
+        return (m, (x, y) => (ax[x], ay[y]));
     }
 
     /// <summary>Hasta dónde se llega andando desde una celda, con las puertas abiertas.</summary>
@@ -708,6 +757,13 @@ public sealed class GridMap
                     lotag = 4;
                     rep = 15;
                     break;
+                case 'i': // la capa de invisibilidad
+                case 'f': // y el espejo
+                    pic = o.Kind == 'i' ? "CLOAK" : "MIRROR";
+                    statnum = 3;
+                    lotag = (short)(o.Kind == 'i' ? 6 : 7);
+                    rep = 24;
+                    break;
                 case 'x':
                     pic = "DOUBLER";
                     statnum = 3;
@@ -759,6 +815,12 @@ public sealed class GridMap
                     var it = Decor.Items[o.Name];
                     pic = "D_" + o.Name;
                     statnum = 4;
+                    if (o.Turn >= 0)
+                    {
+                        x += o.Ox;
+                        y += o.Oy;
+                        lotag = (short)(o.Turn + 1);
+                    }
                     z -= Decor.LiftIn(o.Name, Furnisher.HeightOf(o.Name), d.Ceil - d.Floor) * 16;
                     if (it.Glow)
                         glow = 10;
@@ -780,6 +842,17 @@ public sealed class GridMap
                             y += off;
                         else
                             x -= off;
+                    }
+                    if (o.Tag != 0) // de espaldas al paso
+                    {
+                        cstat = 16 | 64;
+                        clip = 0;
+                        lotag = (short)o.Tag;
+                        if (o.Turn < 0 && Decor.Blocks(it.Where)) // y arrimado a la pared
+                        {
+                            x -= (int)Math.Round(Math.Cos(o.Ang * Math.PI / 1024)) * (CELL / 2 - 60);
+                            y -= (int)Math.Round(Math.Sin(o.Ang * Math.PI / 1024)) * (CELL / 2 - 60);
+                        }
                     }
                     // tendido en el suelo
                     if (it.Where == Decor.At.Flat)
@@ -1020,7 +1093,10 @@ public sealed class GridMap
                 if (!seen[o.X, o.Y])
                     problems.Add($"cofre inalcanzable ({o.X},{o.Y})");
             }
-            if ((o.Kind is 'm' or 'a' or 'k' or 's' or 'x' or 'B' or 'C' or 'R' or 'T' or 'e' or (>= '2' and <= '8')) && !seen[o.X, o.Y])
+            if (
+                (o.Kind is 'm' or 'a' or 'k' or 's' or 'x' or 'i' or 'f' or 'B' or 'C' or 'R' or 'T' or 'e' or (>= '2' and <= '8'))
+                && !seen[o.X, o.Y]
+            )
                 problems.Add($"'{o.Kind}' inalcanzable ({o.X},{o.Y})");
             if (o.Kind is 'c' or 'r')
             {
@@ -1073,8 +1149,9 @@ public sealed class GridMap
                 r[(o.X, o.Y)] = 336;
             else if (o.Kind == 'c')
                 r[(o.X, o.Y)] = 198;
-            else if (o.Kind == 'D' && Decor.Blocks(Decor.Items[o.Name].Where))
-                r[(o.X, o.Y)] = Furnisher.HeightOf(o.Name);
+            else if (o.Kind == 'D' && o.Tag == 0 && (o.Turn >= 0 || Decor.Blocks(Decor.Items[o.Name].Where)))
+                foreach (var (dx, dy) in o.Over)
+                    r[(o.X + dx, o.Y + dy)] = Math.Max(r.GetValueOrDefault((o.X + dx, o.Y + dy)), Furnisher.HeightOf(o.Name));
         return r;
     }
 

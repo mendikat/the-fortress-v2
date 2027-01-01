@@ -7,7 +7,7 @@ using UnityEngine;
 /// del suelo, su dibujo recortado con grosor. Se modela en píxeles de la tesela (32 por metro): y hacia arriba desde la base, z
 /// hacia el frente.
 /// </summary>
-public static class Decor3D
+public static partial class Decor3D
 {
     const int Plain = 0,
         Wood = 1,
@@ -72,7 +72,7 @@ public static class Decor3D
             return false;
         Quaternion rot;
         float a = s.Ang * Mathf.PI / 1024;
-        if (Weapon(pic))
+        if (Weapon(pic) || pic == T.CLOAK || pic == T.MIRROR)
         {
             rot = Quaternion.Euler(0, Time.time * 70 + s.X * 0.7f, 0);
             pos.y += 0.05f + 0.03f * Mathf.Sin(Time.time * 2 + s.Y);
@@ -93,7 +93,11 @@ public static class Decor3D
             );
         mpb.Clear();
         mpb.SetFloat(IdExtra, s.Shade);
+        if (pic == T.D_CASKET)
+            mpb.SetFloat(IdDim, Dim);
         Graphics.DrawMesh(mesh, Matrix4x4.TRS(pos, rot, Vector3.one * unit), MatOf(pic), 0, cam, 0, mpb, false, false);
+        if (pic == T.D_CASKET)
+            DrawLid(Matrix4x4.TRS(pos, rot, Vector3.one * unit), cam);
         if (pic >= T.TORCH && pic <= T.TORCH3)
         { // la llama sí mira a la cámara: es solo la parte de arriba del dibujo
             var t = BuildData.Tiles[pic];
@@ -226,6 +230,22 @@ public static class Decor3D
             Add(e, nn, col, kind, axis);
             Tri(i, i + 1, i + 2);
             Tri(i, i + 2, i + 3);
+        }
+
+        /// <summary>Caja sin chaflanes, por el centro de su base: para lo que va por docenas, como los libros.</summary>
+        public void Block(float x, float y0, float z, float w, float h, float d, Color32 col, int kind = Plain)
+        {
+            Vector3 at = P(x, y0 + h / 2, z),
+                half = P(w, h, d) / 2;
+            var dirs = new[] { Vector3.right, Vector3.up, Vector3.forward };
+            for (int i = 0; i < 3; i++)
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Vector3 N = dirs[i] * half[i] * s,
+                    E = dirs[(i + 1) % 3] * half[(i + 1) % 3] * s,
+                    F = dirs[(i + 2) % 3] * half[(i + 2) % 3];
+                Quad(at + N - E - F, at + N + E - F, at + N + E + F, at + N - E + F, col, kind, h > w ? 1 : 0);
+            }
         }
 
         /// <summary>Caja por su centro, con los cantos matados.</summary>
@@ -780,6 +800,9 @@ public static class Decor3D
             case T.D_STATUE:
                 Statue(b);
                 break;
+            case T.D_CASKET:
+                Casket(b);
+                break;
             case T.D_COFFIN:
                 Coffin(b);
                 break;
@@ -1086,6 +1109,12 @@ public static class Decor3D
                 b.Bone(P(2, 2, -6), P(14, 1, -8), 0.7f);
                 for (int i = 0; i < 4; i++)
                     b.Ring(P(-1 + i * 2.6f, 0.4f, -1), Vector3.right, 3.6f, 0.45f, cBone, Plain, 10);
+                break;
+            case T.D_TOMB or T.CLOAK or T.MIRROR:
+                Relic(b, pic);
+                break;
+            case >= T.NUMTILES_FORT:
+                Furniture(b, pic);
                 break;
         }
     }

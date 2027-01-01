@@ -1,7 +1,7 @@
 namespace Forge;
 
 /// <summary>Por dónde se entra a una zona o se sale de ella: un paso de dos celdas en su borde, que mira hacia fuera (Dx, Dy).</summary>
-public readonly record struct Port(int X, int Y, int Dx, int Dy);
+public record struct Port(int X, int Y, int Dx, int Dy);
 
 /// <summary>Un trozo de nivel con su ambiente: el trazado, las entradas y lo que hay que repartir por él.</summary>
 public sealed class Zone

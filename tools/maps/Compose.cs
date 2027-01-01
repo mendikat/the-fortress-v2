@@ -147,6 +147,7 @@ public static class Compose
                 lift += FloorAt(zones[i - 1], zones[i - 1].Out) - FloorAt(zones[i], zones[i].In);
             Passage(big, rng, at[i], zones[i].Out, at[i + 1], zones[i + 1].In, FloorAt(zones[i], zones[i].Out) + lift, i);
         }
+        Secrets.Hide(big, seed);
         return big;
     }
 

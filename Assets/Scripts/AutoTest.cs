@@ -5,8 +5,9 @@ using System.IO;
 using UnityEngine;
 
 /// <summary>Prueba automática: Fortress.exe -prueba carpeta. Juega trozos del nivel 1 y guarda capturas y un informe.
-/// Con -solo capturas rehace las imágenes de docs/capturas, cada una con un arma. Con -solo menus, -solo juego o -solo niveles
+/// Con -solo capturas rehace las imágenes de docs/capturas, cada una con un arma. Con -solo menus, -solo juego, -solo niveles, -solo poderes o -solo secretos
 /// hace solo esa parte (así pueden ir varias a la vez).
+/// Con -solo ataud, la escena del principio, paso a paso.
 /// Con -solo efectos fotografía paso a paso una explosión y el tesla. Con -solo tormenta, los relámpagos y la niebla de los
 /// niveles al raso. Con -solo ritmo mide los milisegundos por fotograma de cada nivel.</summary>
 public sealed class AutoTest : MonoBehaviour
@@ -181,6 +182,8 @@ public sealed class AutoTest : MonoBehaviour
         {
             if (s.Stat != Stat.Decor && s.Stat != Stat.Chest || World.BoxOf(s.Pic).w == 0)
                 continue;
+            if (Game.Covering(s) && s.State != 0)
+                continue; // una lápida ya hundida
             all++;
             foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
             {
@@ -377,6 +380,11 @@ public sealed class AutoTest : MonoBehaviour
         foreach (var s in w.Sectors)
             if (s.Moves)
                 s.Ceil = s.Floor - s.Hitag * 16;
+        for (int k = 0; k < w.Sectors.Length; k++) // y las estanterías y lápidas de los pasos secretos, apartadas
+            if (w.Sectors[k].Lotag == 4)
+                g.Uncover(k);
+        while (w.Sprites.Exists(s => Game.Covering(s) && s.Timer > 0))
+            g.Covers();
         foreach (var s in w.Sprites)
             if (s.Stat == Stat.Enemy)
                 s.Cstat &= ~1; // los enemigos se mueven y se matan: no cuentan como pared
@@ -467,8 +475,14 @@ public sealed class AutoTest : MonoBehaviour
             yield return Menus();
         if (only == "" || only == "juego")
             yield return Play();
+        if (only == "" || only == "ataud")
+            yield return Casket();
         if (only == "" || only == "niveles")
             yield return Levels();
+        if (only == "" || only == "poderes")
+            yield return Powers();
+        if (only == "" || only.StartsWith("secretos")) // secretos3: solo los del nivel 3
+            yield return Covers(only.Length == 9 ? only[8] - '1' : -1);
         if (only == "capturas")
             yield return Gallery();
         if (only == "ritmo")
@@ -1306,6 +1320,62 @@ public sealed class AutoTest : MonoBehaviour
         yield return Shot("nivel-superado-raton");
     }
 
+    /// <summary>El despertar en el ataúd: fotos de cada momento, y que al acabar se queda de pie, libre y con el ataúd cerrado.</summary>
+    IEnumerator Casket()
+    {
+        yield return new WaitForSeconds(0.6f);
+        g.NewGame();
+        var box = g.W.Sprites.Find(s => s.Pic == T.D_CASKET);
+        Check("ataúd en la celda", box != null);
+        if (box == null)
+            yield break;
+        g.Wake();
+        bool ran = false;
+        foreach (float at in new[] { 1.5f, 2.3f, 3.6f, 4.2f, 4.7f, 5.5f, 6.2f, 7.2f, 8.2f, 9.2f, 10.2f, 10.9f, 11.4f, 11.8f, 12.5f })
+        {
+            while (g.Waking && g.WakeTime < at)
+                yield return null;
+            Time.timeScale = 0;
+            yield return Shot($"ataud-{at * 10:000}");
+            Time.timeScale = 1;
+            ran |= g.LevelClock > 0;
+        }
+        while (g.Waking)
+            yield return null;
+        float x = g.X,
+            y = g.Y;
+        Check("la partida espera a que salga", !ran && g.State == Game.Mode.Play);
+        Check("el ataúd queda cerrado y se está de pie fuera", Decor3D.Lid == 0 && Clear(x, y) && g.W.SectAt(x, y) == g.W.StartSect);
+        yield return Ticks(20);
+        yield return Shot("ataud-fuera");
+        g.K.F = true;
+        yield return Ticks(30);
+        g.K = default;
+        float walked = Dist(g.X - x, g.Y - y);
+        Check("se puede andar al salir", walked > 200, $"{walked:0} unidades");
+        g.Ang += 1024;
+        g.Pitch = -12;
+        yield return Shot("ataud-desde-fuera");
+        g.NewGame();
+        g.Wake();
+        yield return new WaitForSeconds(4.5f);
+        bool open = Decor3D.Lid > 20;
+        g.EndWake();
+        yield return Ticks(5);
+        Check("saltar la escena", open && !g.Waking && Decor3D.Lid == 0 && g.LevelClock > 0);
+        g.Scripted = false;
+        g.NewGame();
+        bool starts = g.Waking;
+        g.Scripted = true;
+        g.EndWake();
+        Check("una partida nueva empieza en el ataúd", starts);
+        g.SaveGame(0);
+        g.NewGame(1);
+        Check("solo en el primer nivel", !g.W.Sprites.Exists(s => s.Pic == T.D_CASKET));
+        g.LoadGame(0);
+        Check("se guarda con la partida", !g.Waking && g.W.Sprites.FindAll(s => s.Pic == T.D_CASKET).Count == 1);
+    }
+
     IEnumerator Pace() // milisegundos por fotograma, dando una vuelta desde varios sitios de cada nivel
     {
         QualitySettings.vSyncCount = 0;
@@ -1343,6 +1413,122 @@ public sealed class AutoTest : MonoBehaviour
                 }
             }
             Log($"nivel {n + 1}: {sum / frames:0.0} ms de media, {worst:0.0} el peor, {load * 1000:0} ms en cargar");
+            g.DevMode = false;
+        }
+    }
+
+    /// <summary>La capa de invisibilidad y el espejo, delante de un enemigo que dispara balas.</summary>
+    IEnumerator Powers()
+    {
+        g.NewGame(0);
+        yield return Ticks(5);
+        Spr foe = null;
+        float x = 0,
+            y = 0;
+        foreach (var s in g.W.Sprites)
+            if (s.Stat == Stat.Enemy && s.Type <= Game.Gunner && Near(s, 600, out x, out y))
+            {
+                foe = s;
+                break;
+            }
+        if (foe == null)
+        {
+            Check("capa y espejo", false, "no hay a quién ponerse delante");
+            yield break;
+        }
+        Go(x, y, Face(foe.X - x, foe.Y - y));
+        g.CloakTime = Game.Tps * 20;
+        bool seen = false;
+        for (float t = 0; t < 8; t += Time.deltaTime)
+        {
+            yield return null;
+            seen |= foe.State == Game.EAim || foe.State == Game.EFire;
+        }
+        yield return Shot("invisible");
+        Check("invisible: no dispara ni hiere", !seen && g.Health == 100, $"{g.Health} de vida");
+        g.CloakTime = 0;
+        g.MirrorTime = Game.Tps * 60;
+        int hp = foe.Hp,
+            least = 100;
+        bool shot = false;
+        for (float t = 0; t < 30 && foe.Hp >= hp; t += Time.deltaTime)
+        {
+            if (foe.State == Game.EWander && Near(foe, 600, out x, out y) && !g.W.CanSee(g.X, g.Y, g.Z, foe.X, foe.Y, foe.Z - 4000))
+                Go(x, y, Face(foe.X - x, foe.Y - y));
+            yield return null;
+            least = Mathf.Min(least, g.Health);
+            if (foe.State == Game.EFire && !shot)
+            {
+                shot = true;
+                yield return Shot("espejo");
+            }
+        }
+        Check("espejo: la bala le rebota", foe.Hp < hp && least == 100, $"enemigo de {hp} a {foe.Hp}, jugador a {least}");
+        g.MirrorTime = 0;
+    }
+
+    /// <summary>En cada nivel, los pasos secretos: se abren, lo que los tapa se quita y se entra.</summary>
+    IEnumerator Covers(int only)
+    {
+        for (int n = 0; n < 8; n++)
+        {
+            if (only >= 0 && n != only)
+                continue;
+            g.NewGame(n);
+            yield return Ticks(5);
+            g.DevMode = true;
+            var w = g.W;
+            foreach (var e in w.Sprites)
+                if (e.Stat == Stat.Enemy)
+                    e.Timer = 100000;
+            int found = 0;
+            for (int k = 0; k < w.Sectors.Length; k++)
+            {
+                if (w.Sectors[k].Lotag != 4)
+                    continue;
+                found++;
+                var s = g.CoverOf(k);
+                float x = 0,
+                    y = 0,
+                    z = 0,
+                    c = 0,
+                    d = 0;
+                if (s != null)
+                {
+                    c = Mathf.Cos(s.Ang * Mathf.PI / 1024);
+                    d = Mathf.Sin(s.Ang * Mathf.PI / 1024);
+                    x = s.X;
+                    y = s.Y;
+                    z = s.Z;
+                    Go(x + c * 400, y + d * 400, Face(-c, -d));
+                }
+                else // una pared: desde la sala que tiene delante
+                    for (int i = 0; i < w.W * w.H; i++)
+                        foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                        {
+                            int n1 = w.CellSect(i % w.W + dx, i / w.W + dy);
+                            if (w.CellSect(i % w.W, i / w.W) == k && n1 >= 0 && n1 != k && w.Sectors[n1].Lotag != 5)
+                                Go((i % w.W + .5f + dx * 1.2f) * 256, (i / w.W + .5f + dy * 1.2f) * 256, Face(-dx, -dy));
+                        }
+                yield return Ticks(4);
+                string name = $"secreto-{n + 1}-{found}-{(s == null ? "pared" : s.Pic.ToString())}";
+                yield return Shot(name);
+                int before = g.Secrets;
+                g.PressUse();
+                yield return Ticks(150);
+                yield return Shot(name + "-abierto");
+                bool open =
+                    w.Sectors[k].Floor - w.Sectors[k].Ceil > 448 * 16 && (s == null || s.Timer == 0 && (s.X != x || s.Y != y || s.Z != z));
+                g.K.F = true;
+                yield return Ticks(50);
+                g.K = default;
+                Check($"nivel {n + 1}: {name}", open && g.Secrets > before, open ? "abierto" : "cerrado");
+            }
+            Check(
+                $"nivel {n + 1}: dos o tres secretos",
+                found >= 2 && found <= 3 && g.NumSecrets == found,
+                $"{found} pasos, {g.NumSecrets} zonas"
+            );
             g.DevMode = false;
         }
     }

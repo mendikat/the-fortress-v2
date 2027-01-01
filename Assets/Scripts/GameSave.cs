@@ -270,6 +270,14 @@ public sealed partial class Game
             UsedMouse = false;
         else
             io.V(ref UsedMouse);
+        // y estos, detrás, por lo mismo
+        if (io.R != null && io.R.BaseStream.Position >= io.R.BaseStream.Length)
+            CloakTime = MirrorTime = 0;
+        else
+        {
+            io.V(ref CloakTime);
+            io.V(ref MirrorTime);
+        }
         if (io.R != null)
             mouseMoved = 0;
     }

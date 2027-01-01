@@ -60,22 +60,22 @@ public static class Zones
     /// </summary>
     public static Zone Sewers(int seed, string wall = Brick)
     {
-        var z = new Zone(Sewer, 66, 48, seed);
+        var z = new Zone(Sewer, 84, 58, seed);
         var m = z.M;
         var r = z.Rng;
-        z.Room('w', 0, 704, wall, Flag, Vault, 10, "URN*3 CHAINS*6 STAIN*5 MUSH*8 CRATE*2 BONEPILE*3");
+        z.Room('w', 0, 704, wall, Flag, Vault, 10, "URN*4 CHAINS*8 STAIN*7 MUSH*10 CRATE*3 BONEPILE*4");
         z.Room('c', -700, 704, RubM, Mud, Vault, 13);
         z.Room('B', 0, 704, wall, Planks, Vault, 10);
-        int[] xs =  { 12, 32, 52 },
-            ys =  { 11, 33 };
+        int[] xs =  { 15, 41, 67 },
+            ys =  { 14, 39 };
         foreach (int x in xs)
-            m.Fill(x - 2, 1, x + 5, x == 32 ? 41 : 43, 'w');
+            m.Fill(x - 2, 1, x + 5, x == 41 ? 51 : 53, 'w');
         foreach (int y in ys)
-            m.Fill(1, y - 2, 64, y + 5, 'w');
+            m.Fill(1, y - 2, 82, y + 5, 'w');
         foreach (int x in xs)
-            m.Fill(x, 1, x + 3, 41, 'c');
+            m.Fill(x, 1, x + 3, 51, 'c');
         foreach (int y in ys)
-            m.Fill(1, y, 64, y + 3, 'c');
+            m.Fill(1, y, 82, y + 3, 'c');
         foreach (int x in xs)
         foreach (int y in ys)
         {
@@ -89,25 +89,40 @@ public static class Zones
         z.Room('i', -700, -360, RubM, Mud, Vault, 15);
         z.Room('e', -700, 576, RubM, Mud, Vault, 14);
         z.Room('U', 0, 576, Moss, Flag, Vault, 12, "", RoomKind.Secret);
-        m.Fill(33, 42, 34, 43, 'i');
-        m.Fill(31, 44, 36, 46, 'U');
-        m.Fill(33, 44, 34, 44, 'e');
-        m.Put(32, 46, 's');
-        m.Put(34, 46, 'x');
-        m.Put(36, 46, 'k');
-        // las cámaras
-        z.Room('s', 0, 704, wall, Planks, Beams, 8, "CRATE*3 SACKS*2 SHELF*2 URN*2");
+        m.Fill(42, 52, 43, 53, 'i');
+        m.Fill(40, 54, 45, 56, 'U');
+        m.Fill(42, 54, 43, 54, 'e');
+        m.Put(41, 56, 's');
+        m.Put(43, 56, 'x');
+        m.Put(45, 56, 'k');
+        // las cámaras: cada una, distinta
         z.Room('p', -500, 704, RubM, Mud, Vault, 13);
-        z.Room('q', 0, 704, Moss, Flag, Vault, 10, "CHAINS*2 URN*2 MUSH*2");
-        z.Room('o', 0, 704, Bone, Dirt, Vault, 12, "COFFIN*2 NICHE*2 BONEPILE*3 URN CANDLES");
-        z.Room('a', 0, 704, Moss, Flag, Vault, 10, "ALTAR STATUE*2 CANDLES*3 PEW STAIN");
-        z.Room('g', 0, 704, Ash, Planks, Beams, 6, "TABLE STOOL*2 BED ARMS*2 CRATE SHELF");
-        z.Room('f', 0, 704, wall, Flag, Beams, 8, "ANVIL OVEN TOOLS*2 CRATE");
-        z.Room('j', 0, 704, Rub, Dirt, Vault, 12, "CHAINS*2 RACK STAIN*3 CAGE");
+        z.Room('q', 0, 704, Moss, Flag, Vault, 10, "CHAINS*4 URN*4 MUSH*4");
+        z.Room('j', 0, 704, Rub, Dirt, Vault, 12, "@torture");
         z.Room('k', 0, 704, RubM, Dirt, Vault, 13, "PRISONER BONEPILE", RoomKind.Bars);
-        var cols = new[] { (1, 8), (19, 28), (39, 48), (59, 64) };
-        var rows = new[] { (1, 7), (18, 29), (40, 46) };
-        var kinds = new List<char>("sqoagfjqogsj");
+        foreach (
+            var (k, what) in new[]
+            {
+                ('s', "store"),
+                ('o', "ossuary"),
+                ('a', "chapel"),
+                ('g', "guardroom"),
+                ('f', "forge"),
+                ('l', "lab"),
+                ('n', "cellar"),
+                ('d', "workshop"),
+                ('t', "treasury"),
+                ('h', "cottage"),
+                ('y', "tomb"),
+                ('b', "dormitory"),
+            }
+        )
+            Suite(z, k, what, 0, 704, 10);
+        var cols = new[] { (1, 11), (22, 37), (48, 63), (74, 82) };
+        var rows = new[] { (1, 10), (21, 35), (46, 55) };
+        var kinds = new List<char>("soagflndthyb");
+        Shuffle(r, kinds);
+        kinds = kinds.Take(10).Concat("qj").ToList();
         Shuffle(r, kinds);
         int n = 0;
         for (int c = 0; c < 4; c++)
@@ -117,7 +132,7 @@ public static class Zones
             var (y0, y1) = rows[q];
             char k = kinds[n++];
             m.Fill(x0, y0, x1, y1, k);
-            int my = q == 2 ? 42 : (y0 + y1) / 2,
+            int my = q == 2 ? 50 : (y0 + y1) / 2,
                 mx = (x0 + x1) / 2;
             if (k == 'q')
                 m.Fill(x0 + 2, y0 + 2, x1 - 2, y1 - 2, 'p');
@@ -154,15 +169,22 @@ public static class Zones
                 else
                     z.Door(mx, y1 + 1, mx + 1, y1 + 1);
         }
-        m.Fill(0, 9, 0, 10, 'w');
-        z.In = new(0, 9, -1, 0);
-        m.Fill(65, 37, 65, 38, 'w');
-        z.Out = new(65, 37, 1, 0);
-        m.Flood(0, 0, 65, 47, -12);
-        z.ChestRooms = "aojfgsq";
-        z.Fish = 7;
+        m.Fill(0, 12, 0, 13, 'w');
+        z.In = new(0, 12, -1, 0);
+        m.Fill(83, 43, 83, 44, 'w');
+        z.Out = new(83, 43, 1, 0);
+        m.Flood(0, 0, 83, 57, -12);
+        z.ChestRooms = "tajofgsq";
+        z.Fish = 9;
         z.TorchGap = 9;
         return z;
+    }
+
+    /// <summary>Una habitación de un oficio (Furnisher.Themes), con sus paredes y su suelo.</summary>
+    static void Suite(Zone z, char key, string theme, int floor, int height, int shade, string extra = "")
+    {
+        var t = Furnisher.Themes[theme];
+        z.Room(key, floor, floor + height, t.Wall, t.Floor, t.Ceil, shade, "@" + theme + " " + extra);
     }
 
     // ------------------------------------------------------------------ torre
@@ -170,9 +192,9 @@ public static class Zones
     /// Un pozo de torre con la escalera dando la vuelta por dentro del muro, salas en cada rellano y, arriba, un puente hasta el
     /// pilar del centro. down: se entra por lo alto.
     /// </summary>
-    public static Zone Shaft(int seed, bool down = false, string wall = Ash, int step = 44)
+    public static Zone Shaft(int seed, string rooms, bool down = false, string wall = Ash, int step = 44)
     {
-        var z = new Zone(Tower, 56, 56, seed);
+        var z = new Zone(Tower, 68, 68, seed);
         var m = z.M;
         int s = step,
             top = 69 * s,
@@ -180,70 +202,59 @@ public static class Zones
         int C(int f) => sky;
         z.Room('p', 0, sky, wall, Flag, Vault, 9, "STATUE*2 BONEPILE*4 CRATE*3 URN*3 STAIN*3 RUG");
         z.Room('T', top, sky, wall, Planks, Vault, 6);
-        z.Room('n', 18 * s, sky, wall, Planks, Vault, 8, "ARMS TAPESTRY");
-        z.Room('e', 36 * s, sky, wall, Planks, Vault, 8, "ARMS TAPESTRY");
-        z.Room('d', 54 * s, sky, wall, Planks, Vault, 7, "ARMS TAPESTRY");
-        m.Fill(16, 16, 39, 39, 'p');
-        m.Stairs(16, 19, 18, 36, 0, -1, 0, s, C, wall, Flag, Vault, 9);
-        m.Fill(16, 16, 18, 18, 'n');
-        m.Stairs(19, 16, 36, 18, 1, 0, 18 * s, s, C, wall, Flag, Vault, 8);
-        m.Fill(37, 16, 39, 18, 'e');
-        m.Stairs(37, 19, 39, 36, 0, 1, 36 * s, s, C, wall, Flag, Vault, 7);
-        m.Fill(37, 37, 39, 39, 'd');
-        m.Stairs(22, 37, 36, 39, -1, 0, 54 * s, s, C, wall, Flag, Vault, 6);
-        m.Fill(19, 37, 21, 39, 'T');
-        m.Fill(20, 28, 21, 36, 'T');
-        m.Fill(22, 28, 24, 29, 'T');
-        m.Fill(25, 25, 30, 30, 'T');
-        // las salas de los rellanos
-        var kinds = new List<(string wall, string floor, string what)>
-        {
-            (Brick, Planks, "BOOKS*4 TABLE STOOL*2 CANDLES*2 RUG PAINTING"),
-            (Ash, Planks, "ARMS*4 CRATE*2 DUMMY SHELF STOOL*2"),
-            (Brick, Flag, "OVEN KNIVES SHELF*2 TABLE CAULDRON HAMS SACKS STOOL"),
-            (Ash, Planks, "BED*2 PAINTING*2 RUG CANDLES URN SHELF"),
-            (Moss, Flag, "ALTAR PEW*2 STATUE*2 CANDLES*3 TAPESTRY*2"),
-            (Ash, Planks, "TABLE STOOL*3 BED ARMS*2 CRATE PAINTING"),
-            (Brick, Planks, "CRATE*3 SACKS*2 SHELF*3 URN*3 TOOLS"),
-        };
-        Shuffle(z.Rng, kinds);
+        z.Room('n', 18 * s, sky, wall, Planks, Vault, 8);
+        z.Room('e', 36 * s, sky, wall, Planks, Vault, 8);
+        z.Room('d', 54 * s, sky, wall, Planks, Vault, 7);
+        m.Fill(22, 22, 45, 45, 'p');
+        m.Stairs(22, 25, 24, 42, 0, -1, 0, s, C, wall, Flag, Vault, 9);
+        m.Fill(22, 22, 24, 24, 'n');
+        m.Stairs(25, 22, 42, 24, 1, 0, 18 * s, s, C, wall, Flag, Vault, 8);
+        m.Fill(43, 22, 45, 24, 'e');
+        m.Stairs(43, 25, 45, 42, 0, 1, 36 * s, s, C, wall, Flag, Vault, 7);
+        m.Fill(43, 43, 45, 45, 'd');
+        m.Stairs(28, 43, 42, 45, -1, 0, 54 * s, s, C, wall, Flag, Vault, 6);
+        m.Fill(25, 43, 27, 45, 'T');
+        m.Fill(26, 34, 27, 42, 'T');
+        m.Fill(28, 34, 30, 35, 'T');
+        m.Fill(31, 31, 36, 36, 'T');
+        // las salas de los rellanos, cada una de un oficio
+        var kinds = rooms.Split(' ');
         void Room(char k, int h, int x0, int y0, int x1, int y1)
         {
-            var (w, f, what) = kinds[k - 'A'];
-            z.Room(k, h, h + 704, w, f, Beams, 7, what);
+            Suite(z, k, kinds[k - 'A'], h, 768, 7);
             m.Fill(x0, y0, x1, y1, k);
         }
-        Room('A', 18 * s, 2, 15, 13, 26);
-        z.Door(15, 17, 15, 18, 18 * s);
-        z.Sill(14, 17, 14, 18, 18 * s);
-        Room('B', 18 * s, 14, 2, 26, 12);
-        z.Door(17, 15, 18, 15, 18 * s);
-        z.Sill(17, 13, 18, 14, 18 * s);
-        Room('C', 36 * s, 29, 2, 41, 12);
-        z.Door(37, 15, 38, 15, 36 * s);
-        z.Sill(37, 13, 38, 14, 36 * s);
-        Room('D', 36 * s, 42, 14, 53, 25);
-        z.Door(40, 17, 40, 18, 36 * s);
-        z.Sill(41, 17, 41, 18, 36 * s);
-        Room('E', 54 * s, 42, 33, 53, 41);
-        z.Door(40, 37, 40, 38, 54 * s);
-        z.Sill(41, 37, 41, 38, 54 * s);
-        Room('F', 54 * s, 30, 43, 41, 53);
-        z.Door(37, 40, 38, 40, 54 * s);
-        z.Sill(37, 41, 38, 42, 54 * s);
+        Room('A', 18 * s, 2, 20, 19, 33);
+        z.Door(21, 23, 21, 24, 18 * s);
+        z.Sill(20, 23, 20, 24, 18 * s);
+        Room('B', 18 * s, 16, 2, 33, 18);
+        z.Door(23, 21, 24, 21, 18 * s);
+        z.Sill(23, 19, 24, 20, 18 * s);
+        Room('C', 36 * s, 36, 2, 52, 18);
+        z.Door(43, 21, 44, 21, 36 * s);
+        z.Sill(43, 19, 44, 20, 36 * s);
+        Room('D', 36 * s, 48, 20, 65, 33);
+        z.Door(46, 23, 46, 24, 36 * s);
+        z.Sill(47, 23, 47, 24, 36 * s);
+        Room('E', 54 * s, 48, 38, 65, 50);
+        z.Door(46, 43, 46, 44, 54 * s);
+        z.Sill(47, 43, 47, 44, 54 * s);
+        Room('F', 54 * s, 29, 49, 46, 65);
+        z.Door(43, 46, 44, 46, 54 * s);
+        z.Sill(43, 47, 44, 48, 54 * s);
         z.Room('Z', 54 * s, 54 * s + 576, Brick, Planks, Beams, 12, "SHELF CRATE", RoomKind.Secret);
-        m.Fill(44, 28, 51, 30, 'Z');
-        m.Fill(47, 31, 48, 32, m.Def(54 * s, 54 * s + 512, wall, Planks, Beams, 9, RoomKind.SecretDoor));
-        m.Put(45, 29, 's');
-        m.Put(50, 29, 'x');
-        z.Room('G', 0, 704, wall, Flag, Vault, 8, "TABLE STOOL*3 ARMS*2 CRATE*2 SACKS SHELF");
-        m.Fill(4, 33, 13, 43, 'G');
-        z.Door(15, 37, 15, 38);
-        z.Sill(14, 37, 14, 38);
-        z.Sill(0, 38, 3, 39);
-        z.Sill(19, 40, 20, 55, top);
-        z.In = new(0, 38, -1, 0);
-        z.Out = new(19, 55, 0, 1);
+        m.Fill(50, 35, 57, 36, 'Z');
+        m.Fill(53, 37, 54, 37, m.Def(54 * s, 54 * s + 512, wall, Planks, Beams, 9, RoomKind.SecretDoor));
+        m.Put(51, 35, 's');
+        m.Put(56, 35, 'x');
+        z.Room('G', 0, 704, wall, Flag, Vault, 8, "@guardroom");
+        m.Fill(4, 38, 19, 52, 'G');
+        z.Door(21, 43, 21, 44);
+        z.Sill(20, 43, 20, 44);
+        z.Sill(0, 44, 3, 45);
+        z.Sill(25, 46, 26, 67, top);
+        z.In = new(0, 44, -1, 0);
+        z.Out = new(25, 67, 0, 1);
         if (down)
             (z.In, z.Out) = (z.Out, z.In);
         z.ChestRooms = down ? "GDAT" : "TDFB";
@@ -253,11 +264,11 @@ public static class Zones
 
     // ------------------------------------------------------------------ interior
     /// <summary>
-    /// Un gran edificio: salón con galería, pasillo alrededor y catorce salas. style: mansión, cuartel, monasterio o palacio.
+    /// Un gran edificio: salón con galería, pasillo alrededor y catorce salas, cada una de un oficio. style: mansión, cuartel, monasterio o palacio.
     /// </summary>
     public static Zone House(int seed, int style)
     {
-        var z = new Zone(style, 72, 54, seed);
+        var z = new Zone(style, 92, 70, seed);
         var m = z.M;
         var (hall, side, floor) = style switch
         {
@@ -274,117 +285,129 @@ public static class Zones
             Flag,
             Beams,
             5,
-            style == Monastery ? "STATUE*4 LAMP*3 RUG*3 CANDLES*6 PEW*4 ALTAR BOOKS"
-                : style == Barracks ? "TABLE*4 STOOL*6 ARMS*4 LAMP*2 DUMMY*3 CRATE*3"
-                : "TABLE*3 STOOL*5 STATUE*3 LAMP*3 RUG*4 TAPESTRY*2 CANDLES*3"
+            style == Monastery ? "STATUE*6 LAMP*4 RUG*3 CANDLES*8 FONT PLANTER*4"
+                : style == Barracks ? "@mess DUMMY*3 CRATE*3 LAMP*3"
+                : style == Palace ? "@throne LAMP*3 PLANTER*4"
+                : "@dining LAMP*3 STATUE*3"
         );
-        z.Room('g', 512, 1536, hall, Planks, Beams, 4, "PAINTING*3 TAPESTRY*2 URN*2");
+        z.Room('g', 512, 1536, hall, Planks, Beams, 4, "PAINTING*4 TAPESTRY*3 URN*3");
         z.Room('b', 736, 1536, hall, Planks, Beams, 4);
-        z.Room('r', 0, 704, side, floor, style == Monastery ? Vault : Beams, 7, "PAINTING*6 TAPESTRY*4 ARMS*3 URN*5 RUG*4");
-        m.Fill(20, 13, 51, 40, 'r');
-        m.Fill(22, 15, 49, 38, '#');
-        m.Fill(24, 17, 47, 36, 'H');
-        m.Fill(24, 17, 47, 18, 'g');
-        m.Fill(24, 17, 25, 28, 'g');
-        m.Fill(46, 17, 47, 28, 'g');
-        m.Fill(26, 19, 26, 28, 'b');
-        m.Fill(26, 19, 45, 19, 'b');
-        m.Fill(45, 19, 45, 28, 'b');
-        m.Stairs(24, 29, 25, 36, 0, -1, 0, 64, f => 1536, hall, Planks, Beams, 5);
-        m.Stairs(46, 29, 47, 36, 0, -1, 0, 64, f => 1536, hall, Planks, Beams, 5);
-        foreach (var (x, y) in new[] { (30, 24), (41, 24), (30, 31), (41, 31) })
+        z.Room(
+            'r',
+            0,
+            704,
+            side,
+            floor,
+            style == Monastery ? Vault : Beams,
+            7,
+            style == Barracks ? "ARMS*8 PAINTING*3 URN*4 CRATE" : "PAINTING*8 TAPESTRY*6 ARMS*3 TROPHY*3 URN*6"
+        );
+        m.Fill(26, 18, 65, 51, 'r');
+        m.Fill(28, 20, 63, 49, '#');
+        m.Fill(30, 22, 61, 47, 'H');
+        m.Fill(30, 22, 61, 23, 'g');
+        m.Fill(30, 22, 31, 35, 'g');
+        m.Fill(60, 22, 61, 35, 'g');
+        m.Fill(32, 24, 32, 35, 'b');
+        m.Fill(32, 24, 59, 24, 'b');
+        m.Fill(59, 24, 59, 35, 'b');
+        m.Stairs(30, 36, 31, 43, 0, -1, 0, 64, f => 1536, hall, Planks, Beams, 5);
+        m.Stairs(60, 36, 61, 43, 0, -1, 0, 64, f => 1536, hall, Planks, Beams, 5);
+        foreach (var (x, y) in new[] { (38, 30), (53, 30), (38, 40), (53, 40) })
             m.Fill(x, y, x, y, '#');
-        foreach (int x in new[] { 29, 41 })
+        foreach (int x in new[] { 37, 53 })
         {
-            z.Sill(x, 37, x + 1, 37);
-            z.Door(x, 38, x + 1, 38);
+            z.Sill(x, 48, x + 1, 48);
+            z.Door(x, 49, x + 1, 49);
         }
-        // las salas: letra, paredes, suelo y muebles
-        var all = new List<(char k, string wall, string floor, string what)>
-        {
-            ('K', Brick, Flag, "OVEN*2 KNIVES*2 SHELF*2 TABLE*2 CAULDRON HAMS*2 SACKS*2 STOOL*2"),
-            ('L', side, Planks, "BOOKS*5 TABLE*2 STOOL*2 CANDLES*2 RUG"),
-            ('M', side, Planks, "BED*2 PAINTING*2 RUG CANDLES URN"),
-            ('N', hall, Planks, "TABLE*3 STOOL*6 LAMP PAINTING*2"),
-            ('O', hall, Flag, "ARMS*5 CRATE*2 DUMMY*2 SHELF"),
-            ('Y', Moss, Flag, "ALTAR PEW*3 STATUE*2 CANDLES*4 TAPESTRY*2"),
-            ('S', side, Planks, "TABLE BOOKS*2 STOOL CANDLES RUG PAINTING*2"),
-            ('V', Brick, Planks, "CRATE*4 SACKS*3 SHELF*3 URN*3 TOOLS"),
-            ('J', Rub, Dirt, "CHAINS*4 RACK MAIDEN STAIN*4 CAGE BONEPILE*2"),
-            ('W', Brick, Flag, "ANVIL OVEN TOOLS*3 CRATE*2 ARMS"),
-            ('P', hall, Flag, "STATUE*4 PAINTING*3 TAPESTRY*2 RUG"),
-            ('I', side, Planks, "BED*3 STOOL*2 SHELF ARMS CRATE"),
-            ('X', Moss, Flag, "STATUE*2 URN*2 CANDLES*3"),
-            ('t', Ash, Planks, "STATUE TAPESTRY*3 RUG*2 CANDLES*4 LAMP PAINTING"),
-        };
-        Shuffle(z.Rng, all);
+        // las catorce salas, todas distintas: lo que se hace en una casa así
+        var all = (
+            style switch
+            {
+                Barracks => "kitchen mess armory dormitory forge guardroom store torture council stable workshop infirmary cellar study",
+                Monastery => "library scriptorium chapel dining kitchen dormitory infirmary cellar lab garden weaving treasury study bath",
+                Palace => "library dining bedroom kitchen music council gallery treasury bath armory chapel games garden pantry",
+                _ => "library kitchen bedroom study games trophies cellar weaving garden music lab bath pantry gallery",
+            }
+        ).Split(' ');
         var at = new[]
         {
-            (2, 2, 16, 10),
-            (2, 13, 16, 24),
-            (2, 32, 16, 40),
-            (2, 45, 16, 51),
-            (18, 2, 30, 9),
-            (32, 2, 44, 9),
-            (46, 2, 53, 9),
-            (55, 2, 69, 10),
-            (55, 13, 69, 24),
-            (55, 30, 69, 40),
-            (55, 45, 69, 51),
-            (18, 45, 30, 51),
-            (32, 45, 43, 51),
-            (45, 45, 53, 51),
+            (2, 2, 22, 14),
+            (2, 18, 22, 31),
+            (2, 41, 22, 51),
+            (2, 55, 22, 67),
+            (25, 2, 39, 14),
+            (41, 2, 55, 14),
+            (57, 2, 66, 14),
+            (69, 2, 89, 14),
+            (69, 18, 89, 31),
+            (69, 39, 89, 51),
+            (69, 55, 89, 67),
+            (25, 55, 39, 67),
+            (41, 55, 54, 67),
+            (56, 55, 66, 67),
         };
+        // las que más muebles llevan van a las salas grandes; las demás, a las otras
+        int[] large =  { 0, 1, 2, 3, 7, 8, 9, 10 },
+            small =  { 4, 5, 6, 11, 12, 13 };
+        Shuffle(z.Rng, large);
+        Shuffle(z.Rng, small);
+        var slots = large.Concat(small).ToArray();
+        string keys = "";
         for (int i = 0; i < 14; i++)
         {
-            var (k, w, f, what) = all[i];
-            var (x0, y0, x1, y1) = at[i];
-            z.Room(k, 0, 768, w, f, f == Planks ? Beams : Vault, 7, what);
+            char k = (char)('A' + i);
+            if (k == 'H') // ya es la del salón
+                k = 'X';
+            var (x0, y0, x1, y1) = at[slots[i]];
+            Suite(z, k, all[i], 0, 768, 7);
             m.Fill(x0, y0, x1, y1, k);
-            // los baños
-            if (k == 'X')
+            if (all[i] == "bath") // la piscina, en el centro
             {
                 z.Room('x', -72, 768, Moss, Flag, Vault, 9);
-                m.Fill(x0 + 2, y0 + 2, x1 - 2, y1 - 2, 'x');
+                m.Fill(x0 + 4, y0 + 4, x1 - 4, y1 - 4, 'x');
                 m.Flood(x0, y0, x1, y1, -14);
             }
+            else
+                keys += k;
         }
-        foreach (int y in new[] { 18, 35 })
+        foreach (int y in new[] { 24, 45 })
         {
-            z.Sill(17, y, 18, y + 1);
-            z.Door(19, y, 19, y + 1);
-            z.Sill(53, y, 54, y + 1);
-            z.Door(52, y, 52, y + 1);
+            z.Sill(23, y, 24, y + 1);
+            z.Door(25, y, 25, y + 1);
+            z.Sill(67, y, 68, y + 1);
+            z.Door(66, y, 66, y + 1);
         }
-        foreach (int x in new[] { 24, 37, 48 })
+        foreach (int x in new[] { 32, 48, 61 })
         {
-            z.Sill(x, 10, x + 1, 11);
-            z.Door(x, 12, x + 1, 12);
-            z.Sill(x, 42, x + 1, 44);
-            z.Door(x, 41, x + 1, 41);
+            z.Sill(x, 15, x + 1, 16);
+            z.Door(x, 17, x + 1, 17);
+            z.Sill(x, 53, x + 1, 54);
+            z.Door(x, 52, x + 1, 52);
         }
-        z.Door(8, 11, 9, 11);
-        z.Sill(8, 12, 9, 12);
-        z.Door(61, 11, 62, 11);
-        z.Sill(61, 12, 62, 12);
-        z.Door(8, 41, 9, 41);
-        z.Sill(8, 42, 9, 44);
-        z.Door(61, 41, 62, 41);
-        z.Sill(61, 42, 62, 44);
+        foreach (int x in new[] { 11, 79 })
+        {
+            z.Door(x, 15, x + 1, 15);
+            z.Sill(x, 16, x + 1, 17);
+            z.Door(x, 52, x + 1, 52);
+            z.Sill(x, 53, x + 1, 54);
+        }
         // y dos pasos entre salas
-        z.Door(54, 6, 54, 7);
-        z.Door(17, 48, 17, 49);
+        z.Door(67, 7, 67, 8);
+        z.Sill(68, 7, 68, 8);
+        z.Door(23, 60, 23, 61);
+        z.Sill(24, 60, 24, 61);
         z.Room('Q', 0, 512, side, Planks, Beams, 9, "", RoomKind.SecretDoor);
         z.Room('Z', 0, 576, Brick, Planks, Beams, 12, "SHELF CRATE", RoomKind.Secret);
-        m.Fill(7, 31, 8, 31, 'Q');
-        m.Fill(3, 29, 13, 30, 'Z');
-        m.Put(4, 29, 's');
-        m.Put(12, 30, 'x');
-        m.Fill(0, 26, 19, 27, 'r');
-        m.Fill(52, 26, 71, 27, 'r');
-        z.In = new(0, 26, -1, 0);
-        z.Out = new(71, 26, 1, 0);
-        z.ChestRooms = "g" + new string(all.OrderBy(_ => z.Rng.Next()).Select(a => a.k).Where(k => k != 'X').ToArray());
+        m.Fill(9, 40, 10, 40, 'Q');
+        m.Fill(4, 38, 16, 39, 'Z');
+        m.Put(5, 38, 's');
+        m.Put(15, 39, 'x');
+        m.Fill(0, 34, 25, 35, 'r');
+        m.Fill(66, 34, 91, 35, 'r');
+        z.In = new(0, 34, -1, 0);
+        z.Out = new(91, 34, 1, 0);
+        z.ChestRooms = "g" + new string(keys.OrderBy(_ => z.Rng.Next()).ToArray());
         return z;
     }
 
@@ -471,30 +494,30 @@ public static class Zones
     /// </summary>
     public static Zone Hamlet(int seed)
     {
-        var z = Open(Village, 78, 58, seed, Grass, 27, 29, "TREE*12 WEEDS*34 HAY*5 CART*4 CRATE*4 CROSS*3 SACKS*2 ORE*2");
+        var z = Open(Village, 100, 72, seed, Grass, 34, 35, "TREE*16 WEEDS*44 HAY*6 CART*5 CRATE*5 CROSS*3 SACKS*3 ORE*2");
         var m = z.M;
         z.Room('p', 0, 1500, Ash, Mud, Sky, 10, "WEEDS*6 CART");
-        m.Fill(6, 27, 71, 29, 'p');
-        m.Fill(33, 8, 35, 48, 'p');
-        m.Fill(28, 24, 40, 33, 'p');
-        Knoll(m, 18, 21, 8.2, 1500, "F");
+        m.Fill(6, 34, 93, 36, 'p');
+        m.Fill(47, 8, 49, 62, 'p');
+        m.Fill(41, 30, 55, 40, 'p');
+        Knoll(m, 19, 27, 7, 1500, "F");
         z.Room('l', -900, 1500, Moss, Mud, Sky, 13);
-        Disc(m, 55, 21, 11, 5.4, 'l', "F");
+        Disc(m, 72, 27, 13, 5.4, 'l', "F");
         z.Room('k', 0, 1500, Ash, Planks, Sky, 10);
-        m.Fill(54, 18, 55, 27, 'k');
-        m.Flood(40, 14, 70, 27, -12);
-        Hut(z, 8, 7, 12, 9, 2, 'h', Brick, Planks, "BED TABLE STOOL*2 OVEN SHELF KNIVES");
-        Hut(z, 21, 6, 11, 11, 1, 'i', Rub, Planks, "BED*2 TABLE STOOL SHELF*2 URN SACKS");
-        Hut(z, 38, 6, 17, 10, 3, 'j', Brick, Planks, "TABLE*3 STOOL*6 OVEN SHELF*3 CRATE*2 LAMP HAMS");
-        Hut(z, 58, 7, 13, 10, 2, 'f', Brick, Dirt, "ANVIL OVEN TOOLS*2 ARMS*2 CRATE*2");
-        Hut(z, 8, 36, 18, 15, 1, 's', Moss, Flag, "ALTAR PEW*6 STATUE*2 CANDLES*5 TAPESTRY*2 LAMP*2 RUG", 1100);
-        Hut(z, 40, 38, 12, 12, 3, 'q', Rub, Dirt, "HAY*3 SACKS*2 TOOLS*2 CART");
-        Hut(z, 57, 37, 13, 13, 0, 'u', Brick, Planks, "BED TABLE*2 STOOL*2 BOOKS*2 PAINTING CANDLES*2 RUG");
+        m.Fill(71, 24, 72, 33, 'k');
+        m.Flood(56, 20, 88, 33, -12);
+        Hut(z, 8, 6, 18, 14, 2, 'h', Brick, Planks, "@cottage");
+        Hut(z, 30, 6, 15, 15, 1, 'i', Sand, Planks, "@weaving");
+        Hut(z, 52, 6, 22, 14, 3, 'j', Brick, Planks, "@tavern", 768);
+        Hut(z, 77, 6, 16, 14, 2, 'f', Brick, Dirt, "@forge", 768);
+        Hut(z, 8, 43, 27, 20, 1, 's', Moss, Flag, "@chapel", 1100);
+        Hut(z, 52, 46, 17, 16, 3, 'q', Rub, Dirt, "@stable");
+        Hut(z, 74, 45, 19, 17, 0, 'u', Brick, Planks, "@study");
         z.Room('O', 512, 1500, Ash, Planks, Sky, 9);
-        m.Fill(28, 40, 32, 44, 'O');
-        m.Stairs(29, 45, 30, 52, 0, -1, 0, 64, f => 1500, Ash, Planks, Sky, 10, sky: true);
+        m.Fill(39, 48, 43, 52, 'O');
+        m.Stairs(40, 53, 41, 60, 0, -1, 0, 64, f => 1500, Ash, Planks, Sky, 10, sky: true);
         z.Room('o', 96, 1500, Ash, Flag, Sky, 10);
-        m.Fill(31, 26, 32, 27, 'o');
+        m.Fill(51, 32, 52, 33, 'o');
         z.ChestRooms = "sujOhf";
         z.Fish = 4;
         return z;
@@ -503,21 +526,21 @@ public static class Zones
     /// <summary>Un laberinto de setos más altos que un hombre, con una plaza y su fuente en medio y dos pabellones.</summary>
     public static Zone Maze(int seed)
     {
-        const int N = 20,
-            K = 14;
-        var z = Open(Garden, 72, 54, seed, Grass, 25, 25, "WEEDS*30 STATUE*8 URN*8 TREE*4");
+        const int N = 24,
+            K = 17;
+        var z = Open(Garden, 84, 63, seed, Grass, 30, 30, "WEEDS*30 STATUE*8 URN*8 TREE*4");
         var m = z.M;
         var r = z.Rng;
         z.Room('g', 580, 1500, Hill, Grass, Sky, 11);
         z.Room('p', 0, 1500, Ash, Flag, Sky, 9, "STATUE*4 URN*6 WEEDS*4");
         int X(int i) => 6 + i * 3;
         int Y(int j) => 6 + j * 3;
-        m.Fill(5, 5, 66, 48, 'g');
+        m.Fill(5, 5, 78, 57, 'g');
         var seen = new bool[N, K];
         var stack = new Stack<(int, int)>();
-        stack.Push((0, 6));
-        seen[0, 6] = true;
-        m.Fill(X(0), Y(6), X(0) + 1, Y(6) + 1, 'F');
+        stack.Push((0, 8));
+        seen[0, 8] = true;
+        m.Fill(X(0), Y(8), X(0) + 1, Y(8) + 1, 'F');
         while (stack.Count > 0)
         {
             var (i, j) = stack.Peek();
@@ -537,7 +560,7 @@ public static class Zones
             stack.Push((a, b));
         }
         // y unos cuantos atajos
-        for (int t = 0; t < 70; t++)
+        for (int t = 0; t < 100; t++)
         {
             int i = r.Next(N - 1),
                 j = r.Next(K - 1);
@@ -546,22 +569,22 @@ public static class Zones
             else
                 m.Fill(X(i), Y(j), X(i) + 1, Y(j + 1) + 1, 'F');
         }
-        m.Fill(26, 17, 45, 36, 'p');
+        m.Fill(32, 21, 51, 40, 'p');
         z.Room('f', -72, 1500, Ash, Flag, Sky, 9);
-        Disc(m, 35.5, 26.5, 5.6, 5.6, 'f', "p");
-        m.Flood(28, 19, 43, 34, -14);
+        Disc(m, 41.5, 30.5, 5.6, 5.6, 'f', "p");
+        m.Flood(34, 23, 49, 38, -14);
         z.Room('c', 160, 1500, Ash, Flag, Sky, 8);
-        m.Fill(35, 26, 36, 27, 'c');
-        m.Fill(9, 7, 22, 18, 'F');
-        Hut(z, 10, 8, 12, 10, 2, 'h', Sand, Planks, "TABLE STOOL*3 PAINTING*2 CANDLES*2 RUG STATUE URN");
-        m.Fill(49, 35, 63, 47, 'F');
-        Hut(z, 50, 36, 13, 11, 0, 'i', Ash, Flag, "ALTAR STATUE*3 CANDLES*4 TAPESTRY*2 PEW*2");
-        m.Fill(5, 25, 7, 26, 'F');
-        m.Fill(63, 25, 66, 26, 'F');
-        m.Fill(24, 24, 26, 25, 'F');
-        m.Fill(45, 27, 47, 28, 'F');
-        m.Fill(35, 15, 36, 17, 'F');
-        m.Fill(35, 36, 36, 38, 'F');
+        m.Fill(41, 30, 42, 31, 'c');
+        m.Fill(8, 6, 29, 23, 'F');
+        Hut(z, 10, 8, 18, 14, 2, 'h', Sand, Flag, "@garden");
+        m.Fill(55, 40, 78, 57, 'F');
+        Hut(z, 57, 42, 20, 14, 0, 'i', Ash, Planks, "@music", 768);
+        m.Fill(5, 30, 7, 31, 'F');
+        m.Fill(75, 30, 78, 31, 'F');
+        m.Fill(30, 30, 32, 31, 'F');
+        m.Fill(51, 30, 53, 31, 'F');
+        m.Fill(41, 19, 42, 21, 'F');
+        m.Fill(41, 40, 42, 42, 'F');
         z.ChestRooms = "ihF";
         return z;
     }
@@ -630,9 +653,9 @@ public static class Zones
         z.Room('l', -700, 1500, Moss, Mud, Sky, 13);
         Disc(m, 64, 43, 7, 6, 'l', "F");
         m.Flood(54, 36, 72, 50, -12);
-        Knoll(m, 64, 20, 6.5, 1500, "F");
-        Hut(z, 8, 8, 13, 12, 2, 'h', Bone, Flag, "COFFIN*3 NICHE*3 CANDLES*3 URN*2 STATUE");
-        Hut(z, 60, 7, 12, 9, 2, 'i', Moss, Flag, "COFFIN*2 NICHE*2 CANDLES*2 URN*2 ALTAR");
+        Knoll(m, 65, 24.5, 4.5, 1500, "F");
+        Hut(z, 7, 6, 16, 17, 2, 'h', Bone, Flag, "@tomb");
+        Hut(z, 56, 6, 17, 13, 2, 'i', Moss, Flag, "@scriptorium");
         z.ChestRooms = "hcin";
         z.Fish = 3;
         return z;
@@ -688,13 +711,13 @@ public static class Zones
         m.Fill(23, 18, 24, 18, Tread(-16));
         for (int i = 1; i <= 14; i++)
             m.Fill(23, 18 + i, 24, 18 + i, Tread(-64 * i));
-        Hut(z, 32, 6, 14, 9, 2, 'h', Ash, Planks, "TABLE STOOL*3 ARMS*3 BED CRATE SHELF");
-        Hut(z, 35, 39, 14, 8, 0, 'i', Ash, Flag, "ARMS*3 CRATE*3 SACKS SHELF*2");
-        Hut(z, 61, 20, 11, 12, 3, 'j', Ash, Planks, "BOOKS*2 TABLE STOOL*2 CANDLES*2 RUG PAINTING STATUE");
+        Hut(z, 31, 6, 17, 11, 2, 'h', Ash, Planks, "@council");
+        Hut(z, 32, 38, 18, 9, 0, 'i', Ash, Flag, "@armory");
+        Hut(z, 60, 19, 13, 14, 3, 'j', Ash, Planks, "@library");
         foreach (char k in "hj")
             m.Room(m.Rooms[k] with { Floor = 256, Ceil = 896 });
-        Raise(32, 6, 45, 14);
-        Raise(61, 20, 71, 31);
+        Raise(31, 6, 47, 16);
+        Raise(60, 19, 72, 32);
         void Raise(int x0, int y0, int x1, int y1)
         {
             for (int y = y0; y <= y1; y++)
@@ -764,8 +787,8 @@ public static class Zones
         z.Room('l', -2000, Top, Cave, Mud, Sky, 14);
         Disc(m, 44, 29, 8, 6, 'l', "3");
         m.Flood(33, 21, 53, 37, -780);
-        Hut(z, 4, 5, 12, 10, 1, 'h', Brick, Planks, "TABLE*2 STOOL*3 TOOLS*2 BED SHELF CRATE");
-        Hut(z, 4, 38, 12, 13, 1, 'i', Brick, Flag, "OVEN ANVIL TOOLS*3 CART ORE*2 CRATE*2");
+        Hut(z, 3, 5, 15, 14, 1, 'h', Brick, Planks, "@dormitory");
+        Hut(z, 3, 35, 15, 17, 1, 'i', Brick, Flag, "@forge");
         z.Room('v', 0, 640, Cave, Dirt, Beams, 9);
         m.Fill(0, 26, 1, 27, 'v');
         m.Fill(74, 26, 75, 27, 'v');
@@ -915,28 +938,34 @@ public static class Zones
     {
         const int Nx = 5,
             Ny = 4;
-        var z = new Zone(Crypts, 70, 54, seed);
+        var z = new Zone(Crypts, 94, 68, seed);
         var m = z.M;
         var r = z.Rng;
         z.Room('C', 0, 640, Bone, Flag, Vault, 11, "NICHE*4 BONEPILE*3 URN*3 CANDLES*2");
-        z.Room('o', 0, 704, Bone, Dirt, Vault, 12, "BONEPILE*3 COFFIN NICHE*2 URN*2 STAIN");
-        z.Room('a', 0, 960, Moss, Flag, Vault, 9, "ALTAR PEW*2 STATUE CANDLES*3 TAPESTRY");
-        z.Room('t', 0, 768, Ash, Flag, Vault, 10, "COFFIN*2 STATUE*2 NICHE CANDLES*2");
-        z.Room('p', 0, 768, RubM, Flag, Vault, 12, "URN*2 MUSH*3");
+        Suite(z, 'o', "ossuary", 0, 704, 12);
+        Suite(z, 'a', "chapel", 0, 960, 9);
+        Suite(z, 't', "tomb", 0, 768, 10);
+        Suite(z, 's', "sarcophagi", 0, 768, 10);
+        Suite(z, 'l', "lab", 0, 704, 11);
+        Suite(z, 'y', "treasury", 0, 704, 10);
+        Suite(z, 'w', "scriptorium", 0, 704, 10);
+        Suite(z, 'n', "cellar", 0, 704, 12);
+        Suite(z, 'r', "torture", 0, 704, 12);
+        z.Room('p', 0, 768, RubM, Flag, Vault, 12, "URN*4 MUSH*5 NICHE*2");
         z.Room('q', -420, 768, RubM, Mud, Vault, 14);
         z.Room('j', 0, 704, Rub, Dirt, Vault, 13, "PRISONER*2 CHAINS*2 STAIN*2 BONEPILE CAGE");
         var box = new (int x0, int y0, int x1, int y1)[Nx, Ny];
-        var kinds = new List<char>("oooaattttppjjoatpjot");
+        var kinds = new List<char>("ooattsslywnrppjjoasj");
         Shuffle(r, kinds);
-        int Cx(int i) => 7 + i * 14;
-        int Cy(int j) => 6 + j * 13;
+        int Cx(int i) => 9 + i * 19;
+        int Cy(int j) => 8 + j * 17;
         for (int i = 0; i < Nx; i++)
         for (int j = 0; j < Ny; j++)
         {
-            int a = 3 + r.Next(2),
-                b = 3 + r.Next(2),
-                c = 3 + r.Next(3),
-                d = 3 + r.Next(2);
+            int a = 5 + r.Next(3),
+                b = 4 + r.Next(3),
+                c = 5 + r.Next(3),
+                d = 5 + r.Next(2);
             box[i, j] = (Cx(i) - a, Cy(j) - b, Cx(i) + c, Cy(j) + d);
         }
         var link = new HashSet<(int, int, bool)>();
@@ -988,13 +1017,12 @@ public static class Zones
                     z.Door(Cx(i), y, Cx(i) + 1, y);
             }
         }
-        m.Fill(0, Cy(1), Cx(0) - 5, Cy(1) + 1, 'C');
-        m.Fill(Cx(0) - 5, Cy(1), box[0, 1].x0 - 1, Cy(1) + 1, 'C');
-        m.Fill(box[4, 2].x1 + 1, Cy(2), 69, Cy(2) + 1, 'C');
+        m.Fill(0, Cy(1), box[0, 1].x0 - 1, Cy(1) + 1, 'C');
+        m.Fill(box[4, 2].x1 + 1, Cy(2), 93, Cy(2) + 1, 'C');
         z.In = new(0, Cy(1), -1, 0);
-        z.Out = new(69, Cy(2), 1, 0);
-        m.Flood(0, 0, 69, 53, -12);
-        z.ChestRooms = "atjop";
+        z.Out = new(93, Cy(2), 1, 0);
+        m.Flood(0, 0, 93, 67, -12);
+        z.ChestRooms = "yatsjo";
         return z;
     }
 }

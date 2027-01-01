@@ -11,6 +11,7 @@ Esta es la versión en Unity de [The Fortress](https://github.com/mendikat/the-f
 Está en desarrollo.
 
 - Ocho niveles enormes. Cada uno pasa por varios lugares distintos: torres, alcantarillas, aldeas, murallas, jardines, criptas, palacios…
+- Un comienzo de ultratumba: despiertas dentro de un ataúd de madera, lo abres con tus brazos, sales y lo cierras.
 - Cofres, puertas y zonas secretas, y un minimapa que señala dónde están las medallas.
 - Nueve armas, del cuchillo y la ballesta al bazoka y el rayo tesla.
 - Siete tipos de enemigos y un jefe final.
@@ -96,7 +97,7 @@ En ambos casos el juego queda en `Build/Fortress.exe`. Para llevarlo a otro equi
 .\Build\Fortress.exe -prueba "$PWD\Logs\prueba"
 ```
 
-El juego se maneja solo durante cerca de un minuto y se cierra. En la carpeta indicada deja capturas de pantalla y un `informe.txt`, donde cada comprobación aparece como `BIEN` o `MAL`. Con `-solo menus`, `-solo juego` o `-solo niveles` hace solo esa parte, y con `-solo capturas` rehace las imágenes de este documento. Además, `-solo efectos` fotografía paso a paso las explosiones y el tesla, `-solo tormenta` hace lo mismo con los relámpagos y la niebla y `-solo ritmo` mide los milisegundos por fotograma de cada nivel.
+El juego se maneja solo durante cerca de un minuto y se cierra. En la carpeta indicada deja capturas de pantalla y un `informe.txt`, donde cada comprobación aparece como `BIEN` o `MAL`. Con `-solo menus`, `-solo juego`, `-solo niveles`, `-solo poderes` o `-solo secretos` hace solo esa parte (`-solo secretos3`, los secretos del nivel 3), y con `-solo capturas` rehace las imágenes de este documento. Además, `-solo ataud` fotografía la escena del principio, `-solo efectos` fotografía paso a paso las explosiones y el tesla, `-solo tormenta` hace lo mismo con los relámpagos y la niebla y `-solo ritmo` mide los milisegundos por fotograma de cada nivel.
 
 ## Crear los instaladores
 
@@ -203,8 +204,10 @@ Empiezas con el cuchillo y la ballesta. Las demás hay que encontrarlas.
 - Apunta a la cabeza: casi todos los enemigos caen de un solo disparo.
 - Bajo el agua tienes oxígeno para 20 segundos, y bucear también va restando algo de vida.
 - La dinamita también te hiere a ti: lánzala y aléjate.
-- Desconfía de algunas paredes: puede haber una zona secreta detrás.
+- Cada nivel tiene dos o tres zonas secretas. Pueden estar detrás de una pared, un mueble, un cuadro o una lápida: acércate y pulsa la tecla de abrir.
 - El doblador duplica el daño y la cadencia durante 30 segundos.
+- Con la capa de invisibilidad, los enemigos no te ven durante 20 segundos.
+- Con el espejo, durante 20 segundos las balas, los cohetes y la dinamita vuelven hacia quien te los lanza. Las explosiones cercanas sí te hieren.
 - Tienes tres vidas. Ganas otra cada 10 000 puntos, pero no en los niveles en los que uses el ratón. Superar un nivel no da vidas.
 - Hay puntos extra por acabar un nivel en menos de veinte minutos y por eliminar a todos los enemigos.
 
@@ -219,7 +222,7 @@ Empiezas con el cuchillo y la ballesta. Las demás hay que encontrarlas.
 | `Assets/StreamingAssets/hd/` | Los dibujos en alta resolución, en un solo fichero |
 | `tools/arte-hd/` | El programa que genera ese fichero (necesita el SDK de .NET 10): `dotnet run -c Release` |
 | `installer/` | El script y los ficheros para crear los instaladores MSI, EXE y MSIX |
-| `tools/maps/` | El programa que genera los mapas (necesita el SDK de .NET 10): `dotnet run -c Release`. Comprueba que se llega a todo y deja un plano de cada nivel en `tools/maps/out/` |
+| `tools/maps/` | El programa que genera los mapas (necesita el SDK de .NET 10): `dotnet run -c Release`. Las salas se amueblan por temas (cocina, biblioteca, forja, bodega…), definidos en `Rooms.cs`; los muebles son modelos 3D de `Assets/Scripts/Furniture.cs`. Comprueba que se llega a todo y deja un plano de cada nivel en `tools/maps/out/` |
 | `.github/workflows/` | El flujo que publica los instaladores con cada release |
 | `docs/capturas/` | Las imágenes de este documento |
 

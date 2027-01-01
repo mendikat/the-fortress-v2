@@ -164,6 +164,28 @@ public sealed partial class Game
         j.Owner = s;
     }
 
+    const int Bounce = 4; // la bala devuelta hace más daño al enemigo que la que le llega al jugador
+
+    /// <summary>Una bala que acierta: con el espejo, vuelve a quien la disparó.</summary>
+    void Bullet(Spr s, int dmg)
+    {
+        if (MirrorTime <= 0 || Health <= 0)
+        {
+            HurtPlayer(dmg);
+            return;
+        }
+        Glint(s);
+        HurtEnemy(s, dmg * Bounce);
+    }
+
+    /// <summary>El destello donde rebota algo que venía de s.</summary>
+    void Glint(Spr s)
+    {
+        float a = ToMe(s) + 1024;
+        Spawn(X + Cos(a) * 150, Y + Sin(a) * 150, Z + 1024, T.ZAP0, Stat.Effect, 20);
+        sfx.Play("BOLTHIT");
+    }
+
     void Attack(Spr s, float d)
     {
         sfx.At(eSound[s.Type], s.X, s.Y, s.Z);
@@ -171,21 +193,21 @@ public sealed partial class Game
         {
             case Jailer:
                 if (Roll(d, 160, 28, 16))
-                    HurtPlayer(5 + R(6));
+                    Bullet(s, 5 + R(6));
                 break;
             case Guard:
                 if (Roll(d, 160, 28, 14))
-                    HurtPlayer(4 + R(4));
+                    Bullet(s, 4 + R(4));
                 break;
             case Soldier:
                 if (Roll(d, 170, 28, 12))
                     for (int k = 0; k < 6; k++)
                         if (Roll(d, 180, 22, 36))
-                            HurtPlayer(3 + R(3));
+                            Bullet(s, 3 + R(3));
                 break;
             case Gunner:
                 if (Roll(d, 105, 33, 9))
-                    HurtPlayer(3 + R(3));
+                    Bullet(s, 3 + R(3));
                 break;
             case Captain:
                 EnemyRocket(s, ToMe(s) + WildAim(90), 190, 400, 40, 24, d);
@@ -199,7 +221,7 @@ public sealed partial class Game
                         EnemyRocket(s, ToMe(s) + k * 70 + off, 260, 560, 44, 30, d);
                 }
                 else if (Roll(d, 145, 33, 18))
-                    HurtPlayer(4 + R(4));
+                    Bullet(s, 4 + R(4));
                 break;
             case Bomber:
                 // vuela unos 35 movimientos
@@ -230,6 +252,7 @@ public sealed partial class Game
             d = Dist(X - s.X, Y - s.Y);
         bool prey =
             Health > 0
+            && CloakTime <= 0
             && d < 3600
             && Here.Depth > 0
             && Z + Eye > Here.WaterZ + 640
@@ -333,6 +356,7 @@ public sealed partial class Game
             }
             bool sees =
                 Health > 0
+                && CloakTime <= 0
                 && d < (Underwater ? 700 : 9000)
                 && W.CanSee(s.X, s.Y, s.Z - BuildData.Tiles[T.JAILER].H * s.Rep * 4 + 1024, X, Y, Z);
             switch (s.State)
@@ -379,6 +403,8 @@ public sealed partial class Game
                             s.Burst--;
                             s.Timer = 6;
                             Attack(s, d);
+                            if (s.State != EFire)
+                                break; // le ha rebotado su propia bala
                         }
                     }
                     if (--s.Timer <= 0)

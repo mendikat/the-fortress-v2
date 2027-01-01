@@ -55,7 +55,7 @@ public sealed class Hud
             var c = g.HandLight;
             Hd.Weapon.SetColor("_Tint", new Color(c.r, c.g, c.b, 1));
             Hd.Weapon.SetFloat("_Own", flame ? 1 : 0);
-            Graphics.DrawTexture(r, Hd.Tex(pic), uv, 0, 0, 0, 0, Color.white, Hd.Weapon);
+            Graphics.DrawTexture(r, Hd.Tex(pic), uv, 0, 0, 0, 0, new Color(1, 1, 1, g.CloakTime > 0 ? 0.35f : 1), Hd.Weapon);
             return;
         }
         float k = Mathf.Clamp01((1 - Mathf.Clamp(shade, 0, 32) / 32f) * bright);
@@ -106,6 +106,8 @@ public sealed class Hud
             GUI.DrawTexture(new Rect(0, 0, sw, viewH), Hd.Develop(), ScaleMode.StretchToFill, false);
             if (g.PainFlash > 0)
                 Fill(new Rect(0, 0, sw, viewH), new Color(0.75f, 0, 0, 0.3f));
+            if (g.Waking)
+                Fill(new Rect(0, 0, sw, viewH), new Color(0, 0, 0, g.WakeFade));
             if (g.State == Game.Mode.Pause)
                 Fill(new Rect(0, 0, sw, viewH), new Color(0, 0, 0, 0.6f));
             var old = GUI.color;
@@ -294,7 +296,10 @@ public sealed class Hud
         }
         if (g.State == Game.Mode.Play)
         {
-            Weapon();
+            if (!g.Waking)
+                Weapon();
+            else if (g.WakeTime > 1 && g.WakeTime < 5)
+                Text(160, 154, "ENTER: SALTAR LA ESCENA", false, true);
             Bar(t);
         }
         else if (g.State == Game.Mode.Pause)
@@ -671,7 +676,7 @@ public sealed class Hud
 
     void Bar(long t)
     {
-        bool play = g.State == Game.Mode.Play;
+        bool play = g.State == Game.Mode.Play && !g.Waking;
         if (play && g.Air < Game.AirMax && g.Health > 0)
         {
             bool low = g.Air < Game.AirMax / 4;
@@ -711,7 +716,15 @@ public sealed class Hud
         {
             Pic(4, y, T.DOUBLER, 0.5f);
             Text(22, y + 4, "X2 " + g.DoubleTime / Game.Tps, (g.DoubleTime / 10 & 1) != 0, false);
+            y += 20;
         }
+        if (g.CloakTime > 0)
+        {
+            Text(4, y + 4, "INVISIBLE " + (g.CloakTime + Game.Tps - 1) / Game.Tps, (g.CloakTime / 10 & 1) != 0, false);
+            y += 14;
+        }
+        if (g.MirrorTime > 0)
+            Text(4, y + 4, "REBOTE " + (g.MirrorTime + Game.Tps - 1) / Game.Tps, (g.MirrorTime / 10 & 1) != 0, false);
         int s = g.LevelClock / Game.Tps;
         string c = $"{s / 60}:{s % 60:00}";
         Text(316 - c.Length * 6, 4, c, false, false);

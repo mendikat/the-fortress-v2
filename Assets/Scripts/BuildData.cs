@@ -47,18 +47,24 @@ public static class BuildData
         f.ReadInt32();
         f.ReadInt32();
         int n = -f.ReadInt32() + f.ReadInt32() + 1;
-        Tiles = new Tile[n];
+        var art = new Tile[n];
         for (int i = 0; i < n; i++)
-            Tiles[i] = new Tile { W = f.ReadInt16() };
-        foreach (var t in Tiles)
+            art[i] = new Tile { W = f.ReadInt16() };
+        foreach (var t in art)
             t.H = f.ReadInt16();
-        foreach (var t in Tiles)
+        foreach (var t in art)
         {
             int a = f.ReadInt32();
             t.Frames = a & 63;
             t.AnimType = a >> 6 & 3;
             t.Speed = a >> 24 & 15;
         }
+        Tiles = art;
+        if (n != T.NUMTILES_FORT)
+            return; // Hd.Load avisa de que los ficheros no casan
+        Array.Resize(ref Tiles, n + T.Own.Length);
+        foreach (var o in T.Own)
+            Tiles[o.Pic] = new Tile { W = o.W, H = o.H };
     }
 
     /// <summary>La tesela con su animación, si la tiene.</summary>

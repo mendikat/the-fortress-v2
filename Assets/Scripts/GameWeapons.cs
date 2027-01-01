@@ -244,7 +244,7 @@ public sealed partial class Game
             {
                 KillEnemy(e);
                 sfx.Play("HEADSHOT");
-                Say("¡EN LA CABEZA!");
+                Say("¡HEADSHOT!");
                 AddScore(50);
                 return;
             }
@@ -302,6 +302,21 @@ public sealed partial class Game
         s.Timer = fuse;
     }
 
+    /// <summary>Con el espejo, el proyectil vuelve hacia quien lo lanzó y pasa a ser del jugador.</summary>
+    void SendBack(Spr s, float speed)
+    {
+        var to = s.Owner;
+        Glint(to);
+        float dx = to.X - s.X,
+            dy = to.Y - s.Y,
+            d = Mathf.Max(Dist(dx, dy), 1);
+        s.VX = dx / d * speed;
+        s.VY = dy / d * speed;
+        s.VZ = (to.Z - 300 * 16 - s.Z) * speed / d;
+        s.Ang = AngleTo(dx, dy);
+        s.Owner = null;
+    }
+
     void Projectiles()
     {
         Flush();
@@ -318,7 +333,14 @@ public sealed partial class Game
             if (s.Pic == T.ROCKET)
             {
                 if (!hit && s.Owner != null)
+                {
                     hit = Health > 0 && Dist(X - s.X, Y - s.Y) < 180 && s.Z > Z - 1024 && s.Z < Z + Eye + 256;
+                    if (hit && MirrorTime > 0)
+                    {
+                        SendBack(s, Dist(s.VX, s.VY));
+                        hit = false;
+                    }
+                }
                 else if (!hit)
                     hit = W.Sprites.Exists(e =>
                         e.Stat == Stat.Enemy && e.State != EDie && Dist(e.X - s.X, e.Y - s.Y) < 160 && s.Z > e.Z - 560 * 16 && s.Z < e.Z
@@ -336,6 +358,12 @@ public sealed partial class Game
                     s.Owner != null
                 );
                 continue;
+            }
+            if (MirrorTime > 0 && s.Owner != null && Health > 0 && Dist(X - s.X, Y - s.Y) < 200 && s.Z > Z - 1024 && s.Z < Z + Eye - 64)
+            {
+                SendBack(s, Mathf.Clamp(Dist(s.Owner.X - s.X, s.Owner.Y - s.Y) / 30, 20, 90));
+                s.VZ = -500;
+                s.Timer = Math.Max(s.Timer, 32);
             }
             s.VZ += 40;
             if (hit)

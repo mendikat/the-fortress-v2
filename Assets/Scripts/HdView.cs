@@ -197,7 +197,7 @@ public sealed class HdView
             if (s.Pic >= T.JAILER && s.Pic <= T.LORD_DIE3)
                 for (int i = 0, b = T.JAILER + (s.Pic - T.JAILER) / 11 * 11; i < 11; i++)
                     need.Add(b + i);
-            if (s.Pic >= T.PIRANHA)
+            if (s.Pic >= T.PIRANHA && s.Pic <= T.PIRANHA_DIE3)
                 for (int i = T.PIRANHA; i <= T.PIRANHA_DIE3; i++)
                     need.Add(i);
             for (int i = 1; i <= BuildData.Tiles[s.Pic].Frames; i++)
@@ -235,6 +235,13 @@ public sealed class HdView
             T.D_NICHE => (0.35f, 0.28f, CandleCol, 1.1f, 4f),
             T.D_TABLE => (0.95f, 0f, CandleCol, 1.2f, 4.5f),
             T.D_ALTAR => (0.95f, 0f, CandleCol, 2.6f, 6f),
+            T.D_STOVE => (0.14f, 0f, FireCol, 3.4f, 7f),
+            T.D_HEARTH => (0.2f, 0f, FireCol, 4.6f, 8f),
+            T.D_FORGE => (0.42f, 0f, FireCol, 4.6f, 8f),
+            T.D_BANQUET => (1f, 0f, CandleCol, 2.4f, 6.5f),
+            T.D_DESK => (0.95f, 0f, CandleCol, 1.2f, 4.5f),
+            T.D_MAPTABLE => (1.1f, 0f, CandleCol, 1.2f, 4.5f),
+            T.D_ALCHEMY => (0.8f, 0f, new Color(0.3f, 0.95f, 0.5f), 0.9f, 4f),
             T.D_MUSH => (0.7f, 0f, new Color(0.12f, 0.8f, 0.55f), 0.42f, 2.6f),
             _ => (0f, 0f, Color.black, 0f, 0f),
         };
@@ -254,7 +261,7 @@ public sealed class HdView
                 Col = new Vector3(col.r, col.g, col.b) * power,
                 Size = s.Pic == T.D_LAMP ? 0.2f : 0.09f,
                 Phase = lights.Count * 7.31f,
-                Fire = s.Pic != T.D_MUSH,
+                Fire = s.Pic != T.D_MUSH && s.Pic != T.D_ALCHEMY,
                 From = s,
             }
         );

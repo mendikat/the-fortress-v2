@@ -1,7 +1,7 @@
 // Los muebles y adornos con volumen: modelos con color por vértice (madera, piedra, hierro...) o el dibujo recortado con grosor (_UseTex).
 Shader "Fort/DecorHD"
 {
-    Properties { _MainTex ("Dibujo", 2D) = "white" {} _UseTex ("Con dibujo", Float) = 0 _Fire ("Fuego", Float) = 0 _Warm ("Desde qué naranja", Float) = 0.3 _Metal ("Brillo", Float) = 0 }
+    Properties { _MainTex ("Dibujo", 2D) = "white" {} _UseTex ("Con dibujo", Float) = 0 _Fire ("Fuego", Float) = 0 _Warm ("Desde qué naranja", Float) = 0.3 _Metal ("Brillo", Float) = 0 _Dim ("Luz que le llega", Float) = 1 }
     SubShader
     {
         Tags { "Queue"="AlphaTest" }
@@ -13,7 +13,7 @@ Shader "Fort/DecorHD"
             #pragma vertex vert
             #pragma fragment frag
             #include "FortHD.cginc"
-            sampler2D _MainTex; float4 _MainTex_TexelSize; float _UseTex, _Fire, _Warm, _Metal, _Extra;
+            sampler2D _MainTex; float4 _MainTex_TexelSize; float _UseTex, _Fire, _Warm, _Metal, _Extra, _Dim;
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float2 k : TEXCOORD1; float3 w : TEXCOORD2; float3 n : TEXCOORD3; float3 o : TEXCOORD4; float3 r : TEXCOORD5; float4 c : COLOR; };
             v2f vert(float4 v : POSITION, float3 n : NORMAL, float4 c : COLOR, float2 uv : TEXCOORD0, float2 k : TEXCOORD1)
             {
@@ -52,7 +52,7 @@ Shader "Fort/DecorHD"
                 else raw *= 0.86 + 0.28 * N3(q * 18);
                 float3 col = Lin(saturate(raw)); Mat m; m.albedo = col; m.spec = spec; m.gloss = gloss; m.wrap = wrap;
                 int2 cc = (int2)floor(float2(i.w.x, -i.w.z)); float4 C = Cell(cc); float up = i.w.y - C.x, ao = Corners(i.w, Ng) * lerp(0.5, 1, saturate(up * 3 + 0.15 + saturate(Ng.y)));
-                Out o = Lights(i.w, N, Ng, V, _Extra, ao, m, true); float3 r = col * o.dif + o.spec;
+                Out o = Lights(i.w, N, Ng, V, _Extra, ao, m, true); float3 r = (col * o.dif + o.spec) * _Dim;
                 if (kind == 6) r += col * 0.35;
                 if (_UseTex > 0.5) r += col * (_Fire * smoothstep(0.72, 0.95, raw.r) * smoothstep(_Warm, _Warm + 0.22, raw.r - raw.b));
                 return float4(Air(r, i.w), cover);

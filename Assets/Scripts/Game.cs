@@ -195,6 +195,8 @@ public sealed partial class Game : MonoBehaviour
     {
         Level = n;
         Suspended = false;
+        StopWake();
+        casket = null;
         W = new World(files[n]);
         view?.Dispose();
         view = new LevelView(W);
@@ -224,16 +226,20 @@ public sealed partial class Game : MonoBehaviour
     {
         LoadMap(n);
         Pieces = Kills = NumEnemies = Secrets = NumSecrets = LevelClock = 0;
-        DoubleTime = 0;
+        DoubleTime = CloakTime = MirrorTime = 0;
         UsedMouse = false;
         mouseMoved = 0;
         foreach (var s in W.Sectors)
             if (s.Lotag == 5)
                 NumSecrets++;
+        if (n == 0)
+            PlaceCasket();
         InitEnemies();
         PlacePlayer();
         Say(LevelNames[n]);
         BeginPlay();
+        if (!Scripted)
+            Wake();
     }
 
     public static void Lock(bool on)
@@ -279,6 +285,11 @@ public sealed partial class Game : MonoBehaviour
                     Application.Quit();
                 break;
             case Mode.Play:
+                if (Waking)
+                {
+                    WakeTick();
+                    break;
+                }
                 if (Input.GetKeyDown(KeyCode.Escape))
                 {
                     PauseGame();
@@ -409,6 +420,8 @@ public sealed partial class Game : MonoBehaviour
         }
         cam.transform.rotation = Quaternion.Euler(-p, yaw, 0);
         cam.fieldOfView = 60;
+        if (Waking)
+            yaw = WakeView(cam);
         view.Draw(this, cam, yaw, Clock, k);
     }
 
@@ -443,6 +456,7 @@ public sealed partial class Game : MonoBehaviour
         }
         PlayerTick();
         Doors();
+        Covers();
         EnemiesTick();
         Projectiles();
         Effects();
@@ -465,6 +479,10 @@ public sealed partial class Game : MonoBehaviour
         Shake = Shake < 0.01f ? 0 : Shake * 0.9f;
         if (DoubleTime > 0 && --DoubleTime == 0)
             Say("SE ACABÓ EL DOBLADOR");
+        if (CloakTime > 0 && --CloakTime == 0)
+            Say("VUELVES A SER VISIBLE");
+        if (MirrorTime > 0 && --MirrorTime == 0)
+            Say("YA NO REBOTAN LAS BALAS");
         if (Health <= 0 && ++deadTime > Tps * 2)
         {
             if (--Lives <= 0)
@@ -604,10 +622,67 @@ public sealed partial class Game : MonoBehaviour
             if (s.Lotag == 4)
             {
                 sfx.Play("SECRETDR");
+                Uncover(k);
                 MoveDoor(k, open, 96);
                 s.Lotag = 0;
                 return;
             }
+        }
+    }
+
+    // Lotag de lo que tapa un paso secreto (tools/maps/Secrets.cs): se aparta a un lado o al otro, o se hunde en el suelo
+    public const int CoverLeft = 9,
+        CoverRight = 10,
+        CoverSink = 11;
+    const int CoverStep = 6; // unidades por movimiento, lo mismo que sube la pared
+
+    public static bool Covering(Spr s) => s.Stat == Stat.Decor && s.Lotag >= CoverLeft && s.Lotag <= CoverSink;
+
+    /// <summary>Lo que tapa el paso k. Mira hacia la sala: a su espalda está el paso.</summary>
+    public Spr CoverOf(int k) => W.Sprites.Find(s => Covering(s) && W.SectAt(s.X - Cos(s.Ang) * 128, s.Y - Sin(s.Ang) * 128) == k);
+
+    public void Uncover(int k)
+    {
+        var s = CoverOf(k);
+        if (s == null)
+            return;
+        s.State = 1;
+        s.Cstat &= ~257;
+        if (s.Lotag == CoverSink)
+        {
+            s.Timer = (int)(s.Height / 16) + 16;
+            return;
+        }
+        float bx = s.X - Cos(s.Ang) * 128,
+            by = s.Y - Sin(s.Ang) * 128,
+            half = 0; // media anchura del paso
+        while (W.SectAt(bx - Sin(s.Ang) * (half + 8), by + Cos(s.Ang) * (half + 8)) == k)
+            half += 16;
+        s.Timer = (int)(s.HalfWidth + half);
+    }
+
+    public void Covers()
+    {
+        foreach (var s in W.Sprites)
+        {
+            if (s.Timer <= 0 || !Covering(s))
+                continue;
+            int d = Math.Min(CoverStep, s.Timer);
+            s.Timer -= d;
+            if (s.Lotag == CoverSink)
+            {
+                s.Z += d * 16;
+                continue;
+            }
+            if (s.Lotag == CoverLeft)
+                d = -d;
+            s.X -= Sin(s.Ang) * d;
+            s.Y += Cos(s.Ang) * d;
+            if (s.Timer > 0)
+                continue;
+            s.State = 0; // en su nuevo sitio vuelve a estorbar
+            s.Cstat |= 257;
+            W.Index();
         }
     }
 
@@ -668,6 +743,11 @@ public sealed partial class Game : MonoBehaviour
         zone = z;
     }
 
+    public const int PickCloak = 6,
+        PickMirror = 7; // Lotag de los dos objetos en el mapa
+    const int CloakSecs = 20,
+        MirrorSecs = 20;
+
     void Pickups()
     {
         foreach (var s in W.Sprites)
@@ -697,13 +777,25 @@ public sealed partial class Game : MonoBehaviour
                 sfx.Play("POWERUP");
                 Say("¡DOBLADOR! DAÑO Y CADENCIA X2");
             }
+            else if (t == PickCloak)
+            {
+                CloakTime = Tps * CloakSecs;
+                sfx.Play("POWERUP");
+                Say("¡CAPA DE INVISIBILIDAD! NO TE VEN");
+            }
+            else if (t == PickMirror)
+            {
+                MirrorTime = Tps * MirrorSecs;
+                sfx.Play("POWERUP");
+                Say("¡ESPEJO! LAS BALAS REBOTAN");
+            }
             else if (t >= 11 && t <= 19)
             {
                 int a = wAmmo[t - 10];
                 if (Have[t - 10] && Ammo[a] >= ammoMax[a])
                     continue;
                 GiveWeapon(t - 10);
-                sfx.Play("PICKUP");
+                sfx.Play("RELOAD");
             }
             else if (t >= 20 && t < 26)
             {
@@ -711,7 +803,7 @@ public sealed partial class Game : MonoBehaviour
                 if (Ammo[a] >= ammoMax[a])
                     continue;
                 Ammo[a] = Math.Min(Ammo[a] + ammoGive[a], ammoMax[a]);
-                sfx.Play("PICKUP");
+                sfx.Play("RELOAD");
                 Say($"+{ammoGive[a]} {ammoName[a]}");
             }
             else
