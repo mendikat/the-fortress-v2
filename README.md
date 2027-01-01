@@ -4,7 +4,7 @@ Un juego de acción en primera persona con aspecto de los años 90. Empiezas pre
 
 [![Vídeo promocional de The Fortress](docs/capturas/titulo.png)](promo/the-fortress-promo.mp4)
 
-**[▶ Ver el vídeo promocional](promo/the-fortress-promo.mp4)**
+**[🌐 Página web del juego](https://mendikat.github.io/the-fortress-v2/)** · **[▶ Ver el vídeo promocional](promo/the-fortress-promo.mp4)**
 
 ## Objetivo del proyecto
 
@@ -147,6 +147,8 @@ El certificado de prueba es solo para probar en equipos propios. No compartas `t
 
 Al publicar una release en GitHub, el flujo [Instaladores](.github/workflows/release.yml) compila el juego, crea los instaladores y los adjunta a ella. La etiqueta tiene que ser la versión, como `v1.2.0`, y cada release debe llevar un número mayor que la anterior, para que el instalador sustituya a la versión ya instalada.
 
+La [página web](https://mendikat.github.io/the-fortress-v2/) está en [www/](www/). El flujo [Página](.github/workflows/page.yml) la despliega en GitHub Pages cada vez que cambian la página, las capturas o el vídeo en `main`.
+
 Antes de la primera vez, añade estos secretos en *Settings > Secrets and variables > Actions*:
 
 | Secreto | Contenido |
@@ -222,7 +224,7 @@ Empiezas con el cuchillo y la ballesta. Las demás hay que encontrarlas.
 ### Consejos
 
 - Apunta a la cabeza: casi todos los enemigos caen de un solo disparo.
-- Bajo el agua tienes oxígeno para 20 segundos, y bucear también va restando algo de vida.
+- Bajo el agua tienes oxígeno para 20 segundos. Mientras te quede no pierdes vida; cuando se acaba, te ahogas enseguida.
 - La dinamita también te hiere a ti: lánzala y aléjate.
 - Cada nivel tiene dos o tres zonas secretas. Pueden estar detrás de una pared, un mueble, un cuadro o una lápida: acércate y pulsa la tecla de abrir.
 - El doblador duplica el daño y la cadencia durante 30 segundos.
