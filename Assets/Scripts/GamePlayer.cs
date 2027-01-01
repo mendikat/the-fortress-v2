@@ -439,7 +439,7 @@ public sealed partial class Game
         return true;
     }
 
-    // bajo el agua se gasta el aire y, con él, la vida; sin aire, muy deprisa
+    // bajo el agua se gasta el aire; la vida solo baja cuando se acaba
     void Breathe()
     {
         bool was = Underwater;
@@ -469,8 +469,6 @@ public sealed partial class Game
         if (Air > 0)
         {
             Air--;
-            if (wetTick % Tps == 0)
-                Drown(1);
             if (Air == AirMax / 4)
                 Say("¡TE QUEDA POCO OXÍGENO!");
             if (Air == 0)

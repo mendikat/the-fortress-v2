@@ -386,7 +386,7 @@ public sealed class Weather
     }
 
     /// <summary>
-    /// Hasta dónde suben las montañas y los abetos pintados en el cielo (las mismas cuentas que tools/arte-hd/SkyHD.cs): las
+    /// Hasta dónde suben las montañas y los abetos pintados en el cielo (las mismas cuentas que tools/hd-art/SkyHD.cs): las
     /// nubes y los rayos van detrás.
     /// </summary>
     static Texture2D Ridge

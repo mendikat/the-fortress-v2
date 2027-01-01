@@ -33,11 +33,14 @@ public sealed partial class Game
         damage =  { 0, 34, 20, 9, 9, 14, 0, 0, 4, 0 },
         pellets =  { 0, 1, 1, 7, 14, 1, 0, 0, 1, 1 },
         spread =  { 0, 0, 6, 50, 80, 20, 0, 0, 4, 0 },
+        push =  { 0, 30, 20, 220, 340, 16, 0, 0, 0, 25 }, // lo que echa hacia atrás al que le da de lleno (256 es un metro)
         weapGive =  { 0, 8, 24, 6, 8, 60, 2, 3, 100, 0 },
         ammoMax =  { 99, 200, 50, 20, 10, 200 },
         ammoGive =  { 12, 30, 8, 3, 3, 50 },
         slotWeap =  { 0, Knife, XBow, Pistol, Shot, Shot2, MG, Bazooka, Tnt, Tesla },
         weapSlot =  { 0, 2, 3, 4, 5, 6, 7, 8, 9, 1 };
+
+    static readonly float[] kick = { 0, 0.3f, 0.5f, 0.85f, 1, 0.3f, 0.9f, 0, 0, 0 };
 
     public readonly bool[] Have = new bool[10];
     public readonly int[] Mag = new int[10],
@@ -55,6 +58,15 @@ public sealed partial class Game
 
     /// <summary>Lo que tiembla la cámara, de 0 a 1.</summary>
     public float Shake;
+
+    /// <summary>El retroceso del arma, de 0 a 1: la echa hacia atrás y levanta la vista, pero no cambia la puntería.</summary>
+    public float Kick;
+    const float KickFade = 0.84f;
+
+    public float SmoothKick => State == Mode.Play ? Kick * Mathf.Pow(KickFade, Mathf.Clamp01(acc)) : Kick;
+
+    /// <summary>El fogonazo de las escopetas, que al disparar ya están recargando.</summary>
+    public bool ShotFlash => (Weapon == Shot || Weapon == Shot2) && Raise <= 0 && Kick > 0.45f;
     public int WeaponSlot => weapSlot[Weapon];
     public int FireRate => rate[Weapon];
     public int ReloadLeft => Math.Max(Math.Min(ReloadTime, reload[Weapon] - ReloadTime), 0);
@@ -162,6 +174,7 @@ public sealed partial class Game
         else
             Ammo[a]--;
         FireTime = rate[Weapon];
+        Kick = Mathf.Max(Kick, kick[Weapon]);
         if (DoubleTime > 0 && FireTime > 1)
             FireTime = Math.Max(FireTime / 2, 2);
         int dmg = damage[Weapon] * (DoubleTime > 0 ? 2 : 1);
@@ -479,7 +492,7 @@ public sealed partial class Game
         sfx.At("EXPLODE", p.X, p.Y, p.Z);
         foreach (var e in W.Sprites)
         {
-            if (e.Stat != Stat.Enemy || e.State == EDie)
+            if (e.Stat != Stat.Enemy || e.State == EDie || Buried(e))
                 continue;
             float r = Dist(e.X - p.X, e.Y - p.Y);
             if (r >= radius || !W.CanSee(p.X, p.Y, p.Z - 256, e.X, e.Y, e.Z - (e.Type == Piranha ? 16 : 256) * 16))
@@ -487,6 +500,7 @@ public sealed partial class Game
             var w = new Wound
             {
                 Blast = true,
+                Push = 260 * (1 - r / radius),
                 X = p.X,
                 Y = p.Y,
             };

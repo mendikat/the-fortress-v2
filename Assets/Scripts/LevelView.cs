@@ -335,7 +335,7 @@ public sealed class LevelView
         var face = Quaternion.Euler(0, yaw, 0);
         foreach (var s in w.Sprites)
         {
-            if (s.Dead || (s.Stat == Stat.Effect && s.Cool > 0) || Hidden(s, cam.transform.position))
+            if (s.Dead || (s.Stat == Stat.Effect && s.Cool > 0) || Game.Buried(s) || Hidden(s, cam.transform.position))
                 continue;
             int pic = BuildData.Anim(s.Pic, clock);
             var t = BuildData.Tiles[pic];
@@ -373,12 +373,14 @@ public sealed class LevelView
                 rot = Quaternion.Euler(0, s.Ang * 360 / 2048 - 90, 0);
             else
                 rot = face;
+            if (s.Stat == Stat.Enemy && s.State == Game.ERise) // forcejea para salir
+                rot *= Quaternion.Euler(0, 0, 5 * Mathf.Sin((s.Timer + ahead) * 0.23f));
             if (!flat && !wall && s.Stat == Stat.Effect)
                 Forward(cam, s, pic, x, y, ref pos, ref sx, ref sy);
             mpb.SetFloat(IdExtra, s.Shade);
             mpb.SetFloat(IdPlane, flat || wall ? 1 : 0);
             mpb.SetVector(IdPivot, flat || wall ? new Vector3(pos.x, -999, pos.z) : pos);
-            if (flat || water || !Decor3D.Draw(s, pic, cam, pos, z, face, quad))
+            if (flat || water || !(Decor3D.DrawLord(g, s, cam, pos, z) || Decor3D.Draw(s, pic, cam, pos, z, face, quad)))
                 Graphics.DrawMesh(
                     quad,
                     Matrix4x4.TRS(pos, rot, new Vector3(sx, sy, 1)),

@@ -722,12 +722,18 @@ public sealed class Hud
             fire = g.TeslaBolt > 0;
         if (w == Game.Knife)
             fire = g.FireTime > g.FireRate - 6;
+        fire |= g.ShotFlash;
         bool flash = fire && w != Game.XBow && w != Game.Knife;
         if (flash && w != Game.Tnt && w != Game.Bazooka)
             y += 3;
+        // el retroceso la echa hacia abajo y hacia quien la lleva
+        float back = g.SmoothKick,
+            near = 1 + back * 0.07f;
+        y += back * 15;
+        x -= BuildData.Tiles[T.WV_XBOW + (w - 1) * 2].W * (near - 1) / 2;
         flame = flash;
         armed = true;
-        Pic(x, y, T.WV_XBOW + (w - 1) * 2 + (fire ? 1 : 0), 1, flash ? 1.2f : 1 - g.Here.FloorShade / 80f, 168);
+        Pic(x, y, T.WV_XBOW + (w - 1) * 2 + (fire ? 1 : 0), near, flash ? 1.2f : 1 - g.Here.FloorShade / 80f, 168);
         armed = false;
         if (w == Game.Tesla && fire && g.Health > 0)
             Lightning(new Vector2(x + T.TESLAMX - T.WVX8, y + T.TESLAMY - T.WVY8), new Vector2(160, 84));

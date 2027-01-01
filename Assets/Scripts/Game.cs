@@ -21,14 +21,14 @@ public sealed partial class Game : MonoBehaviour
 
     static readonly string[] files =
     {
-        "MAZMORRA.MAP",
-        "PATIO.MAP",
-        "TORRE.MAP",
-        "MURALLA.MAP",
-        "CATACUMB.MAP",
-        "CEMENTER.MAP",
-        "MINAS.MAP",
-        "SENOR.MAP",
+        "DUNGEON.MAP",
+        "YARD.MAP",
+        "KEEP.MAP",
+        "WALLS.MAP",
+        "CRYPTS.MAP",
+        "GRAVES.MAP",
+        "MINES.MAP",
+        "LORD.MAP",
     };
     public static readonly string[] LevelNames =
     {
@@ -233,7 +233,7 @@ public sealed partial class Game : MonoBehaviour
         zone = -1;
         State = Mode.Play;
         acc = 0;
-        Shake = 0;
+        Shake = Kick = 0;
         ZapHit = false;
         waitFire = true;
         Lock(true);
@@ -374,7 +374,7 @@ public sealed partial class Game : MonoBehaviour
         }
     }
 
-    // el final: una barca se aleja en la noche mientras suena MEMORIA.RAW (180 s) y pasan los créditos
+    // el final: una barca se aleja en la noche mientras suena MEMORY.RAW (180 s) y pasan los créditos
     public const float EndingLength = 179;
     public float EndingStart; // la prueba automática lo atrasa para saltar adelante
     public float EndingTime => Time.time - EndingStart;
@@ -435,6 +435,8 @@ public sealed partial class Game : MonoBehaviour
             yaw += N(5) * 2.6f * Shake;
             cam.transform.position += new Vector3(N(9), N(13), N(17)) * (0.05f * Shake);
         }
+        float back = SmoothKick;
+        p += back * back * 4; // el retroceso, igual: al volver a disparar ya se ha pasado
         cam.transform.rotation = Quaternion.Euler(-p, yaw, 0);
         cam.fieldOfView = 60;
         if (Waking)
@@ -495,6 +497,7 @@ public sealed partial class Game : MonoBehaviour
         if (PainFlash > 0)
             PainFlash--;
         Shake = Shake < 0.01f ? 0 : Shake * 0.9f;
+        Kick = Kick < 0.01f ? 0 : Kick * KickFade;
         if (DoubleTime > 0 && --DoubleTime == 0)
             Say("SE ACABÓ EL DOBLADOR");
         if (CloakTime > 0 && --CloakTime == 0)

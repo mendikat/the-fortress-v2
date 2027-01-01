@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// <summary>Los modelos de la lápida que tapa un paso secreto, la capa de invisibilidad y el espejo.</summary>
+/// <summary>Los modelos de la lápida que tapa un paso secreto, la capa de invisibilidad, el espejo y la tierra que remueve un zombi.</summary>
 public static partial class Decor3D
 {
     static void Relic(Kit b, int pic)
@@ -20,6 +20,36 @@ public static partial class Decor3D
                     b.Box(0, 29 - i * 5, 2.7f, 24 - i % 2 * 7, 1.3f, 0.5f, Mul(cStone, 0.45f), Plain);
                 b.Ball(P(-14, 6, 4), 6, 3, 3, moss, Stone, 0.4f);
                 b.Ball(P(13, 6, 4.4f), 4, 2.2f, 2.6f, moss, Stone, 0.4f);
+                break;
+            }
+            case T.D_MOUND:
+            {
+                Color32 earth = C(70, 50, 33),
+                    pit = C(16, 11, 8);
+                b.Lathe(P(0, 0, 0), pit, Plain, 20, 15, 0.4f, 0, 0.5f); // el hoyo
+                for (int i = 0; i < 46; i++) // los terrones, amontonados alrededor
+                {
+                    float a = i * 2.4f,
+                        far = 13 + Rnd(i) * 11,
+                        r = Mathf.Lerp(4.2f, 1.4f, (far - 13) / 11) * (0.7f + 0.6f * Rnd(i + 50));
+                    b.Ball(
+                        P(Mathf.Cos(a) * far, r * 0.3f, Mathf.Sin(a) * far),
+                        r * 1.3f,
+                        r,
+                        r * 1.2f,
+                        Mul(earth, 0.7f + 0.6f * Rnd(i + 90)),
+                        Stone,
+                        0.5f,
+                        8,
+                        i
+                    );
+                }
+                for (int i = 0; i < 9; i++) // y alguna piedra
+                {
+                    float a = i * 2.1f + 0.6f,
+                        far = 16 + Rnd(i + 20) * 9;
+                    b.Ball(P(Mathf.Cos(a) * far, 1.4f, Mathf.Sin(a) * far), 2.2f, 1.6f, 1.9f, Mul(cStone, 0.7f), Stone, 0.4f, 8, i + 7);
+                }
                 break;
             }
             case T.CLOAK:

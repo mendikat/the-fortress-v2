@@ -269,7 +269,7 @@ public sealed partial class Furnisher
     // ------------------------------------------------------------------ qué lleva cada sala
     public static readonly Dictionary<string, Action<Furnisher>> Plans = new()
     {
-        ["MAZMORRA"] = f =>
+        ["DUNGEON"] = f =>
             f.Room('c', "PRISONER BONEPILE STAIN")
                 .Room('p', "CHAINS HAY BONEPILE")
                 .Room('k', "PRISONER STAIN")
@@ -289,7 +289,7 @@ public sealed partial class Furnisher
                 .Room('P', "BONEPILE*4 MUSH*4")
                 .Room('I', "WEEDS*12 BONEPILE*6 URN*3")
                 .Room('U', "WEEDS*2 CHAINS NICHE BONEPILE"),
-        ["PATIO"] = f =>
+        ["YARD"] = f =>
             f.Room('P', "HAY*3 DUMMY*4 CRATE*3 SACKS*2 CART*2 WEEDS*10 ARMS*3 TREE*2")
                 .Room('F', "DUMMY*4 CART*2 HAY*2 CRATE*3 WEEDS*10 TREE*3 ARMS*2")
                 .Room('W', "CRATE*3 SACKS*2")
@@ -302,7 +302,7 @@ public sealed partial class Furnisher
                 .Room('H', "@dormitory")
                 .Room('K', "CRATE")
                 .Room('w', "TAPESTRY"),
-        ["TORRE"] = f =>
+        ["KEEP"] = f =>
             f.Room('A', "STATUE*2 TAPESTRY*2 CANDLES*2 ARMOR*2 BENCH*2")
                 .Room('H', "@dining TABLE*2 STATUE*2 LAMP*2 RUG*2 ARMS*2")
                 .Room('g', "PAINTING*4 TAPESTRY*2 URN*2")
@@ -315,7 +315,7 @@ public sealed partial class Furnisher
                 .Room('R', "STATUE*4 TAPESTRY*5 LAMP*3 RUG*4 CANDLES*5 PAINTING*3 ARMOR*4")
                 .Room('W', "BOOKS PAINTING")
                 .Room('p', "TAPESTRY ARMS"),
-        ["MURALLA"] = f =>
+        ["WALLS"] = f =>
             f.Room('B', "TREE*4 WEEDS*16 HAY*3 CART*2 CRATE*3 DUMMY*3 CROSS*3 SACKS*2")
                 .Room('W', "WEEDS*3")
                 .Room('T', "WEEDS")
@@ -326,7 +326,7 @@ public sealed partial class Furnisher
                 .Room('Z', "WEEDS*3 BONEPILE*2")
                 .Room('I', "TREE*6 WEEDS*10")
                 .Room('v', "CHAINS ARMS"),
-        ["CATACUMB"] = f =>
+        ["CRYPTS"] = f =>
             f.Room('A', "@tomb")
                 .Room('C', "NICHE*3 URN*2 BONEPILE*2")
                 .Room('K', "@chapel")
@@ -339,14 +339,14 @@ public sealed partial class Furnisher
                 .Room('R', "@sarcophagi COFFIN*3 STATUE*3 TAPESTRY*2 CANDLES*3")
                 .Room('q', "RUG")
                 .Room('Z', "BONEPILE*2 NICHE*2 URN"),
-        ["CEMENTER"] = f =>
+        ["GRAVES"] = f =>
             f.Room('F', "TREE*7 CROSS*14 WEEDS*18 STATUE BONEPILE*3")
                 .Room('p', "WEEDS*4 BONEPILE*2")
                 .Room('M', "@sarcophagi|@tomb|@chapel|@ossuary")
                 .Room('K', "@chapel PAINTING*2 LAMP*2 RUG")
                 .Room('Y', "COFFIN*3 BONEPILE*4 NICHE*4 URN*3 MUSH*2")
                 .Room('Z', "COFFIN URN*2 NICHE"),
-        ["MINAS"] = f =>
+        ["MINES"] = f =>
             f.Room('G', "TOOLS*2 CRATE CART ORE*3 MUSH*2")
                 .Room('V', "CART*4 ORE*12 STALAG*9 TOOLS*4 MUSH*8 CRATE*4 SACKS*2 BONEPILE*3")
                 .Room('P', "WEEDS*14 BONEPILE*7 ORE*8")
@@ -355,7 +355,7 @@ public sealed partial class Furnisher
                 .Room('F', "@forge CHAINS*2")
                 .Room('S', "@store")
                 .Room('Z', "ORE*2 MUSH*2 TOOLS"),
-        ["SENOR"] = f =>
+        ["LORD"] = f =>
             f.Room('A', "STATUE*3 TAPESTRY*3 CANDLES*3 RUG PAINTING*2 ARMOR*3 BENCH*2")
                 .Room('C', "PAINTING*2 CHAINS")
                 .Room('J', "TAPESTRY*6 PAINTING*5 ARMS*3 STATUE*4 ARMOR*4 CANDLES*4 RUG*2 URN*4")

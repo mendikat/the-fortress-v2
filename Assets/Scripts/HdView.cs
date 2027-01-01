@@ -202,6 +202,9 @@ public sealed class HdView
             if (s.Pic >= T.PIRANHA && s.Pic <= T.PIRANHA_DIE3)
                 for (int i = T.PIRANHA; i <= T.PIRANHA_DIE3; i++)
                     need.Add(i);
+            if (s.Pic >= T.ZOMBIE && s.Pic <= T.ZOMBIE_PAIN)
+                for (int i = T.ZOMBIE; i <= T.D_MOUND; i++)
+                    need.Add(i);
             for (int i = 1; i <= BuildData.Tiles[s.Pic].Frames; i++)
                 need.Add(s.Pic + i);
         }
@@ -371,6 +374,16 @@ public sealed class HdView
             if (s.Dead || (s.Stat == Stat.Effect && (s.Type == 1 || s.Cool > 0)))
                 continue;
             Vector3 At(float up) => World.Pos(s.X, s.Y, s.Z - s.Height * up);
+            if (s.Stat == Stat.Enemy && s.Type == Game.Lord && s.State != Game.EDie) // lo que arde en el pecho del jefe
+            {
+                var p = At(0.68f);
+                Add(
+                    p + Vector3.ProjectOnPlane(cam.transform.position - p, Vector3.up).normalized * 0.95f,
+                    new Color(1, 0.2f, 0.06f),
+                    0.45f + 0.35f * Mathf.PerlinNoise(Time.time * 4, 2),
+                    5
+                );
+            }
             if (s.Pic >= T.EXPLO0 && s.Pic <= T.EXPLO4)
                 Add(At(0.5f), FireCol, new[] { 30f, 34f, 25f, 15f, 6f }[s.Pic - T.EXPLO0], 19);
             else if (s.Pic == T.ROCKET)
@@ -393,7 +406,7 @@ public sealed class HdView
                 Add(p + (cam.transform.position - p).normalized * 0.45f, new Color(1, 0.72f, 0.36f), 5, 7);
             }
         }
-        bool gun = g.Weapon >= Game.Pistol && g.Weapon <= Game.Bazooka && g.FireTime > g.FireRate - 3 && g.FireTime > 0;
+        bool gun = g.Weapon >= Game.Pistol && g.Weapon <= Game.Bazooka && g.FireTime > g.FireRate - 3 && g.FireTime > 0 || g.ShotFlash;
         flash = gun ? 1 : flash * Mathf.Exp(-Time.deltaTime * 22);
         if (flash > 0.03f)
             Add(
@@ -901,6 +914,28 @@ public sealed class HdView
                     );
                 Spark(p, r, u, 0.013f, new Color(3.2f, 1.1f, 0.22f) * ((1 - t) * seen[i]));
             }
+        }
+        var boss = g.Boss;
+        if (boss != null && !boss.Dead && boss.Stat == Stat.Enemy && boss.State != Game.EDie)
+        {
+            var at = World.Pos(boss.X, boss.Y, boss.Z);
+            float tall = boss.Height / 4096;
+            if ((at - cam.transform.position).sqrMagnitude < 400)
+                for (int k = 0; k < 26; k++) // las pavesas que suelta
+                {
+                    float t = time * (0.22f + 0.05f * (k % 5)) + k * 0.37f,
+                        n = Mathf.Floor(t),
+                        a = Rnd(n + k * 3.1f) * 6.283f,
+                        o = tall * (0.16f + 0.2f * Rnd(n * 1.7f + k));
+                    t -= n;
+                    Spark(
+                        at + new Vector3(Mathf.Cos(a + t) * o, tall * (0.25f + 0.95f * t), Mathf.Sin(a + t) * o),
+                        r,
+                        u,
+                        0.017f,
+                        new Color(3.4f, 0.75f, 0.14f) * (Mathf.Sin(t * Mathf.PI) * (0.6f + 0.4f * Mathf.Sin(time * 9 + k)))
+                    );
+                }
         }
         Bursts(cam.transform.position, r, u);
         if (Zapping(g))

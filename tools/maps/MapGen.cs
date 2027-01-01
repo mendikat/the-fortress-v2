@@ -715,6 +715,13 @@ public sealed class GridMap
                     lotag = (short)type;
                     break;
                 }
+                case 'u': // zombi: espera bajo tierra
+                    pic = "ZOMBIE";
+                    cstat = 1 | 256;
+                    statnum = 1;
+                    rep = 28;
+                    lotag = 8;
+                    break;
                 case 'z': // piraña: a media agua
                     if (!DeepAt(o.X, o.Y))
                         throw new Exception($"Piraña en seco: {o.X},{o.Y}");
@@ -1281,7 +1288,7 @@ public sealed class GridMap
                 case 't' or 'n' or 'D' or 'b':
                     Box(o.X, o.Y, 2, 3, 200, 150, 90);
                     break;
-                case 'g' or 'h' or 'j' or 'l' or 'o' or 'q' or 'W' or 'z':
+                case 'g' or 'h' or 'j' or 'l' or 'o' or 'q' or 'W' or 'z' or 'u':
                     Box(o.X, o.Y, 1, 4, 255, 40, 40);
                     break;
                 default:

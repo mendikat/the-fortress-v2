@@ -21,14 +21,14 @@ if (dos)
     foreach (
         var (file, map) in new[]
         {
-            ("MAZMORRA", Levels.Mazmorras()),
-            ("PATIO", Levels.Patio()),
-            ("TORRE", Levels.Torre()),
-            ("MURALLA", Levels.Murallas()),
-            ("CATACUMB", Levels.Catacumbas()),
-            ("CEMENTER", Levels.Cementerio()),
-            ("MINAS", Levels.Minas()),
-            ("SENOR", Levels.Senor()),
+            ("DUNGEON", Levels.Mazmorras()),
+            ("YARD", Levels.Patio()),
+            ("KEEP", Levels.Torre()),
+            ("WALLS", Levels.Murallas()),
+            ("CRYPTS", Levels.Catacumbas()),
+            ("GRAVES", Levels.Cementerio()),
+            ("MINES", Levels.Minas()),
+            ("LORD", Levels.Senor()),
         }
     )
     {
@@ -50,7 +50,7 @@ Parallel.ForEach(Huge.All, l =>
         map.Preview(Path.Combine(plans, file.ToLowerInvariant() + ".png"));
         var problems = map.Check(6);
         text =
-            $"{file}: {map.W}x{map.H}, {rep}, {map.Objects.Count(o => "ghjloqW".Contains(o.Kind))} enemigos"
+            $"{file}: {map.W}x{map.H}, {rep}, {map.Objects.Count(o => "ghjloqWu".Contains(o.Kind))} enemigos, {map.Objects.Count(o => o.Kind == 'u')} zombis"
             + string.Concat(problems.Take(12).Select(p => "\n   MAL " + p))
             + (problems.Count > 12 ? $"\n   y {problems.Count - 12} más" : "");
         if (problems.Count > 0)

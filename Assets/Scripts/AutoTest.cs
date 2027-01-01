@@ -5,10 +5,12 @@ using System.IO;
 using UnityEngine;
 
 /// <summary>Prueba automática: Fortress.exe -prueba carpeta. Juega trozos del nivel 1 y guarda capturas y un informe.
-/// Con -solo capturas rehace las imágenes de docs/capturas, cada una con un arma. Con -solo menus, -solo juego, -solo niveles, -solo poderes o -solo secretos
+/// Con -solo capturas rehace las imágenes de docs/screenshots, cada una con un arma. Con -solo menus, -solo juego, -solo niveles, -solo poderes o -solo secretos
 /// hace solo esa parte (así pueden ir varias a la vez).
 /// Con -solo muertos, cómo caen los enemigos y la caja de sus cuerpos.
 /// Con -solo caidas, paso a paso, cómo cae un enemigo según dónde le den.
+/// Con -solo zombis, cómo salen del suelo, andan, pinchan y mueren.
+/// Con -solo jefe, al jefe de cerca: andando, apuntando, disparando, herido y muerto.
 /// Con -solo ataud, la escena del principio, paso a paso.
 /// Con -solo efectos fotografía paso a paso una explosión y el tesla. Con -solo tormenta, los relámpagos y la niebla de los
 /// niveles al raso. Con -solo ritmo mide los milisegundos por fotograma de cada nivel.</summary>
@@ -462,7 +464,7 @@ public sealed class AutoTest : MonoBehaviour
         var a = Environment.GetCommandLineArgs();
         dir = a[Array.IndexOf(a, "-prueba") + 1];
         Directory.CreateDirectory(dir);
-        log = new StreamWriter(Path.Combine(dir, "informe.txt"));
+        log = new StreamWriter(Path.Combine(dir, "report.txt"));
         Application.logMessageReceived += (m, st, t) =>
         {
             if (t == LogType.Error || t == LogType.Exception)
@@ -479,8 +481,12 @@ public sealed class AutoTest : MonoBehaviour
             yield return Play();
         if (only == "" || only == "muertos")
             yield return Corpses();
+        if (only == "" || only == "jefe")
+            yield return Lord();
         if (only == "" || only == "caidas")
             yield return Falls();
+        if (only == "" || only == "zombis")
+            yield return Zombies();
         if (only == "" || only == "ataud")
             yield return Casket();
         if (only == "" || only == "niveles")
@@ -534,15 +540,15 @@ public sealed class AutoTest : MonoBehaviour
             Esc = Game.Nav.Back;
         yield return Listen(2);
         Check("suena la música en el título", loud > 0.01f, $"{loud:0.000}");
-        yield return Shot("titulo");
+        yield return Shot("title");
         g.Open(Game.Page.Main);
-        yield return Shot("menu-principal");
+        yield return Shot("menu-main");
         Go(Down, Down, Ok);
         Check("sin partida no se guarda", g.Menu == Game.Page.Main && g.Notice != "");
-        yield return Shot("menu-sin-partida");
+        yield return Shot("menu-no-game");
         Go(Down, Ok);
         Check("abrir volumen", g.Menu == Game.Page.Volume);
-        yield return Shot("menu-volumen");
+        yield return Shot("menu-volume");
         Go(Down);
         for (int i = 0; i < 10; i++)
             Go(Left);
@@ -556,14 +562,14 @@ public sealed class AutoTest : MonoBehaviour
         g.Pointer(100 + 4 * 12 + 4, 80, true, true, true);
         g.Pointer(0, 0, true, false, false);
         Check("velas con el ratón", Options.Effects == 5, $"efectos {Options.Effects}");
-        yield return Shot("menu-volumen-raton");
+        yield return Shot("menu-volume-mouse");
         Options.Effects = 10;
         Go(Esc);
         Check("volver al principal", g.Menu == Game.Page.Main && g.Sel == 3);
 
         Go(Down, Ok);
         Check("abrir controles", g.Menu == Game.Page.Controls);
-        yield return Shot("menu-controles");
+        yield return Shot("menu-controls");
         Go(Right, Right, Right);
         Check("sensibilidad con las flechas", Options.Sens == 13 && Mathf.Abs(Options.MouseScale - 1.3f) < 0.001f, $"{Options.Sens}");
         g.Pointer(160, 80, true, true, true);
@@ -604,7 +610,7 @@ public sealed class AutoTest : MonoBehaviour
                 && Game.ReadKeys(k, true).Fire
         );
         Go(Down, Ok);
-        yield return Shot("menu-controles-clasicas");
+        yield return Shot("menu-controls-classic");
         Check(
             "teclas clásicas",
             Options.Classic
@@ -645,10 +651,10 @@ public sealed class AutoTest : MonoBehaviour
 
         Go(Down, Ok);
         Check("abrir récords", g.Menu == Game.Page.Records);
-        yield return Shot("menu-records-vacio");
+        yield return Shot("menu-records-empty");
         Go(Ok, Up);
         Go(Up, Up, Up, Ok);
-        yield return Shot("menu-cargar-vacio");
+        yield return Shot("menu-load-empty");
         Go(Ok);
         Check("una ranura vacía no se carga", g.State == Game.Mode.Title && g.Menu == Game.Page.Load);
         Go(Esc);
@@ -672,7 +678,7 @@ public sealed class AutoTest : MonoBehaviour
                 e.Timer = 100000;
         yield return Ticks(30);
         g.PauseGame();
-        yield return Shot("menu-pausa");
+        yield return Shot("menu-pause");
         float x = g.X,
             y = g.Y,
             ang = g.Ang;
@@ -685,7 +691,7 @@ public sealed class AutoTest : MonoBehaviour
         yield return Ticks(20);
         g.PauseGame();
         Go(Down, Down, Down, Ok);
-        yield return Shot("menu-cargar");
+        yield return Shot("menu-load");
         Go(Down, Ok);
         w = g.W;
         Check(
@@ -705,7 +711,7 @@ public sealed class AutoTest : MonoBehaviour
             $"nivel {g.Level + 1}, puntos {g.Score}, {w.Sprites.Count} objetos de {n}, {foes} enemigos"
         );
         yield return Ticks(20);
-        yield return Shot("partida-cargada");
+        yield return Shot("game-loaded");
 
         // la misma partida, como si fuera de otro mapa (ranura 4) y como se guardaba antes, sin la huella (ranura 5)
         string Slot(int i) => Path.Combine(Game.SaveDir, $"fort{i}.sav");
@@ -723,7 +729,7 @@ public sealed class AutoTest : MonoBehaviour
         var before = g.W;
         Go(Down, Down, Down, Ok, Down, Down, Down, Ok);
         Check("si el mapa ha cambiado, avisa y no carga", g.W == before && g.Menu == Game.Page.Load && g.Notice.Contains("MAPA"), g.Notice);
-        yield return Shot("menu-mapa-cambiado");
+        yield return Shot("menu-map-changed");
         g.NewGame(4);
         yield return Ticks(20);
         g.PauseGame();
@@ -744,7 +750,7 @@ public sealed class AutoTest : MonoBehaviour
             "fijar un destino, sin moverse del sitio",
             g.Menu == Game.Page.Map && g.TargetLevel == g.Level && g.TargetX == g.MarkX && g.TargetY == g.MarkY && g.X == px && g.Y == py
         );
-        yield return Shot("menu-mapa");
+        yield return Shot("menu-map");
         Go(Ok);
         Check("quitar el destino", g.TargetLevel < 0);
         Go(Ok, Esc);
@@ -752,10 +758,10 @@ public sealed class AutoTest : MonoBehaviour
         Go(Esc);
         yield return Ticks(20);
         Check("el destino lejano sigue puesto", g.TargetLevel == g.Level);
-        yield return Shot("destino-lejos");
+        yield return Shot("target-far");
         g.TargetX = g.X / World.Cell + 12;
         g.TargetY = g.Y / World.Cell + 5;
-        yield return Shot("destino-cerca");
+        yield return Shot("target-near");
         g.TargetX = g.X / World.Cell + 1;
         g.TargetY = g.Y / World.Cell;
         yield return Ticks(6);
@@ -765,7 +771,7 @@ public sealed class AutoTest : MonoBehaviour
         Go(Down, Down, Down, Down, Down, Ok);
         Check("modo desarrollador", g.DevMode);
         Check("F10 lleva al final en modo desarrollador", g.EndingKey(c => c == KeyCode.F10) && !g.EndingKey(c => c == KeyCode.F));
-        yield return Shot("menu-desarrollador");
+        yield return Shot("menu-developer");
         // a unos cuantos sitios de cada nivel: se aparece de pie, cerca de la marca, y se puede andar
         Go(Esc);
         for (int i = 0; i < 8; i++)
@@ -787,7 +793,7 @@ public sealed class AutoTest : MonoBehaviour
                 float mx = g.MarkX,
                     my = g.MarkY;
                 if (j == 1)
-                    yield return Shot("menu-mapa-nivel" + (to + 1));
+                    yield return Shot("menu-map-level" + (to + 1));
                 if (j == 1) // el destino puede estar en otro sitio que el jugador, y teletransportarse lleva a él
                     Go(Down, Down, Ok, Up, Ok);
                 else
@@ -817,7 +823,7 @@ public sealed class AutoTest : MonoBehaviour
                         $" [{j}: {g.State} {g.Menu} nivel {g.Level + 1}, salud {g.Health}, agua {g.Here.Depth}, sector {g.Sect}/{g.W.SectAt(g.X, g.Y)}, baja {(g.Z - z) / 16:0}, corre {Dist(g.X - from.x, g.Y - from.y):0}, a {off:0.0} de la marca, en {g.X / 256:0.0},{g.Y / 256:0.0}]";
                 }
                 if (j == 2)
-                    yield return Shot("teletransporte-nivel" + (to + 1));
+                    yield return Shot("teleport-level" + (to + 1));
             }
             Check($"teletransporte en el nivel {to + 1}", bad == 0, $"{bad} malos de 6, el más apartado a {worst:0.0} celdas{why}");
         }
@@ -846,7 +852,7 @@ public sealed class AutoTest : MonoBehaviour
         Go(Down, Down, Down, Ok);
         yield return Shot("menu-records");
         Go(Ok);
-        yield return Shot("menu-guardada");
+        yield return Shot("menu-saved");
 
         // el final, a saltos
         g.StartEnding();
@@ -885,7 +891,7 @@ public sealed class AutoTest : MonoBehaviour
         yield return new WaitForSeconds(1);
         while (Game.Clock / 140 % 2 == 0)
             yield return null;
-        yield return Picture("titulo");
+        yield return Picture("title");
         g.Open(Game.Page.Main);
         yield return Picture("menu");
         int[] arms = { Game.Knife, Game.Pistol, Game.Shot, Game.Shot2, Game.MG, Game.Bazooka, Game.Tnt, Game.Tesla };
@@ -898,27 +904,27 @@ public sealed class AutoTest : MonoBehaviour
             Scenic(n + 1);
             yield return Ticks(20);
             Arm(arms[n]);
-            yield return Picture("nivel" + (n + 1));
+            yield return Picture("level" + (n + 1));
         }
         foreach (
             var (n, zone, name) in new[]
             {
-                (0, 9, "alcantarillas"),
-                (3, 14, "aldea"),
+                (0, 9, "sewers"),
+                (3, 14, "village"),
                 (1, 11, "mansion"),
-                (2, 17, "foso"),
-                (6, 18, "cantera"),
-                (7, 15, "jardines"),
-                (5, 16, "abadia"),
-                (0, 22, "carcel"),
-                (0, 23, "espiral"),
+                (2, 17, "moat"),
+                (6, 18, "quarry"),
+                (7, 15, "gardens"),
+                (5, 16, "abbey"),
+                (0, 22, "prison"),
+                (0, 23, "spiral"),
                 (1, 25, "arena"),
-                (2, 26, "biblioteca"),
-                (3, 27, "puerto"),
-                (3, 28, "puente"),
-                (4, 29, "cisterna"),
-                (4, 30, "zigurat"),
-                (6, 33, "fundicion"),
+                (2, 26, "library"),
+                (3, 27, "harbor"),
+                (3, 28, "bridge"),
+                (4, 29, "cistern"),
+                (4, 30, "ziggurat"),
+                (6, 33, "foundry"),
             }
         )
         {
@@ -930,7 +936,7 @@ public sealed class AutoTest : MonoBehaviour
             yield return Ticks(20);
             Arm(Game.Pistol);
             g.MessageUntil = 0;
-            yield return Picture("zona-" + name);
+            yield return Picture("zone-" + name);
         }
 
         g.NewGame();
@@ -940,10 +946,10 @@ public sealed class AutoTest : MonoBehaviour
         foreach (
             var (type, name, weapon) in new[]
             {
-                (Game.Jailer, "monje-tenebroso", Game.Shot),
-                (Game.Guard, "monje-gris", Game.Pistol),
-                (Game.Soldier, "monje-azul", Game.Shot2),
-                (Game.Bomber, "granadero", Game.Bazooka),
+                (Game.Jailer, "dark-monk", Game.Shot),
+                (Game.Guard, "grey-monk", Game.Pistol),
+                (Game.Soldier, "blue-monk", Game.Shot2),
+                (Game.Bomber, "grenadier", Game.Bazooka),
             }
         )
         {
@@ -961,13 +967,31 @@ public sealed class AutoTest : MonoBehaviour
             yield return Ticks(3);
             yield return Picture(name);
         }
+        g.NewGame(Game.Cemetery);
+        foreach (var e in g.W.Sprites)
+            if (e.Stat == Stat.Enemy)
+                e.Timer = 100000;
+        if (Grave(700, out var dead, out float zx, out float zy))
+        {
+            Go(zx, zy, Face(dead.X - zx, dead.Y - zy), -8);
+            Arm(Game.Pistol);
+            dead.Timer = 0;
+            for (int i = 0; i < 2000 && !(dead.State == Game.ERise && dead.Timer > Game.RiseTicks * 0.6f); i++)
+                yield return null;
+            g.MessageUntil = 0;
+            yield return Picture("zombie");
+        }
+        g.NewGame();
+        enemies = g.W.Sprites.FindAll(s => s.Stat == Stat.Enemy);
+        foreach (var e in enemies)
+            e.Timer = 100000;
         var fish = enemies.Find(s => s.Type == Game.Piranha);
         Go(fish.X, fish.Y, 0);
         g.Z = g.Here.WaterZ - 2000;
         Arm(Game.MG);
         yield return Ticks(50);
-        yield return Picture("agua");
-        foreach (var (name, weapon) in new[] { ("ametralladora", Game.MG), ("tesla", Game.Tesla) })
+        yield return Picture("water");
+        foreach (var (name, weapon) in new[] { ("machine-gun", Game.MG), ("tesla", Game.Tesla) })
         {
             g.NewGame();
             Scenic(weapon == Game.Tesla ? 9 : 1);
@@ -992,7 +1016,7 @@ public sealed class AutoTest : MonoBehaviour
             g.Health = 100;
             yield return null;
         }
-        yield return Picture("explosion");
+        yield return Picture("bazooka");
         g.NewGame();
         var w = g.W;
         int exit = Array.FindIndex(w.Sectors, s => s.Lotag == 3);
@@ -1003,7 +1027,7 @@ public sealed class AutoTest : MonoBehaviour
                 break;
             }
         yield return Ticks(4);
-        yield return Picture("nivel-superado");
+        yield return Picture("level-complete");
     }
 
     /// <summary>Una explosión y una descarga del tesla, paso a paso, y lo que cuestan por fotograma.</summary>
@@ -1113,13 +1137,13 @@ public sealed class AutoTest : MonoBehaviour
             g.Ang = best;
             g.Pitch = 8;
             yield return Ticks(4);
-            yield return Shot($"calma-{level + 1}");
+            yield return Shot($"calm-{level + 1}");
             foreach (bool ground in new[] { false, true })
             {
                 g.Weather.Launch(g.Ang / 2048 + 0.02f, ground, 1);
                 yield return Ticks(ground ? 3 : 5);
                 Time.timeScale = 0;
-                yield return Shot($"{(ground ? "rayo" : "relampago")}-{level + 1}");
+                yield return Shot($"{(ground ? "lightning" : "flash")}-{level + 1}");
                 Check($"nivel {level + 1}: {(ground ? "rayo" : "relámpago")}", g.Weather.Flash.b > 0.1f, $"{g.Weather.Flash.b:0.00}");
                 Time.timeScale = 1;
                 yield return Ticks(100);
@@ -1135,22 +1159,22 @@ public sealed class AutoTest : MonoBehaviour
             if (level != 5)
                 continue;
             g.Pitch = -14;
-            yield return Shot("niebla");
+            yield return Shot("fog");
             yield return Ticks(160);
-            yield return Shot("niebla-4s");
+            yield return Shot("fog-4s");
             g.K.F = g.K.Run = true;
             yield return Ticks(60);
             g.K = default;
             g.Ang += 1024;
             yield return Ticks(3);
-            yield return Shot("niebla-estela");
+            yield return Shot("fog-trail");
             Arm(Game.Bazooka);
             g.Pitch = -6;
             g.K.Fire = true;
             yield return Ticks(3);
             g.K = default;
             yield return Ticks(60);
-            yield return Shot("niebla-explosion");
+            yield return Shot("fog-explosion");
         }
     }
 
@@ -1158,7 +1182,7 @@ public sealed class AutoTest : MonoBehaviour
     {
         yield return new WaitForSeconds(0.6f);
         g.NewGame();
-        yield return Shot("inicio");
+        yield return Shot("start");
         var w = g.W;
         Log($"Nivel 1: {w.Sectors.Length} sectores, {w.Walls.Length} paredes, {w.Sprites.Count} objetos, {g.NumEnemies} enemigos");
 
@@ -1222,12 +1246,12 @@ public sealed class AutoTest : MonoBehaviour
         foreach (var e in enemies)
             e.Timer = 100000; // que no molesten todavía
         Go(px - dx * 20, py - dy * 20, Face(dx, dy));
-        yield return Shot("puerta-cerrada");
+        yield return Shot("door-closed");
         float c0 = w.Sectors[door].Ceil;
         g.PressUse();
         yield return Ticks(36);
         Check("abrir puerta", w.Sectors[door].Ceil < c0 - 300 * 16);
-        yield return Shot("puerta-abierta");
+        yield return Shot("door-open");
         g.K.F = true;
         yield return Ticks(28);
         g.K = default;
@@ -1245,7 +1269,7 @@ public sealed class AutoTest : MonoBehaviour
             seen.Add(e.Type);
             e.Timer = 100000;
             Go(ex, ey, Face(e.X - ex, e.Y - ey));
-            yield return Shot("enemigo-" + e.Type);
+            yield return Shot("enemy-" + e.Type);
             g.Pitch =
                 -Mathf.Atan2(e.Z - e.Height * .5f - g.Z, 16 * Mathf.Sqrt((e.X - g.X) * (e.X - g.X) + (e.Y - g.Y) * (e.Y - g.Y)))
                 * Mathf.Rad2Deg;
@@ -1305,7 +1329,7 @@ public sealed class AutoTest : MonoBehaviour
                 yield return null;
             }
             Check("el enemigo dispara", shotsFired > 2, $"tipo {foe.Type}: {shotsFired} disparos, {hits} aciertos");
-            yield return Shot("combate");
+            yield return Shot("combat");
         }
         foreach (var e in enemies)
             if (e.Type != Game.Piranha)
@@ -1316,7 +1340,7 @@ public sealed class AutoTest : MonoBehaviour
         if (chest != null && Near(chest, 420, out float qx, out float qy))
         {
             Go(qx, qy, Face(chest.X - qx, chest.Y - qy), -15);
-            yield return Shot("cofre");
+            yield return Shot("chest");
             g.PressUse();
             yield return Ticks(3);
             Check("abrir cofre", g.Pieces == 1);
@@ -1330,14 +1354,14 @@ public sealed class AutoTest : MonoBehaviour
             g.Z = g.Here.WaterZ - 2000;
             yield return Ticks(60);
             Check("flotar", g.Swimming && !g.Underwater, $"nada {g.Swimming}, bajo el agua {g.Underwater}");
-            yield return Shot("flotando");
+            yield return Shot("floating");
             g.K.Down = true;
             yield return Ticks(50);
             g.K = default;
             int air = g.Air;
             Check("bucear", g.Underwater && air < Game.AirMax, $"aire {air} de {Game.AirMax}");
             g.Ang = Face(fish.X - g.X, fish.Y - g.Y);
-            yield return Shot("buceando");
+            yield return Shot("diving");
             g.Health = 100;
             yield return Ticks(120);
             Log($"      vida tras 3 s con las pirañas: {g.Health}");
@@ -1347,6 +1371,20 @@ public sealed class AutoTest : MonoBehaviour
             g.K = default;
             Check("salir a respirar", !g.Underwater);
             Check("pirañas en el agua", enemies.TrueForAll(e => e.Type != Game.Piranha || w.Sectors[w.SectAt(e.X, e.Y)].Deep));
+
+            // sin enemigos: con aire no se pierde vida, sin aire sí
+            foreach (var e in enemies)
+                e.Dead = true;
+            g.K.Down = true;
+            yield return Ticks(50);
+            g.Health = 100;
+            yield return Ticks(Game.Tps * 4);
+            Check("con oxígeno no baja la vida", g.Underwater && g.Air > 0 && g.Health == 100, $"vida {g.Health}, aire {g.Air}");
+            for (int i = 0; i < 25 && g.Air > 0; i++)
+                yield return Ticks(Game.Tps);
+            yield return Ticks(Game.Tps);
+            Check("sin oxígeno te ahogas", g.Air == 0 && g.Health < 100, $"vida {g.Health}, aire {g.Air}");
+            g.K = default;
         }
 
         // todas las armas, una a una
@@ -1362,7 +1400,7 @@ public sealed class AutoTest : MonoBehaviour
             yield return Ticks(3);
             g.K = default;
             if (k == 3 || k == 5 || k == 8)
-                yield return Shot("arma-" + k);
+                yield return Shot("weapon-" + k);
             yield return Ticks(20);
         }
         Check("armas", true, "disparadas las nueve");
@@ -1399,7 +1437,7 @@ public sealed class AutoTest : MonoBehaviour
         yield return Ticks(4);
         Check("acabar el nivel", g.State == Game.Mode.Complete);
         Check("superar un nivel no da vidas", g.Lives == lives, $"{lives} -> {g.Lives}");
-        yield return Shot("nivel-superado");
+        yield return Shot("level-complete");
         g.NewGame();
         w = g.W;
         g.Score = 9999;
@@ -1425,7 +1463,7 @@ public sealed class AutoTest : MonoBehaviour
             g.State == Game.Mode.Complete && g.UsedMouse && g.Score >= 10000 && g.Lives == 3,
             $"vidas {g.Lives}, puntos {g.Score}"
         );
-        yield return Shot("nivel-superado-raton");
+        yield return Shot("level-complete-mouse");
     }
 
     /// <summary>El despertar en el ataúd: fotos de cada momento, y que al acabar se queda de pie, libre y con el ataúd cerrado.</summary>
@@ -1477,12 +1515,12 @@ public sealed class AutoTest : MonoBehaviour
             if (type is Game.Jailer or Game.Gunner or Game.Lord)
             {
                 Time.timeScale = 0;
-                yield return Shot("cae-" + type);
+                yield return Shot("falls-" + type);
                 Time.timeScale = 1;
             }
             yield return Ticks(150);
             Check($"muerto {type}: queda tendido", e.Stat == Stat.Corpse && e.Lying, $"{e.Stat}, estado {e.State}, vida {e.Hp}");
-            yield return Shot("muerto-" + type);
+            yield return Shot("dead-" + type);
             float ec = Mathf.Cos(e.Ang * Mathf.PI / 1024),
                 en = Mathf.Sin(e.Ang * Mathf.PI / 1024);
             int bad = 0;
@@ -1500,7 +1538,7 @@ public sealed class AutoTest : MonoBehaviour
             Go(sx, sy, Face(en, -ec), -40);
             float low = g.Z,
                 top = 0;
-            yield return Shot("muerto-lado-" + type);
+            yield return Shot("dead-side-" + type);
             g.K.F = true;
             for (float t = 0; t < 1.4f; t += Time.deltaTime)
             {
@@ -1525,7 +1563,7 @@ public sealed class AutoTest : MonoBehaviour
         yield return Ticks(3);
         g.K = default;
         yield return Ticks(150);
-        yield return Shot("muerto-en-su-sitio");
+        yield return Shot("dead-in-its-place");
         bool saved = one.Stat == Stat.Corpse && g.SaveGame(0) && g.LoadGame(0);
         var again = g.W.Sprites.Find(s => s.Stat == Stat.Corpse);
         Check(
@@ -1549,7 +1587,7 @@ public sealed class AutoTest : MonoBehaviour
         yield return Ticks(2);
         g.K = default;
         yield return Ticks(40);
-        yield return Shot("muerto-7");
+        yield return Shot("dead-7");
         Check("piraña muerta", fish.Stat == Stat.Corpse && (fish.Cstat & 257) == 256, $"{fish.Stat}, vida {fish.Hp}");
     }
 
@@ -1571,16 +1609,18 @@ public sealed class AutoTest : MonoBehaviour
         yield return Ticks(3);
         int next = 0;
         foreach (
-            var (name, kind, type, px, py) in new[]
+            var (name, kind, type, px, py, arm) in new[]
             {
-                ("pie", Agony.Leg, Game.Gunner, 5f, 5f),
-                ("pierna", Agony.Leg, Game.Jailer, -5f, 20f),
-                ("tripa", Agony.Belly, Game.Guard, 2f, 36f),
-                ("pecho", Agony.Chest, Game.Soldier, -3f, 47f),
-                ("brazo", Agony.Arm, Game.Captain, 11f, 44f),
-                ("cabeza", Agony.Head, Game.Bomber, 0f, 64f),
-                ("explosion", Agony.Blown, Game.Gunner, 0f, 0f),
-                ("jefe", Agony.Belly, Game.Lord, 0f, 36f),
+                ("pie", Agony.Leg, Game.Gunner, 5f, 5f, Game.Pistol),
+                ("pierna", Agony.Leg, Game.Jailer, -5f, 20f, Game.Pistol),
+                ("tripa", Agony.Belly, Game.Guard, 2f, 36f, Game.Pistol),
+                ("pecho", Agony.Chest, Game.Soldier, -3f, 47f, Game.Pistol),
+                ("brazo", Agony.Arm, Game.Captain, 11f, 44f, Game.Pistol),
+                ("cabeza", Agony.Head, Game.Bomber, 0f, 64f, Game.Pistol),
+                ("explosion", Agony.Blown, Game.Gunner, 0f, 0f, Game.Pistol),
+                ("jefe", Agony.Belly, Game.Lord, 0f, 36f, Game.Pistol),
+                ("escopeta", Agony.Chest, Game.Soldier, 0f, 47f, Game.Shot),
+                ("dos-cañones", Agony.Belly, Game.Guard, 0f, 36f, Game.Shot2),
             }
         )
         {
@@ -1602,7 +1642,7 @@ public sealed class AutoTest : MonoBehaviour
             e.Z = w.Sectors[e.Sect].Floor;
             w.Sprites.Add(e);
             Go(x0, y0, a0);
-            Arm(Game.Pistol);
+            Arm(arm);
             yield return Ticks(3);
             e.X = x0 + c * 800; // por si ha echado a andar
             e.Y = y0 + n * 800;
@@ -1613,15 +1653,16 @@ public sealed class AutoTest : MonoBehaviour
                 // la x del dibujo crece hacia la izquierda de quien mira
                 g.Ang = a0 - Mathf.Atan2(px * e.Rep / 4f, 800) * 1024 / Mathf.PI;
                 g.Pitch = -Mathf.Atan2(e.Z - py * e.Rep * 4 - g.Z, 16 * 800) * Mathf.Rad2Deg;
-                g.K.Fire = true;
-                yield return Ticks(2);
+                g.K.Fire = true; // la bala se desvía un poco: si no acierta, otra
+                for (int i = 0; i < 40 && e.State != Game.EDie; i++)
+                    yield return Ticks(1);
                 g.K = default;
             }
             for (int i = 0; i < 20 && e.State != Game.EDie; i++)
                 yield return null;
             Check(
                 $"caída por {name}: la que toca",
-                e.State == Game.EDie && Agony.Kind(e) == kind,
+                e.State == Game.EDie && (Agony.Kind(e) == kind || arm != Game.Pistol), // los perdigones se abren
                 $"estado {e.State}, caída {Agony.Kind(e)}"
             );
             if (e.State != Game.EDie)
@@ -1630,9 +1671,15 @@ public sealed class AutoTest : MonoBehaviour
             Go(x0 + c * 250 - n * 150, y0 + n * 250 + c * 150, 0);
             g.Ang = Face(e.X - g.X, e.Y - g.Y);
             g.Pitch = -24;
-            g.Weapon = Game.Knife;
+            Arm(Game.Knife);
             g.MessageUntil = 0;
             int all = Agony.Ticks(e);
+            float fromX = e.X + e.PushX - x0 - c * 800, // dónde acaban los pies, respecto de donde estaban
+                fromY = e.Y + e.PushY - y0 - n * 800,
+                pushed = (fromX * c + fromY * n) / 256;
+            bool strong = arm == Game.Shot || arm == Game.Shot2;
+            if (kind != Agony.Blown && type != Game.Lord)
+                Check($"caída por {name}: {(strong ? "sale despedido" : "apenas se mueve")}", strong == pushed > 0.5f, $"{pushed:0.00} m");
             float best = 999,
                 jump = 0;
             var last = Decor3D.WoundOf(e).at;
@@ -1644,7 +1691,7 @@ public sealed class AutoTest : MonoBehaviour
                 if (e.Timer >= all * (shot + 0.5f) / 7 && shot < 7)
                 {
                     Time.timeScale = 0;
-                    yield return Shot($"cae-{name}-{++shot}");
+                    yield return Shot($"falls-{next}-{++shot}");
                     Time.timeScale = 1;
                 }
                 if (e.Timer != tick && e.Stat != Stat.Corpse)
@@ -1661,16 +1708,209 @@ public sealed class AutoTest : MonoBehaviour
             jump = Mathf.Max(jump, (Decor3D.WoundOf(e).at - last).magnitude);
             Check(
                 $"caída por {name}: sin saltos",
-                jump < 0.3f && !early,
+                // con escopeta y en la cabeza cae en medio segundo: todo va más deprisa
+                jump
+                    < (
+                        !strong ? 0.3f
+                        : Agony.Kind(e) == Agony.Head ? 0.65f
+                        : 0.45f
+                    )
+                    && !early,
                 $"{all / (float)Game.Tps:0.0} s, lo más que se mueve de golpe {jump:0.00} m"
             );
-            if (kind is Agony.Leg or Agony.Belly or Agony.Chest or Agony.Arm)
+            if (!strong && kind is Agony.Leg or Agony.Belly or Agony.Chest or Agony.Arm)
                 Check($"caída por {name}: se agarra la herida", best < 6, $"la mano, a {best:0.0} píxeles");
             yield return Ticks(60);
-            yield return Shot($"cae-{name}-fin");
+            yield return Shot($"falls-{next}-end");
             e.Dead = true;
             yield return Ticks(4);
             w.Index();
+        }
+
+        // a uno que aguanta: lo echa hacia atrás, y el arma da un culatazo que se pasa
+        var tough = foes[next];
+        foreach (int arm in new[] { Game.Pistol, Game.Shot, Game.Shot2 })
+        {
+            tough.Dead = false;
+            tough.Stat = Stat.Enemy;
+            tough.Type = Game.Soldier;
+            tough.Rep = 28;
+            tough.Pic = T.JAILER + Game.Soldier * 11;
+            tough.Hp = 100000;
+            tough.State = Game.EWander;
+            tough.Timer = tough.Cool = 100000;
+            tough.PushX = tough.PushY = 0;
+            tough.Cstat |= 257;
+            tough.Sect = w.SectAt(x0 + c * 300, y0 + n * 300);
+            tough.Z = w.Sectors[tough.Sect].Floor;
+            if (!w.Sprites.Contains(tough))
+                w.Sprites.Add(tough);
+            Go(x0, y0, a0);
+            Arm(arm);
+            yield return Ticks(12);
+            tough.X = x0 + c * 300; // muy cerca, que ningún perdigón le dé en la cabeza
+            tough.Y = y0 + n * 300;
+            g.Pitch = -Mathf.Atan2(tough.Z - 22 * 28 * 4 - g.Z, 16 * 300) * Mathf.Rad2Deg;
+            float aim = g.Pitch;
+            g.K.Fire = true;
+            for (int i = 0; i < 20 && g.Kick <= 0; i++)
+                yield return null;
+            g.K = default;
+            float most = g.Kick;
+            yield return null;
+            float up = Mathf.DeltaAngle(0, -Camera.main.transform.eulerAngles.x) - aim;
+            Time.timeScale = 0;
+            yield return Shot($"recoil-{arm}");
+            Time.timeScale = 1;
+            yield return Ticks(20);
+            float gone = ((tough.X - x0) * c + (tough.Y - y0) * n - 300) / 256;
+            bool big = arm != Game.Pistol;
+            Check($"arma {arm}: empuja al que aguanta", big ? gone > 0.3f : gone < 0.2f, $"{gone:0.00} m, estado {tough.State}");
+            Check($"arma {arm}: retroceso", most > 0.3f && up > 0.1f && up < 5 && g.Pitch == aim, $"{most:0.00}, sube {up:0.0} grados");
+            yield return Ticks(20);
+            Check($"arma {arm}: el retroceso se pasa", g.Kick == 0, $"{g.Kick}");
+        }
+    }
+
+    /// <summary>El jefe, de cerca y por todos lados, y que anda, apunta, dispara y cae con su modelo.</summary>
+    IEnumerator Lord()
+    {
+        g.NewGame();
+        yield return Ticks(20);
+        var w = g.W;
+        Scenic(1);
+        float x0 = g.X,
+            y0 = g.Y,
+            a0 = g.Ang,
+            c = Mathf.Cos(a0 * Mathf.PI / 1024),
+            n = Mathf.Sin(a0 * Mathf.PI / 1024);
+        var foes = w.Sprites.FindAll(s => s.Stat == Stat.Enemy && s.Type != Game.Piranha);
+        foreach (var o in foes)
+            o.Dead = true;
+        yield return Ticks(3);
+        var e = foes[0];
+        e.Dead = false;
+        e.Type = Game.Lord;
+        e.Rep = 46;
+        e.Cstat |= 257;
+        g.Boss = e;
+        w.Sprites.Add(e);
+        void Put(float far, int state, int hp = 1600)
+        {
+            e.X = x0 + c * far;
+            e.Y = y0 + n * far;
+            e.Sect = w.SectAt(e.X, e.Y);
+            e.Z = w.Sectors[e.Sect].Floor;
+            e.Hp = hp;
+            e.State = state;
+            e.Timer = e.Cool = 100000;
+            e.Pic = T.JAILER + Game.Lord * 11;
+            g.Health = 100;
+            g.MessageUntil = 0;
+        }
+        IEnumerator Still(string name)
+        {
+            Time.timeScale = 0;
+            yield return Shot("boss-" + name);
+            Time.timeScale = 1;
+        }
+        Arm(Game.Knife);
+        Go(x0, y0, a0, 8);
+        Put(1150, Game.EWander);
+        e.Ang = a0 + 1024; // viene de frente
+        g.BossAwake = true;
+        for (int i = 0; i < 4; i++)
+        {
+            yield return Ticks(11);
+            yield return Still("walks-" + i);
+        }
+        Check("el jefe anda", Dist(e.X - x0, e.Y - y0) < 1050, $"a {Dist(e.X - x0, e.Y - y0) / 256:0.0} m");
+        Put(1000, Game.EAim);
+        e.Cstat &= ~257;
+        yield return Ticks(25);
+        yield return Still("aims");
+        Go(x0 + c * 560, y0 + n * 560, a0, 30);
+        yield return Ticks(2);
+        yield return Still("face");
+        Go(x0, y0, a0, 8);
+        e.Timer = 1;
+        int rockets = 0;
+        for (int i = 0; i < 40; i++)
+        {
+            yield return Ticks(1);
+            g.Health = 100;
+            rockets = Mathf.Max(rockets, w.Sprites.FindAll(s => s.Stat == Stat.Proj && s.Owner == e).Count);
+            if (i is 1 or 8)
+                yield return Still("shoots-" + i);
+        }
+        Check("el jefe dispara", rockets >= 3, $"{rockets} cohetes");
+        // de espaldas y de lado, sin que se dé cuenta
+        foreach (var (name, turn) in new[] { ("back", 0), ("side", 512) })
+        {
+            g.BossAwake = false;
+            Put(1000, Game.EWander);
+            e.Ang = a0 + turn;
+            for (int i = 0; i < 40; i++) // que se quede donde está
+            {
+                yield return Ticks(1);
+                (e.X, e.Y) = (x0 + c * 1000, y0 + n * 1000);
+            }
+            yield return Still(name);
+        }
+        Put(1000, Game.EWander, 1);
+        g.BossAwake = true;
+        g.BossDead = false;
+        e.Cstat |= 257;
+        yield return Ticks(20);
+        Put(1000, Game.EWander, 1);
+        Arm(Game.Pistol);
+        g.Pitch = -Mathf.Atan2(e.Z - 47 * 46 * 4 - g.Z, 16 * 1000) * Mathf.Rad2Deg;
+        g.K.Fire = true;
+        for (int i = 0; i < 40 && e.State != Game.EDie; i++)
+            yield return Ticks(1);
+        g.K = default;
+        Check("el jefe muere", e.State == Game.EDie && g.BossDead);
+        Arm(Game.Knife);
+        g.Pitch = -4;
+        int all = Agony.Ticks(e);
+        for (int i = 1; i <= 5; i++)
+        {
+            while (e.Stat != Stat.Corpse && e.Timer < all * i / 5.5f)
+                yield return null;
+            yield return Still("falls-" + i);
+        }
+        yield return Ticks(160);
+        Check("el jefe queda tendido", e.Stat == Stat.Corpse && e.Lying);
+        yield return Still("dead");
+        Go(e.X - n * 420, e.Y + c * 420, 0, -42);
+        g.Ang = Face(e.X - g.X, e.Y - g.Y);
+        yield return Ticks(4);
+        yield return Still("dead-side");
+        // en su nivel, con su luz
+        for (int level = 0; level < 8; level++)
+        {
+            g.NewGame();
+            g.StartLevel(level);
+            yield return Ticks(5);
+            if (g.Boss == null)
+                continue;
+            foreach (var o in g.W.Sprites)
+                if (o.Stat == Stat.Enemy && o != g.Boss)
+                    o.Dead = true;
+            e = g.Boss;
+            e.Timer = 100000;
+            foreach (int far in new[] { 1000, 1700 })
+            {
+                Near(e, far, out float bx, out float by);
+                Go(bx, by, Face(e.X - bx, e.Y - by), 6);
+                Arm(Game.Shot2);
+                g.BossAwake = true;
+                g.MessageUntil = 0;
+                yield return Ticks(25);
+                g.Ang = Face(e.X - g.X, e.Y - g.Y);
+                yield return Ticks(1);
+                yield return Still($"level{level}-{far}");
+            }
         }
     }
 
@@ -1689,7 +1929,7 @@ public sealed class AutoTest : MonoBehaviour
             while (g.Waking && g.WakeTime < at)
                 yield return null;
             Time.timeScale = 0;
-            yield return Shot($"ataud-{at * 10:000}");
+            yield return Shot($"coffin-{at * 10:000}");
             Time.timeScale = 1;
             ran |= g.LevelClock > 0;
         }
@@ -1700,7 +1940,7 @@ public sealed class AutoTest : MonoBehaviour
         Check("la partida espera a que salga", !ran && g.State == Game.Mode.Play);
         Check("el ataúd queda cerrado y se está de pie fuera", Decor3D.Lid == 0 && Clear(x, y) && g.W.SectAt(x, y) == g.W.StartSect);
         yield return Ticks(20);
-        yield return Shot("ataud-fuera");
+        yield return Shot("coffin-outside");
         g.K.F = true;
         yield return Ticks(30);
         g.K = default;
@@ -1708,7 +1948,7 @@ public sealed class AutoTest : MonoBehaviour
         Check("se puede andar al salir", walked > 200, $"{walked:0} unidades");
         g.Ang += 1024;
         g.Pitch = -12;
-        yield return Shot("ataud-desde-fuera");
+        yield return Shot("coffin-from-outside");
         g.NewGame();
         g.Wake();
         yield return new WaitForSeconds(4.5f);
@@ -1770,6 +2010,206 @@ public sealed class AutoTest : MonoBehaviour
         }
     }
 
+    /// <summary>Una tumba con sitio delante: el primer zombi al que se ve, a esa distancia, desde un sitio despejado.</summary>
+    bool Grave(float dist, out Spr z, out float x, out float y)
+    {
+        foreach (var s in g.W.Sprites)
+        {
+            if (s.Stat != Stat.Enemy || s.Type != Game.Zombie || !Game.Buried(s))
+                continue;
+            float under = s.Z;
+            s.Z = g.W.Sectors[s.Sect].Floor;
+            bool ok = Near(s, dist, out x, out y) && Dist(x - s.X, y - s.Y) > dist - 50;
+            s.Z = under;
+            if (ok)
+            {
+                z = s;
+                return true;
+            }
+        }
+        z = null;
+        x = y = 0;
+        return false;
+    }
+
+    /// <summary>Los zombis: enterrados no se les ve ni se les da; salen al acercarse, andan despacio, pinchan y caen como los demás.</summary>
+    IEnumerator Zombies()
+    {
+        for (int n = 0; n < 8; n++) // que todos estén donde se pueda cavar
+        {
+            g.NewGame(n);
+            var all = g.W.Sprites.FindAll(s => s.Stat == Stat.Enemy && s.Type == Game.Zombie);
+            int bad = all.FindAll(s =>
+                !Game.Buried(s)
+                || (s.Cstat & 257) != 0
+                || !(g.W.Sectors[s.Sect].FloorPic is T.FLOOR_DIRT or T.FLOOR_MUD or T.FLOOR_GRASS)
+                || !g.W.Bare(s.X, s.Y, g.W.Sectors[s.Sect].Floor)
+            ).Count;
+            Check($"nivel {n + 1}: zombis enterrados", bad == 0, $"{all.Count}, {bad} mal");
+        }
+        g.NewGame(Game.Cemetery);
+        yield return Ticks(5);
+        foreach (var e in g.W.Sprites)
+            if (e.Stat == Stat.Enemy)
+                e.Timer = 100000;
+        if (!Grave(900, out var z, out float x, out float y))
+        {
+            Check("zombis", false, "no hay ninguno con sitio delante");
+            yield break;
+        }
+        float floor = g.W.Sectors[z.Sect].Floor;
+        void Look(float up = 250)
+        {
+            g.Ang = Face(z.X - g.X, z.Y - g.Y);
+            g.Pitch = -Mathf.Atan2(Mathf.Min(z.Z - up * 16, floor - 300) - g.Z, 16 * Dist(z.X - g.X, z.Y - g.Y)) * Mathf.Rad2Deg;
+        }
+        Spr Aim()
+        {
+            float a = g.Ang * Mathf.PI / 1024;
+            return g.W.Ray(g.X, g.Y, g.Z, Mathf.Cos(a), Mathf.Sin(a), -Mathf.Tan(g.Pitch * Mathf.Deg2Rad) * 16, 60000, true).Sprite;
+        }
+        Go(x, y, 0);
+        Arm(Game.Pistol);
+        Look();
+        g.MessageUntil = 0;
+        yield return Ticks(20);
+        yield return Shot("zombie-buried");
+        Check("enterrado: no se le puede dar", Game.Buried(z) && Aim() != z);
+        g.CloakTime = 120;
+        z.Timer = 0;
+        yield return Ticks(100);
+        Check("con la capa no lo despiertas", Game.Buried(z));
+        for (int i = 0; i < 2000 && Game.Buried(z); i++)
+            yield return null;
+        Check("sale al acercarse", z.State == Game.ERise && z.Z > floor + z.Height * 0.8f, $"estado {z.State}");
+        float last = z.Z,
+            back = 0;
+        foreach (float k in new[] { 0.2f, 0.45f, 0.7f, 0.95f })
+        {
+            while (z.State == Game.ERise && z.Timer < Game.RiseTicks * k)
+            {
+                back = Mathf.Max(back, z.Z - last);
+                last = z.Z;
+                yield return null;
+            }
+            Time.timeScale = 0;
+            yield return Shot($"zombie-rises-{k * 100:0}");
+            Time.timeScale = 1;
+        }
+        yield return Ticks(12);
+        Check(
+            "acaba de pie en el suelo",
+            z.State != Game.ERise && Mathf.Abs(z.Z - floor) < 97 * 16 && (z.Cstat & 257) == 257 && back < 1,
+            $"z {z.Z - floor:0}, retrocede {back:0}"
+        );
+        Check("queda la tierra removida", g.W.Sprites.Exists(s => s.Pic == T.D_MOUND && Dist(s.X - z.X, s.Y - z.Y) < 200));
+
+        // lo que anda en dos segundos, comparado con un monje, que va a 10 por movimiento
+        float d0 = Dist(z.X - g.X, z.Y - g.Y);
+        yield return Ticks(80);
+        float gone = d0 - Dist(z.X - g.X, z.Y - g.Y);
+        Check("viene despacio", gone > 80 && gone < 450, $"{gone / 256:0.0} m en 2 s");
+        Look();
+        yield return Shot("zombie-walks");
+        g.Health = 100;
+        bool stab = false,
+            shown = false;
+        for (float t = 0; t < 20 && g.Health == 100; t += Time.deltaTime)
+        {
+            stab |= z.State == Game.EAim;
+            Look();
+            if (z.State == Game.EAim && !shown)
+            {
+                shown = true;
+                yield return Shot("zombie-aims");
+            }
+            yield return null;
+        }
+        Look();
+        Time.timeScale = 0;
+        yield return Shot("zombie-stabs");
+        Time.timeScale = 1;
+        Check("pincha de cerca", stab && g.Health < 100 && g.Health >= 75, $"vida {g.Health}");
+        // se aparta uno a tiempo: no alcanza
+        for (float t = 0; t < 10 && z.State != Game.EAim; t += Time.deltaTime)
+            yield return null;
+        g.Health = 100;
+        Near(z, 800, out x, out y);
+        Go(x, y, 0);
+        yield return Ticks(30);
+        Check(
+            "de lejos no alcanza",
+            g.Health == 100 && Dist(z.X - g.X, z.Y - g.Y) > 420,
+            $"vida {g.Health}, a {Dist(z.X - g.X, z.Y - g.Y):0}"
+        );
+
+        // un tiro lo hiere y una bala en la cabeza lo tumba
+        Go(x, y, 0);
+        Arm(Game.Pistol);
+        for (int shot = 0; shot < 2; shot++)
+        {
+            int hp = z.Hp;
+            g.FireTime = g.ReloadTime = 0;
+            Look(shot == 0 ? 250 : 480);
+            g.K.Fire = true;
+            yield return Ticks(3);
+            g.K = default;
+            if (shot == 0)
+                Check("se le hiere", z.Hp < hp && z.State != Game.EDie, $"vida {hp} -> {z.Hp}");
+            else
+                Check("la cabeza lo mata", z.State == Game.EDie, $"estado {z.State}");
+            yield return Ticks(shot == 0 ? 15 : 24);
+        }
+        Time.timeScale = 0;
+        yield return Shot("zombie-falls");
+        Time.timeScale = 1;
+        yield return Ticks(140);
+        Look(0);
+        g.Pitch = -25;
+        yield return Shot("zombie-dead");
+        Check("queda tendido", z.Stat == Stat.Corpse && z.Lying);
+
+        // otro: la partida guardada a medio salir, y muerto en ese momento
+        foreach (bool load in new[] { true, false })
+        {
+            if (!Grave(700, out z, out x, out y))
+            {
+                Check("otro zombi", false);
+                yield break;
+            }
+            floor = g.W.Sectors[z.Sect].Floor;
+            Go(x, y, 0);
+            Arm(Game.Pistol);
+            z.Timer = 0;
+            for (int i = 0; i < 2000 && !(z.State == Game.ERise && z.Timer > Game.RiseTicks * 0.6f); i++)
+                yield return null;
+            if (load)
+            {
+                float zx = z.X,
+                    zy = z.Y;
+                int timer = z.Timer;
+                bool ok = g.SaveGame(0) && g.LoadGame(0);
+                z = g.W.Sprites.Find(s => s.Type == Game.Zombie && s.X == zx && s.Y == zy);
+                Check("se guarda a medio salir", ok && z != null && z.State == Game.ERise && z.Timer >= timer);
+                yield return Ticks(60);
+                Check("y acaba de salir", z != null && z.State != Game.ERise && Mathf.Abs(z.Z - floor) < 97 * 16);
+                z.Dead = true;
+                yield return Ticks(3);
+                continue;
+            }
+            z.Hp = 1;
+            Look(430);
+            g.K.Fire = true;
+            yield return Ticks(3);
+            g.K = default;
+            Check("se le mata a medio salir", z.State == Game.EDie, $"estado {z.State}");
+            yield return Ticks(150);
+            g.Pitch = -25;
+            yield return Shot("zombie-dead-rising");
+            Check("el cuerpo queda sobre el suelo", z.Stat == Stat.Corpse && Mathf.Abs(z.Z - g.W.Sectors[z.Sect].Floor) < 1, $"{z.Stat}");
+        }
+    }
+
     /// <summary>La capa de invisibilidad y el espejo, delante de un enemigo que dispara balas.</summary>
     IEnumerator Powers()
     {
@@ -1813,7 +2253,7 @@ public sealed class AutoTest : MonoBehaviour
             if (foe.State == Game.EFire && !shot)
             {
                 shot = true;
-                yield return Shot("espejo");
+                yield return Shot("mirror");
             }
         }
         Check("espejo: la bala le rebota", foe.Hp < hp && least == 100, $"enemigo de {hp} a {foe.Hp}, jugador a {least}");
@@ -1864,12 +2304,12 @@ public sealed class AutoTest : MonoBehaviour
                                 Go((i % w.W + .5f + dx * 1.2f) * 256, (i / w.W + .5f + dy * 1.2f) * 256, Face(-dx, -dy));
                         }
                 yield return Ticks(4);
-                string name = $"secreto-{n + 1}-{found}-{(s == null ? "pared" : s.Pic.ToString())}";
+                string name = $"secret-{n + 1}-{found}-{(s == null ? "wall" : s.Pic.ToString())}";
                 yield return Shot(name);
                 int before = g.Secrets;
                 g.PressUse();
                 yield return Ticks(150);
-                yield return Shot(name + "-abierto");
+                yield return Shot(name + "-open");
                 bool open =
                     w.Sectors[k].Floor - w.Sectors[k].Ceil > 448 * 16 && (s == null || s.Timer == 0 && (s.X != x || s.Y != y || s.Z != z));
                 g.K.F = true;
@@ -1892,7 +2332,7 @@ public sealed class AutoTest : MonoBehaviour
         {
             g.NewGame(n);
             yield return Ticks(20);
-            yield return Shot("nivel-" + (n + 1));
+            yield return Shot("level-" + (n + 1));
             Reach(n);
         }
     }

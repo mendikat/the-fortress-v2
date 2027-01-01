@@ -10,28 +10,35 @@ public sealed partial class Game
         Bomber = 4,
         Captain = 5,
         Lord = 6,
-        Piranha = 7;
+        Piranha = 7,
+        Zombie = 8;
     public const int EWander = 0,
         EAim = 1,
         EFire = 2,
         EPain = 3,
-        EDie = 4;
+        EDie = 4,
+        EBuried = 5, // los zombis: bajo tierra, esperando, y saliendo de ella
+        ERise = 6;
     const int FAim = 4,
         FFire = 5,
         FPain = 6,
         FDie = 7;
-    static readonly int[] hp =  { 60, 50, 80, 90, 60, 160, 1600, 24 },
-        aim =  { 16, 10, 20, 12, 24, 30, 14, 0 },
-        eScore =  { 100, 100, 150, 200, 150, 400, 5000, 75 },
-        dropPic =  { T.AMMO_BOLTS, T.AMMO_BULLETS, T.AMMO_SHELLS, T.AMMO_BULLETS, T.AMMO_TNT, T.AMMO_ROCKETS, T.AMMO_ROCKETS, 0 },
-        dropLot =  { 20, 21, 22, 21, 24, 23, 23, 0 };
-    static readonly string[] eSound = { "JXBOW", "PISTOL", "SHOTGUN", "MG", "THROW", "ROCKET", "MG", "BITE" };
+    static readonly int[] hp =  { 60, 50, 80, 90, 60, 160, 1600, 24, 110 },
+        aim =  { 16, 10, 20, 12, 24, 30, 14, 0, 22 },
+        eScore =  { 100, 100, 150, 200, 150, 400, 5000, 75, 125 },
+        dropPic =  { T.AMMO_BOLTS, T.AMMO_BULLETS, T.AMMO_SHELLS, T.AMMO_BULLETS, T.AMMO_TNT, T.AMMO_ROCKETS, T.AMMO_ROCKETS, 0, 0 },
+        dropLot =  { 20, 21, 22, 21, 24, 23, 23, 0, 0 };
+    static readonly string[] eSound = { "JXBOW", "PISTOL", "SHOTGUN", "MG", "THROW", "ROCKET", "MG", "BITE", "KNIFE" };
     public Spr Boss;
     public bool BossAwake,
         BossDead;
+    public const int LordStride = 56; // lo que dura su zancada, dos pasos
     public static int BossHp => hp[Lord];
 
-    static int EPic(Spr s, int f) => (s.Type == Piranha ? T.PIRANHA : T.JAILER + s.Type * 11) + f;
+    static int EPic(Spr s, int f) =>
+        s.Type == Zombie
+            ? T.ZOMBIE + Math.Min(f, FPain) // muerto no usa dibujo: es un cuerpo
+            : (s.Type == Piranha ? T.PIRANHA : T.JAILER + s.Type * 11) + f;
 
     float ToMe(Spr s) => AngleTo(X - s.X, Y - s.Y);
 
@@ -44,13 +51,15 @@ public sealed partial class Game
             if (s.Stat != Stat.Enemy)
                 continue;
             NumEnemies++;
-            s.Type = s.Lotag >= 0 && s.Lotag < 8 ? s.Lotag : 0;
+            s.Type = s.Lotag >= 0 && s.Lotag <= Zombie ? s.Lotag : 0;
             if (s.Type == Lord)
                 Boss = s;
             s.Hp = hp[s.Type];
             s.State = EWander;
             s.Timer = 40 + R(64);
             s.Cool = R(64);
+            if (s.Type == Zombie)
+                Bury(s);
         }
     }
 
@@ -60,7 +69,9 @@ public sealed partial class Game
         public bool Shot,
             Blast;
         public float X,
-            Y;
+            Y,
+            Push; // lo que empuja ese impacto
+        public int Weapon;
     }
 
     Wound WoundAt(Spr s, World.Hit h)
@@ -71,6 +82,8 @@ public sealed partial class Game
         return new Wound
         {
             Shot = true,
+            Weapon = Weapon,
+            Push = push[Weapon] / Math.Max(pellets[Weapon], 1),
             X = (dy * Cos(a) - dx * Sin(a)) * 4 / s.Rep,
             Y = (s.Z - h.Z) / (4f * s.Rep),
         };
@@ -82,7 +95,7 @@ public sealed partial class Game
         s.Timer = 0;
         s.Pic = EPic(s, FDie);
         s.Cstat &= ~257;
-        sfx.At(s.Type == Piranha ? "KNIFEHIT" : "JDEATH", s.X, s.Y, s.Z);
+        sfx.At(s.Type == Piranha ? "KNIFEHIT" : "JDEATH", s.X, s.Y, s.Z, s.Type == Zombie ? Hoarse : 1);
         Kills++;
         AddScore(eScore[s.Type]);
         if (s.Type == Lord)
@@ -97,7 +110,7 @@ public sealed partial class Game
                 Say("¡EL SEÑOR DE LA FORTALEZA HA CAÍDO!");
         }
         Topple(s, w);
-        if (s.Type == Piranha || (s.Type == Jailer && R(2) == 0))
+        if (s.Type == Piranha || s.Type == Zombie || (s.Type == Jailer && R(2) == 0))
             return;
         // lo que suelta, a un lado: que no quede dentro del cuerpo
         float Room(float a) => W.Ray(s.X, s.Y, s.Z - 1024, Cos(a), Sin(a), 0, 400, false).Dist;
@@ -143,7 +156,12 @@ public sealed partial class Game
                 : Mathf.Abs(w.X) > 8.5f ? Agony.Arm
                 : w.Y >= 41 ? Agony.Chest
                 : Agony.Belly;
-        Agony.Set(s, kind, w.X, w.Y);
+        Agony.Set(s, kind, w.Weapon, w.X, w.Y);
+        // además de caer, sale despedido: entero de cerca y menos cuanto más lejos
+        float far = w.Shot ? push[w.Weapon] * Mathf.Clamp(1.2f - Dist(s.X - X, s.Y - Y) / 4000, 0.3f, 1) * Heft(s) : 0,
+            outX = Cos(back) * far,
+            outY = Sin(back) * far;
+        s.PushX = s.PushY = 0;
         if (kind == Agony.Belly)
             back += 1024;
         back += R(160) - 80; // que no caigan todos igual
@@ -153,17 +171,24 @@ public sealed partial class Game
         int least = int.MaxValue;
         for (int i = 0; i < 16 && least > 0; i++)
         for (int j = 0; j < 5 && least > 0; j++)
+        for (int p = 2; p >= 0 && least > 0; p--)
         {
+            if (far <= 0 && p > 0)
+                continue;
             float a = back + (i + 1) / 2 * (i % 2 == 0 ? -128 : 128),
                 // los pies, quietos (de rodillas y de bruces, las rodillas); o resbalan hacia delante
                 go = half * (1 - j * 0.5f) - (kind == Agony.Belly && j == 0 ? 4f * s.Rep : 0);
+            float x0 = s.X + outX * p / 2,
+                y0 = s.Y + outY * p / 2;
+            if (p > 0 && !W.CanSee(s.X, s.Y, floor - 2048, x0, y0, floor - 2048))
+                continue;
             int bad = 0;
             for (int u = -2; u <= 2; u++)
             for (int v = -1; v <= 1; v++)
             {
                 float along = go + u * (half + 16) / 2,
                     across = v * (wide + 16);
-                if (!W.Bare(s.X + Cos(a) * along - Sin(a) * across, s.Y + Sin(a) * along + Cos(a) * across, floor))
+                if (!W.Bare(x0 + Cos(a) * along - Sin(a) * across, y0 + Sin(a) * along + Cos(a) * across, floor))
                     bad++;
             }
             if (bad >= least)
@@ -172,8 +197,46 @@ public sealed partial class Game
             s.Ang = Mathf.Repeat(a, 2048);
             s.VX = Cos(a) * go;
             s.VY = Sin(a) * go;
+            s.PushX = x0 - s.X;
+            s.PushY = y0 - s.Y;
         }
     }
+
+    // el jefe pesa lo suyo, y una piraña no tiene donde apoyarse
+    static float Heft(Spr s) => s.Type == Lord ? 0.25f : 1;
+
+    const float PushMax = 340;
+
+    /// <summary>Un impacto lo echa hacia atrás; los de una misma perdigonada se suman.</summary>
+    void Knock(Spr s, Wound w)
+    {
+        float a = w.Blast ? AngleTo(s.X - w.X, s.Y - w.Y) : ToMe(s) + 1024;
+        s.PushX += Cos(a) * w.Push * Heft(s);
+        s.PushY += Sin(a) * w.Push * Heft(s);
+        float all = Dist(s.PushX, s.PushY);
+        if (all > PushMax)
+        {
+            s.PushX *= PushMax / all;
+            s.PushY *= PushMax / all;
+        }
+    }
+
+    /// <summary>Un movimiento del empujón: fuerte al principio, y se va frenando.</summary>
+    void Pushed(Spr s)
+    {
+        float k = Dist(s.PushX, s.PushY) < 4 ? 1 : 0.2f,
+            dx = s.PushX * k,
+            dy = s.PushY * k;
+        s.PushX -= dx;
+        s.PushY -= dy;
+        if (s.State == EDie)
+            W.Move(ref s.X, ref s.Y, dx, dy, 40, Feet(s), Feet(s) - 416 * 16, StepZ, s);
+        else
+            MoveEnemy(s, dx, dy);
+    }
+
+    // un zombi que cae a medio salir aún tiene los pies bajo el suelo
+    float Feet(Spr s) => Mathf.Min(s.Z, W.Sectors[s.Sect].Floor);
 
     const int FishTicks = 18;
 
@@ -190,7 +253,7 @@ public sealed partial class Game
             float all = Agony.Ticks(s),
                 go = Agony.Moved(s, (s.Timer + 1) / all) - Agony.Moved(s, s.Timer / all);
             if (go > 0)
-                W.Move(ref s.X, ref s.Y, s.VX * go, s.VY * go, 40, s.Z, s.Z - 416 * 16, StepZ, s);
+                W.Move(ref s.X, ref s.Y, s.VX * go, s.VY * go, 40, Feet(s), Feet(s) - 416 * 16, StepZ, s);
             int n = W.SectAt(s.X, s.Y);
             if (n >= 0)
                 s.Sect = n;
@@ -230,6 +293,10 @@ public sealed partial class Game
             KillEnemy(s, w);
             return;
         }
+        if (s.State == ERise) // medio enterrado, ni se mueve ni deja de salir
+            return;
+        if (s.Type != Piranha && w.Push > 0)
+            Knock(s, w);
         if (s.Type == Lord)
         {
             if (s.State == EWander)
@@ -253,16 +320,16 @@ public sealed partial class Game
         s.Pic = EPic(s, FPain);
         s.Ang = ToMe(s);
         if (R(4) == 0)
-            sfx.At("JPAIN", s.X, s.Y, s.Z);
+            sfx.At("JPAIN", s.X, s.Y, s.Z, s.Type == Zombie ? Hoarse : 1);
     }
 
-    void MoveEnemy(Spr s, float speed)
+    void MoveEnemy(Spr s, float dx, float dy)
     {
         float ox = s.X,
             oy = s.Y,
             feet = s.Z,
             head = s.Z - 416 * 16;
-        if (W.Move(ref s.X, ref s.Y, Cos(s.Ang) * speed, Sin(s.Ang) * speed, 100, feet, head, StepZ, s))
+        if (W.Move(ref s.X, ref s.Y, dx, dy, 100, feet, head, StepZ, s))
             s.Cool = 0;
         float r = 100 + Half; // no se mete encima del jugador
         if (Mathf.Abs(s.X - X) < r && Mathf.Abs(s.Y - Y) < r && Dist(s.X - X, s.Y - Y) < Dist(ox - X, oy - Y) && Z + Eye > head && Z < feet)
@@ -468,6 +535,8 @@ public sealed partial class Game
                 s.Timer++;
             if (s.Stat != Stat.Enemy)
                 continue;
+            if (s.PushX != 0 || s.PushY != 0)
+                Pushed(s);
             if (s.State == EDie)
             {
                 Fall(s);
@@ -479,6 +548,11 @@ public sealed partial class Game
             if (s.Type == Piranha)
             {
                 PiranhaTick(s);
+                continue;
+            }
+            if (s.Type == Zombie)
+            {
+                ZombieTick(s, d);
                 continue;
             }
             bool sees =
@@ -516,6 +590,7 @@ public sealed partial class Game
                     if (s.Type == Lord && !BossAwake)
                     {
                         BossAwake = true;
+                        Shake = Mathf.Max(Shake, 0.5f);
                         sfx.At("JALERT", s.X, s.Y, s.Z);
                     }
                     Attack(s, d);
@@ -560,8 +635,13 @@ public sealed partial class Game
                         s.Ang = sees && R(2) == 0 ? ToMe(s) + R(512) - 256 : R(2048);
                         s.Cool = 40 + R(64);
                     }
-                    MoveEnemy(s, 10);
+                    MoveEnemy(s, Cos(s.Ang) * 10, Sin(s.Ang) * 10);
                     s.Pic = EPic(s, (int)(Clock >> 3) & 3);
+                    if (s.Type == Lord && LevelClock % (LordStride / 2) == LordStride / 4 && d < 3000) // cada pisada retumba
+                    {
+                        sfx.At("LAND", s.X, s.Y, s.Z);
+                        Shake = Mathf.Max(Shake, 0.16f * (1 - d / 3000));
+                    }
                     break;
             }
         }

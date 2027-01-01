@@ -160,6 +160,7 @@ public static class Compose
         if (zones[0].Id == Zones.Dungeon)
             ClearBack(big);
         Secrets.Hide(big, seed);
+        Undead.Bury(big, seed, zones.Select((z, i) => (z, at[i].x, at[i].y)));
         return big;
     }
 

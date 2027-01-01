@@ -247,7 +247,7 @@ public sealed partial class Game
         // pasado el primer minuto no suena nada: una muestra
         if (!sfx.SongOn)
         {
-            sfx.Song("ORGANO.RAW", 170);
+            sfx.Song("ORGAN.RAW", 170);
             preview = true;
         }
     }

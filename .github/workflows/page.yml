@@ -7,7 +7,7 @@ on:
     branches: [main]
     paths:
       - 'www/**'
-      - 'docs/capturas/**'
+      - 'docs/screenshots/**'
       - 'promo/the-fortress-promo.mp4'
       - '.github/workflows/page.yml'
   workflow_dispatch:
@@ -39,12 +39,12 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq webp
           cp -r www _site
           mkdir _site/screenshots
-          for f in docs/capturas/*.png; do
+          for f in docs/screenshots/*.png; do
             cwebp -quiet -q 85 "$f" -o "_site/screenshots/$(basename "$f" .png).webp"
           done
-          cp docs/capturas/titulo.png _site/cover.png
+          cp docs/screenshots/title.png _site/cover.png
           cp promo/the-fortress-promo.mp4 _site/
-          sed -i -E 's#\.\./docs/capturas/([a-z0-9-]+)\.png#screenshots/\1.webp#g; s#\.\./promo/##g' _site/index.html
+          sed -i -E 's#\.\./docs/screenshots/([a-z0-9-]+)\.png#screenshots/\1.webp#g; s#\.\./promo/##g' _site/index.html
           if grep -n '\.\./' _site/index.html; then echo "::error::Quedan enlaces fuera de la página"; exit 1; fi
           for f in $(grep -oE '(src|poster)="[^"]+"' _site/index.html | cut -d'"' -f2); do
             [ -f "_site/$f" ] || { echo "::error::Falta $f"; exit 1; }

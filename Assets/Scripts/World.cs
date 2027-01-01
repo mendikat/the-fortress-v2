@@ -54,7 +54,9 @@ public sealed class Spr
         Ang,
         VX,
         VY,
-        VZ;
+        VZ,
+        PushX, // lo que le queda por recorrer de un empujón
+        PushY;
     public int Cstat,
         Pic,
         Shade,
@@ -338,6 +340,7 @@ public sealed class World
             T.D_MAIDEN => (136, 132),
             T.D_DUMMY => (76, 76),
             T.D_TROPHY => (0, 0), // va en la pared
+            T.D_MOUND => (0, 0), // se pisa
             >= T.NUMTILES_FORT => (T.Own[pic - T.NUMTILES_FORT].W * 4, T.Own[pic - T.NUMTILES_FORT].D * 4),
             _ => (0, 0),
         };

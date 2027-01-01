@@ -35,28 +35,35 @@ public static class Agony
         HandLen = 17;
 
     // lo que dura cada caída, en movimientos (40 por segundo), y en qué momento da el cuerpo en el suelo
-    static readonly int[] ticks =  { 36, 72, 80, 66, 104, 40, 40 };
-    static readonly float[] thud =  { 0.78f, 0.88f, 0.9f, 0.88f, 0.92f, 0.72f, 0.72f };
+    static readonly int[] ticks = { 36, 72, 80, 66, 104, 40, 40 };
+    static readonly float[] thud = { 0.78f, 0.88f, 0.9f, 0.88f, 0.92f, 0.72f, 0.72f };
 
-    public static int Ticks(Spr s) => ticks[Kind(s)];
+    // cuánto se alarga o se acorta según el arma (la 0, sin arma): un escopetazo tumba; con la pistola, se va cayendo
+    static readonly float[] pace = { 1, 1.1f, 1.3f, 0.6f, 0.5f, 0.85f, 1, 1, 1.15f, 1.1f };
+
+    public static int Ticks(Spr s) => Mathf.RoundToInt(ticks[Kind(s)] * pace[Gun(s)]);
 
     public static float Thud(Spr s) => thud[Kind(s)];
 
     /// <summary>Boca abajo: la cabeza queda hacia donde miraba.</summary>
     public static bool Prone(int kind) => kind == Belly || kind == Tumble;
 
-    // un muerto ya no usa Cool ni Hp: llevan la caída y la herida, y así van también en las partidas guardadas
-    const int Mark = 1000;
+    // un muerto ya no usa Cool ni Hp: llevan la caída, el arma y la herida, y así van también en las partidas guardadas
+    const int Mark = 1000,
+        PerArm = 20;
 
-    public static void Set(Spr s, int kind, float x, float y)
+    public static void Set(Spr s, int kind, int weapon, float x, float y)
     {
-        s.Cool = Mark + kind * 2 + (x >= 0 ? 1 : 0);
+        s.Cool = Mark + weapon * PerArm + kind * 2 + (x >= 0 ? 1 : 0);
         s.Hp = -(Mathf.Clamp(Mathf.RoundToInt(y), 2, 76) * 100 + Mathf.Clamp(Mathf.RoundToInt(x), -16, 16) + 50);
     }
 
-    public static bool Known(Spr s) => s.Cool >= Mark && s.Cool < Mark + ticks.Length * 2 && s.Hp < 0;
+    public static bool Known(Spr s) =>
+        s.Cool >= Mark && s.Cool < Mark + pace.Length * PerArm && (s.Cool - Mark) % PerArm < ticks.Length * 2 && s.Hp < 0;
 
-    public static int Kind(Spr s) => Known(s) ? (s.Cool - Mark) / 2 : Head;
+    public static int Kind(Spr s) => Known(s) ? (s.Cool - Mark) % PerArm / 2 : Head;
+
+    static int Gun(Spr s) => Known(s) ? (s.Cool - Mark) / PerArm : 0;
 
     static float Side(Spr s) => Known(s) && (s.Cool & 1) == 0 ? -1 : 1;
 
@@ -151,7 +158,20 @@ public static class Agony
         {
             K(0),
             K(0.1f, bend: -16, nod: -42, thN: -6, knN: 8, n: (8, -12, 12), f: (8, -14, 12)),
-            K(0.34f, go: 0.1f, pitch: -16, bend: -16, nod: -48, tilt: 14, thN: -22, knN: 48, thF: -18, knF: 42, n: (17, -4, 6), f: (18, -6, 4)),
+            K(
+                0.34f,
+                go: 0.1f,
+                pitch: -16,
+                bend: -16,
+                nod: -48,
+                tilt: 14,
+                thN: -22,
+                knN: 48,
+                thF: -18,
+                knF: 42,
+                n: (17, -4, 6),
+                f: (18, -6, 4)
+            ),
             K(0.78f, go: 1, pitch: -90, nod: -8, tilt: 10, thN: -16, knN: 26, thF: -8, knF: 14, n: (18, 6, 2), f: (19, 3, 2), drop: true),
             K(0.86f, go: 1, pitch: -86, bend: 5, nod: 14, tilt: 20, thN: -14, knN: 20, thF: -6, knF: 10, n: (18, 4, 5), f: (19, 0, 5)),
             K(1, go: 1, pitch: -90, tilt: 34, thN: -9, knN: 17, n: (18, 2, -2), f: (17, -10, -2), drop: true),
@@ -165,7 +185,22 @@ public static class Agony
             K(0.3f, foot: -5, pitch: 2, roll: 4, bend: 18, nod: 20, thN: -16, knN: 30, thF: -14, knF: 32, cn: 1, cf: 1),
             K(0.46f, foot: -16, pitch: 2, bend: 24, nod: 30, thN: -12, knN: 100, thF: -12, knF: 100, cn: 1, cf: 1, drop: true),
             K(0.66f, foot: -16, pitch: -8, roll: 5, bend: 2, nod: -18, tilt: 8, thN: -4, knN: 104, thF: -8, knF: 106, cn: 1, cf: 0.8f),
-            K(0.88f, go: 1, foot: -4, pitch: -90, bend: 4, nod: 10, thN: -48, knN: 92, thF: -44, knF: 88, cn: 1, cf: 0.2f, f: (15, -8, 4), drop: true),
+            K(
+                0.88f,
+                go: 1,
+                foot: -4,
+                pitch: -90,
+                bend: 4,
+                nod: 10,
+                thN: -48,
+                knN: 92,
+                thF: -44,
+                knF: 88,
+                cn: 1,
+                cf: 0.2f,
+                f: (15, -8, 4),
+                drop: true
+            ),
             K(0.94f, go: 1, pitch: -88, nod: -4, tilt: -14, thN: -34, knN: 66, thF: -38, knF: 74, cn: 1, f: (16, -10, 1)),
             K(1, go: 1, pitch: -90, tilt: -30, thN: -8, knN: 15, thF: -30, knF: 58, cn: 1, f: (16, -11, -2)),
         },
@@ -188,8 +223,38 @@ public static class Agony
             K(0),
             K(0.07f, yaw: 24, bend: -8, lean: -6, nod: 6, n: (6, -20, -6), f: (2, -14, 12), cf: 0.5f),
             K(0.2f, foot: -4, yaw: 34, roll: -4, bend: 16, lean: 6, nod: 20, thN: 8, knN: 16, thF: -18, knF: 24, n: (2, -27, 2), cf: 1),
-            K(0.4f, foot: -7, yaw: 18, roll: 5, bend: 20, lean: 8, nod: 12, tilt: 10, thN: -24, knN: 34, thF: 2, knF: 16, n: (2, -27, 4), cf: 1),
-            K(0.62f, go: 0.1f, foot: -4, pitch: -14, yaw: 8, bend: 2, lean: 4, nod: -16, thN: -34, knN: 64, thF: -28, knF: 58, n: (5, -26, 2), cf: 1),
+            K(
+                0.4f,
+                foot: -7,
+                yaw: 18,
+                roll: 5,
+                bend: 20,
+                lean: 8,
+                nod: 12,
+                tilt: 10,
+                thN: -24,
+                knN: 34,
+                thF: 2,
+                knF: 16,
+                n: (2, -27, 4),
+                cf: 1
+            ),
+            K(
+                0.62f,
+                go: 0.1f,
+                foot: -4,
+                pitch: -14,
+                yaw: 8,
+                bend: 2,
+                lean: 4,
+                nod: -16,
+                thN: -34,
+                knN: 64,
+                thF: -28,
+                knF: 58,
+                n: (5, -26, 2),
+                cf: 1
+            ),
             K(0.88f, go: 1, pitch: -90, nod: 8, thN: -30, knN: 52, thF: -22, knF: 38, n: (14, -20, 4), cf: 1, drop: true),
             K(0.94f, go: 1, pitch: -87, bend: 3, nod: 4, tilt: 10, thN: -22, knN: 40, thF: -16, knF: 30, n: (13, -22, 2), cf: 1),
             K(1, go: 1, pitch: -90, tilt: 26, thN: -14, knN: 27, thF: -4, knF: 8, n: (12, -23, -2), cf: 0.85f),
@@ -200,13 +265,42 @@ public static class Agony
             K(0),
             K(0.05f, bend: 18, nod: 16, thN: -30, knN: 55, thF: -6, knF: 10, n: (4, -20, 8), f: (8, -12, 8)),
             K(0.16f, pitch: 8, bend: 36, nod: 18, thN: -78, knN: 100, thF: -14, knF: 20, cn: 0.9f, cf: 0.5f, f: (14, -6, 6)),
-            K(0.21f, foot: -3, up: 4, pitch: 6, roll: -4, bend: 38, nod: 12, thN: -82, knN: 104, thF: -8, knF: 10, cn: 1, cf: 0.5f, f: (14, -6, 6)),
+            K(
+                0.21f,
+                foot: -3,
+                up: 4,
+                pitch: 6,
+                roll: -4,
+                bend: 38,
+                nod: 12,
+                thN: -82,
+                knN: 104,
+                thF: -8,
+                knF: 10,
+                cn: 1,
+                cf: 0.5f,
+                f: (14, -6, 6)
+            ),
             K(0.27f, foot: -6, pitch: 4, roll: 4, bend: 38, nod: 14, thN: -82, knN: 104, thF: -20, knF: 32, cn: 1, cf: 0.7f),
             K(0.42f, foot: -2, pitch: -22, bend: 40, nod: 10, thN: -84, knN: 104, thF: -72, knF: 20, cn: 1, cf: 1, drop: true),
             K(0.52f, pitch: -12, bend: 44, nod: 20, thN: -92, knN: 112, thF: -76, knF: 18, cn: 1, cf: 1),
             K(0.62f, pitch: -30, bend: 42, nod: -14, tilt: 8, thN: -88, knN: 112, thF: -62, knF: 20, cn: 1, cf: 1),
             K(0.72f, pitch: -16, bend: 44, nod: 18, tilt: -6, thN: -92, knN: 114, thF: -74, knF: 18, cn: 1, cf: 1),
-            K(0.92f, go: 1, pitch: -90, bend: 6, nod: 8, thN: -62, knN: 100, thF: -8, knF: 12, cn: 0.5f, n: (10, -20, 6), f: (15, -8, 5), drop: true),
+            K(
+                0.92f,
+                go: 1,
+                pitch: -90,
+                bend: 6,
+                nod: 8,
+                thN: -62,
+                knN: 100,
+                thF: -8,
+                knF: 12,
+                cn: 0.5f,
+                n: (10, -20, 6),
+                f: (15, -8, 5),
+                drop: true
+            ),
             K(0.96f, go: 1, pitch: -88, nod: -2, tilt: 12, thN: -52, knN: 92, thF: -4, knF: 8, cn: 0.2f, n: (10, -20, 4), f: (16, -7, 1)),
             K(1, go: 1, pitch: -90, tilt: 30, thN: -40, knN: 76, n: (11, -21, -2), f: (16, -7, -2)),
         },
@@ -214,10 +308,37 @@ public static class Agony
         new[]
         {
             K(0),
-            K(0.12f, go: 0.15f, up: 8, pitch: -14, bend: -18, nod: 20, thN: -20, knN: 30, thF: -30, knF: 20, n: (12, 0, 12), f: (12, 4, 12)),
+            K(
+                0.12f,
+                go: 0.15f,
+                up: 8,
+                pitch: -14,
+                bend: -18,
+                nod: 20,
+                thN: -20,
+                knN: 30,
+                thF: -30,
+                knF: 20,
+                n: (12, 0, 12),
+                f: (12, 4, 12)
+            ),
             K(0.4f, go: 0.6f, up: 24, pitch: -52, bend: 14, nod: 24, thN: -50, knN: 46, thF: -30, knF: 30, n: (13, 8, 10), f: (14, 6, 12)),
             K(0.72f, go: 1, pitch: -94, bend: -4, nod: -14, thN: -36, knN: 30, thF: -20, knF: 20, n: (17, 8, 4), f: (17, 6, 4), drop: true),
-            K(0.82f, go: 1, up: 4, pitch: -88, bend: 8, nod: 16, tilt: 12, thN: -24, knN: 34, thF: -14, knF: 22, n: (18, 5, 7), f: (18, 2, 7)),
+            K(
+                0.82f,
+                go: 1,
+                up: 4,
+                pitch: -88,
+                bend: 8,
+                nod: 16,
+                tilt: 12,
+                thN: -24,
+                knN: 34,
+                thF: -14,
+                knF: 22,
+                n: (18, 5, 7),
+                f: (18, 2, 7)
+            ),
             K(1, go: 1, pitch: -90, tilt: 36, thN: -14, knN: 27, n: (17, 9, -2), f: (18, -7, -2), drop: true),
         },
         // lo mismo, de espaldas a la explosión: cae de bruces
@@ -264,8 +385,7 @@ public static class Agony
 
     static readonly Matrix4x4[] bone = new Matrix4x4[Bones];
 
-    static Matrix4x4 Turn(Matrix4x4 from, Vector3 at, Quaternion q) =>
-        from * Matrix4x4.TRS(at, q, Vector3.one) * Matrix4x4.Translate(-at);
+    static Matrix4x4 Turn(Matrix4x4 from, Vector3 at, Quaternion q) => from * Matrix4x4.TRS(at, q, Vector3.one) * Matrix4x4.Translate(-at);
 
     static Vector3 Flip(Vector3 p, float side) => new Vector3(p.x * side, p.y, p.z);
 
@@ -283,6 +403,21 @@ public static class Agony
         (Skull, new Vector3(3, 60, 8)),
     };
 
+    // el jefe abulta más: la armadura, el yelmo y las hombreras
+    static readonly (int bone, Vector3 at)[] restLord =
+    {
+        (Thigh + 1, new Vector3(5, 0, -4)),
+        (Thigh + 1, new Vector3(5, 0, 12)),
+        (Thigh, new Vector3(5.3f, 18, 8)),
+        (Thigh, new Vector3(5.3f, 26, -3.5f)),
+        (Pelvis, new Vector3(6, 30, -7)),
+        (Pelvis, new Vector3(5, 32, 10)),
+        (Torso, new Vector3(8, 52, -7)),
+        (Torso, new Vector3(6, 50, 10)),
+        (Skull, new Vector3(3, 68, -5.5f)),
+        (Skull, new Vector3(3, 66, 9)),
+    };
+
     /// <summary>Dónde está cada hueso en el instante t de su caída. El resultado vale hasta la llamada siguiente.</summary>
     public static Body Solve(Spr s, float t)
     {
@@ -292,8 +427,9 @@ public static class Agony
         var k = At(kind, t);
         int near = side > 0 ? 0 : 2; // las piernas y los brazos van por lados, no por heridas
         bone[Pelvis] =
-            Matrix4x4.Rotate(Quaternion.Euler(0, k[Yaw] * side, 0) * Quaternion.Euler(k[Pitch], 0, 0) * Quaternion.Euler(0, 0, k[Roll] * side))
-            * Matrix4x4.Translate(-Hip);
+            Matrix4x4.Rotate(
+                Quaternion.Euler(0, k[Yaw] * side, 0) * Quaternion.Euler(k[Pitch], 0, 0) * Quaternion.Euler(0, 0, k[Roll] * side)
+            ) * Matrix4x4.Translate(-Hip);
         bone[Torso] = Turn(bone[Pelvis], Waist, Quaternion.Euler(k[Bend], 0, k[Lean] * side));
         bone[Skull] = Turn(bone[Torso], Neck, Quaternion.Euler(k[Nod], k[Tilt] * side, 0));
         for (int i = 0; i < 2; i++)
@@ -306,7 +442,7 @@ public static class Agony
         }
         // se apoya en lo que tenga más bajo
         float low = float.MaxValue;
-        foreach (var (b, at) in rest)
+        foreach (var (b, at) in s.Type == Game.Lord ? restLord : rest)
             for (int i = 0; i < 2; i++)
             {
                 int leg = b >= Thigh ? b + i * 2 : b;
@@ -349,6 +485,96 @@ public static class Agony
             body.Grip = Mathf.Min(body.Grip, (hand - body.Wound).magnitude);
         }
         return body;
+    }
+
+    /// <summary>
+    /// El jefe en pie: phase, por dónde va el paso; walk, cuánto anda y way hacia dónde (x, z); aim, el cañón de la cadera al pecho;
+    /// kick, el retroceso; hurt, lo que acusa un tiro; pitch, hacia abajo, donde apunta; crowd, si te
+    /// tiene encima y levanta el cañón. gun sale respecto del cuerpo.
+    /// </summary>
+    public static Matrix4x4[] Stand(
+        float phase,
+        float walk,
+        Vector2 way,
+        float aim,
+        float kick,
+        float hurt,
+        float time,
+        float pitch,
+        float crowd,
+        out Matrix4x4 gun
+    )
+    {
+        float breath = Mathf.Sin(time * 1.9f),
+            step = Mathf.Sin(phase) * walk;
+        bone[Pelvis] = Matrix4x4.Rotate(Quaternion.Euler(3 * walk * way.y - 4 * kick, 7 * step, 3.5f * step)) * Matrix4x4.Translate(-Hip);
+        bone[Torso] = Turn(
+            bone[Pelvis],
+            Waist,
+            Quaternion.Euler(5 + breath * 1.1f - 9 * kick - 17 * hurt + 3 * aim, -12 * step - 9 * aim, -4.5f * step + 5 * hurt)
+        );
+        bone[Skull] = Turn(
+            bone[Torso],
+            Neck,
+            Quaternion.Euler(
+                -3 - breath * 0.8f + 6 * kick - 12 * hurt + pitch * 0.45f,
+                5 * step + 9 * aim,
+                step + 3 * Mathf.Sin(time * 0.7f) * (1 - aim)
+            )
+        );
+        float low = float.MaxValue;
+        for (int i = 0; i < 2; i++)
+        {
+            float sx = i == 0 ? 1 : -1,
+                p = phase + i * Mathf.PI,
+                swing = Mathf.Max(0, Mathf.Cos(p)) * walk;
+            int b = Thigh + i * 2;
+            // las piernas, abiertas; al apuntar, una delante y flexionadas
+            var q =
+                Quaternion.AngleAxis(-25 * Mathf.Sin(p) * walk - 10 * swing, new Vector3(way.y, 0, -way.x))
+                * Quaternion.Euler(-6 - aim * (i == 0 ? -8 : 17) - 3 * kick, 0, 5.5f * sx);
+            bone[b] = Turn(bone[Pelvis], Flip(Joint, sx), q);
+            bone[b + 1] = Turn(bone[b], Flip(Knee, sx), Quaternion.Euler(8 + 40 * swing + aim * 9 + 5 * kick, 0, -3 * sx));
+            foreach (float z in new[] { -4f, 11f })
+                low = Mathf.Min(low, bone[b + 1].MultiplyPoint3x4(new Vector3(5.3f * sx, 0, z)).y);
+        }
+        for (int i = 0; i < Upper; i++)
+            bone[i] = Matrix4x4.Translate(Vector3.down * low) * bone[i];
+        var hold = bone[Torso]
+            .MultiplyPoint3x4(
+                new Vector3(
+                    Mathf.Lerp(3.5f, 5, aim) + 5 * crowd,
+                    Mathf.Lerp(36, 43, aim),
+                    Mathf.Lerp(16.5f, 17, aim) - 4.5f * kick - 3 * crowd
+                )
+            );
+        gun = Matrix4x4.TRS(
+            hold,
+            Quaternion.Euler(0, 0, -30 * crowd)
+                * Quaternion.Euler(
+                    Mathf.Lerp(20 + breath, pitch, aim) - 7 * kick - 62 * crowd,
+                    Mathf.Lerp(-32 + 5 * step, -2, aim),
+                    Mathf.Lerp(-8, 0, aim)
+                ),
+            Vector3.one
+        );
+        Reach(
+            Upper,
+            Flip(Shoulder, 1),
+            bone[Torso].MultiplyPoint3x4(Flip(Shoulder, 1)),
+            gun.MultiplyPoint3x4(new Vector3(0.5f, -4, -6.5f)),
+            1,
+            0
+        );
+        Reach(
+            Upper + 2,
+            Flip(Shoulder, -1),
+            bone[Torso].MultiplyPoint3x4(Flip(Shoulder, -1)),
+            gun.MultiplyPoint3x4(new Vector3(-0.5f, -3, 11)),
+            -1,
+            0.35f
+        );
+        return bone;
     }
 
     /// <summary>Dobla el brazo para que la mano llegue a to, o todo lo cerca que pueda.</summary>

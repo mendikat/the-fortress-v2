@@ -359,6 +359,14 @@ public static class T
     public const int CLOAK = 546;
     public const int MIRROR = 547;
     public const int D_CASKET = 548;
+    public const int ZOMBIE = 549; // sus dibujos van en BODIES.HD
+    public const int ZOMBIE1 = 550;
+    public const int ZOMBIE2 = 551;
+    public const int ZOMBIE3 = 552;
+    public const int ZOMBIE_AIM = 553;
+    public const int ZOMBIE_FIRE = 554;
+    public const int ZOMBIE_PAIN = 555;
+    public const int D_MOUND = 556; // la tierra removida de donde sale
 
     /// <summary>Ancho, alto y fondo de cada uno, en píxeles (32 por celda). También los lee tools/maps.</summary>
     public static readonly (int Pic, int W, int H, int D)[] Own =
@@ -405,6 +413,14 @@ public static class T
         (CLOAK, 24, 30, 24),
         (MIRROR, 28, 30, 6),
         (D_CASKET, 72, 22, 28),
+        (ZOMBIE, 48, 80, 10),
+        (ZOMBIE1, 48, 80, 10),
+        (ZOMBIE2, 48, 80, 10),
+        (ZOMBIE3, 48, 80, 10),
+        (ZOMBIE_AIM, 48, 80, 10),
+        (ZOMBIE_FIRE, 48, 80, 10),
+        (ZOMBIE_PAIN, 48, 80, 10),
+        (D_MOUND, 56, 8, 56),
     };
 
     public const int WVX1 = 70;

@@ -30,7 +30,9 @@ public static partial class Decor3D
             return b;
         MatOf(T.BARREL); // que exista el material del que se copia
         b = new Figure();
-        if (type == Game.Piranha)
+        if (type == Game.Lord)
+            b = LordFigure();
+        else if (type == Game.Piranha)
         {
             var tile = BuildData.Tiles[T.PIRANHA];
             b.Mat = Textured(Hd.Tex(T.PIRANHA));
@@ -127,11 +129,14 @@ public static partial class Decor3D
             Game.Bomber => (C(80, 24, 24), C(136, 142, 150)),
             Game.Gunner => (C(66, 74, 46), C(52, 62, 32)),
             Game.Captain => (C(76, 82, 52), C(44, 42, 30)),
+            Game.Zombie => (C(104, 88, 66), C(70, 56, 40)),
             _ => (C(54, 54, 66), C(116, 116, 132)),
         };
         bool robe = type is Game.Jailer or Game.Guard or Game.Soldier or Game.Bomber,
             bony = robe || type == Game.Gunner;
         int kind = type == Game.Lord ? Iron : Cloth;
+        var rot = C(118, 128, 94); // la carne del zombi, que lleva los antebrazos al aire
+        bool bare = type == Game.Zombie;
         var b = new Kit();
         var who = new List<Vector4>();
         void Part(int bone)
@@ -149,18 +154,31 @@ public static partial class Decor3D
             b.Rod(at, elbow, 4.1f, robe ? 4.2f : 3.5f, cloth, kind, 12);
             Part(Agony.Upper + i * 2);
             b.Ball(elbow, robe ? 4.2f : 3.5f, robe ? 4.2f : 3.5f, robe ? 4.2f : 3.5f, cloth, kind);
-            b.Rod(elbow, wrist, robe ? 4.2f : 3.4f, robe ? 5.2f : 2.9f, cloth, kind, 12);
+            b.Rod(
+                elbow,
+                wrist,
+                robe ? 4.2f
+                    : bare ? 2.4f
+                    : 3.4f,
+                robe ? 5.2f
+                    : bare ? 2
+                    : 2.9f,
+                bare ? rot : cloth,
+                kind,
+                12
+            );
             if (robe)
             {
                 b.Rod(wrist + Vector3.up * 0.1f, wrist + Vector3.down * 0.15f, 4.5f, 4.5f, cInk, Plain, 12); // la boca de la manga
                 b.Rod(wrist + Vector3.up * 2, wrist + Vector3.down * 2, 1.2f, 1.2f, cBone, Plain, 8);
                 b.Ring(wrist + Vector3.down * 1.2f, Vector3.up, 2, 0.7f, trim, Iron, 10); // el grillete
             }
-            else
+            else if (!bare)
                 b.Rod(wrist, wrist + Vector3.down * 1.4f, 3.2f, 3.2f, trim, kind, 12);
             var palm = wrist + Vector3.down * 3.6f;
             Color32 skin =
-                bony ? cBone
+                bare ? rot
+                : bony ? cBone
                 : type == Game.Captain ? C(48, 43, 36)
                 : C(40, 40, 48);
             b.Ball(palm, bony ? 2.1f : 2.7f, 2.3f, bony ? 1.3f : 1.8f, skin, bony ? Plain : kind, 0, 10);
@@ -175,7 +193,15 @@ public static partial class Decor3D
                 b.Rod(k1, k2, r, r * 0.8f, skin, bony ? Plain : kind, 6);
             }
             Vector3 thumb = palm + new Vector3(-sx * 2, 0.6f, 0);
-            b.Rod(thumb, thumb + new Vector3(-sx * 1.2f, -2.2f, -0.8f), bony ? 0.5f : 0.9f, bony ? 0.45f : 0.7f, skin, bony ? Plain : kind, 6);
+            b.Rod(
+                thumb,
+                thumb + new Vector3(-sx * 1.2f, -2.2f, -0.8f),
+                bony ? 0.5f : 0.9f,
+                bony ? 0.45f : 0.7f,
+                skin,
+                bony ? Plain : kind,
+                6
+            );
             Part(Agony.Upper + i * 2 + 1);
         }
         var m = b.Done(80);
@@ -298,7 +324,15 @@ public static partial class Decor3D
                 t[i * 3 + 2] = i;
             }
         }
-        pool = new Mesh { vertices = v, normals = nn, colors32 = c, uv = new Vector2[N + 1], uv2 = k, triangles = t };
+        pool = new Mesh
+        {
+            vertices = v,
+            normals = nn,
+            colors32 = c,
+            uv = new Vector2[N + 1],
+            uv2 = k,
+            triangles = t,
+        };
         pool.RecalculateBounds();
         return pool;
     }
@@ -322,10 +356,7 @@ public static partial class Decor3D
     {
         float t = When(s, 1);
         var body = Agony.Solve(s, t);
-        return (
-            Frame(s, World.Pos(s.X, s.Y, s.Z), s.Rep / 4f * World.Scale, t).MultiplyPoint3x4(body.Wound),
-            body.Grip
-        );
+        return (Frame(s, World.Pos(s.X, s.Y, s.Z), s.Rep / 4f * World.Scale, t).MultiplyPoint3x4(body.Wound), body.Grip);
     }
 
     /// <summary>pos: el centro del cuerpo, en el suelo; unit: lo que mide un píxel; ahead: lo avanzado hacia el movimiento siguiente.</summary>
@@ -360,15 +391,21 @@ public static partial class Decor3D
             limbs = new Material(solid) { name = "Brazos" };
             limbs.SetFloat("_Skin", 1);
         }
-        mpb.SetMatrixArray(IdBones, body.Bone);
-        Put(fig.Mesh, frame, fig.Mat);
-        Put(fig.Arms, frame, limbs);
+        float drop = s.Stat == Stat.Corpse ? 1 : Mathf.Clamp01((s.Timer - 1 + ahead) / 15);
+        if (s.Type == Game.Lord)
+            DrawLordBody(s, cam, fig, frame, body.Bone, pos - World.Pos(s.VX, s.VY, 0) * Agony.Moved(s, t), unit, t, drop * drop);
+        else
+        {
+            mpb.SetMatrixArray(IdBones, body.Bone);
+            Put(fig.Mesh, frame, fig.Mat);
+            Put(fig.Arms, frame, limbs);
+        }
 
         mpb.Clear();
         mpb.SetFloat(IdExtra, s.Shade);
-        if (Agony.Known(s)) // el arma se le cae donde estaba, a un lado
+        if (Agony.Known(s) && s.Type != Game.Lord) // el arma se le cae donde estaba, a un lado
         {
-            float u = s.Stat == Stat.Corpse ? 1 : Mathf.Clamp01((s.Timer - 1 + ahead) / 15),
+            float u = drop,
                 side = s.Hp % 2 == 0 ? 1 : -1;
             var start = pos - World.Pos(s.VX, s.VY, 0) * Agony.Moved(s, t);
             Put(

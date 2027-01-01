@@ -14,6 +14,7 @@ public sealed class Zone
     public string ChestRooms = "",
         Foes = "",
         Loot = ""; // salas para las medallas, por orden; enemigos y objetos, uno por letra
+    public int Graves; // zombis enterrados (Undead.cs)
     public int Fish,
         TorchGap = 8;
     public Action<Furnisher>? Plan;

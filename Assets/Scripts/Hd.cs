@@ -4,13 +4,13 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// Los gráficos del juego: las teselas a x4 en color real (StreamingAssets/hd/ARTE.HD, lo hace tools/arte-hd), sus materiales y
+/// Los gráficos del juego: las teselas a x4 en color real (StreamingAssets/hd/ART.HD, lo hace tools/hd-art), sus materiales y
 /// el revelado de la imagen.
 /// </summary>
 public static class Hd
 {
     static byte[][] files,
-        parts; // de cada tipo de enemigo: el cuerpo sin brazos por delante, por detrás y el arma (CUERPOS.HD)
+        parts; // de cada tipo de enemigo: el cuerpo sin brazos por delante, por detrás y el arma (BODIES.HD); y las imágenes del zombi
     static Texture2D[] tex;
     static Material[] mats;
 
@@ -21,22 +21,23 @@ public static class Hd
             return null;
         if (SystemInfo.graphicsShaderLevel < 50 || !SystemInfo.supportsComputeShaders)
             return "El juego necesita una tarjeta gráfica con DirectX 11.";
-        string path = Path.Combine(Application.streamingAssetsPath, "hd", "ARTE.HD");
+        string path = Path.Combine(Application.streamingAssetsPath, "hd", "ART.HD");
         if (!File.Exists(path))
-            return "Falta el fichero hd/ARTE.HD. Vuelve a instalar el juego.";
+            return "Falta el fichero hd/ART.HD. Vuelve a instalar el juego.";
         using var f = new BinaryReader(File.OpenRead(path));
         int n = f.ReadInt32();
         if (n != T.NUMTILES_FORT || BuildData.Tiles.Length != n + T.Own.Length)
-            return "El fichero hd/ARTE.HD no es de esta versión. Vuelve a instalar el juego.";
-        string body = Path.Combine(Application.streamingAssetsPath, "hd", "CUERPOS.HD");
+            return "El fichero hd/ART.HD no es de esta versión. Vuelve a instalar el juego.";
+        string body = Path.Combine(Application.streamingAssetsPath, "hd", "BODIES.HD");
         if (!File.Exists(body))
-            return "Falta el fichero hd/CUERPOS.HD. Vuelve a instalar el juego.";
+            return "Falta el fichero hd/BODIES.HD. Vuelve a instalar el juego.";
         using (var b = new BinaryReader(File.OpenRead(body)))
         {
-            if (b.ReadInt32() != 21)
-                return "El fichero hd/CUERPOS.HD no es de esta versión. Vuelve a instalar el juego.";
-            var size = new int[21];
-            for (int i = 0; i < 21; i++)
+            const int Parts = Kinds * 3 + T.ZOMBIE_PAIN - T.ZOMBIE + 1;
+            if (b.ReadInt32() != Parts)
+                return "El fichero hd/BODIES.HD no es de esta versión. Vuelve a instalar el juego.";
+            var size = new int[Parts];
+            for (int i = 0; i < Parts; i++)
                 size[i] = b.ReadInt32();
             parts = System.Array.ConvertAll(size, b.ReadBytes);
         }
@@ -51,12 +52,16 @@ public static class Hd
             files[i] = f.ReadBytes(len[i]);
         for (int i = n; i < all; i++)
             files[i] = System.Array.Empty<byte>();
+        for (int i = T.ZOMBIE; i <= T.ZOMBIE_PAIN; i++)
+            files[i] = parts[Kinds * 3 + i - T.ZOMBIE];
         return null;
     }
 
     public static byte[] Png(int pic) => files[pic];
 
-    public static byte[] BodyPng(int type, int part) => parts[type * 3 + part];
+    const int Kinds = 8; // los que tienen cuerpo: todos menos la piraña, cuyo hueco ocupa el zombi
+
+    public static byte[] BodyPng(int type, int part) => parts[(type == Game.Zombie ? Kinds - 1 : type) * 3 + part];
 
     static bool Surface(int pic) => pic <= T.WALL_CAVE && pic != T.BARS;
 
@@ -154,6 +159,8 @@ public static class Hd
             if (f == 5)
                 m.SetFloat("_Fire", 5);
         }
+        if (In(pic, T.ZOMBIE, T.ZOMBIE_PAIN))
+            m.SetFloat("_Eyes", 3);
         if (pic == T.D_MUSH)
             m.SetFloat("_All", 0.35f);
         if (pic == T.PIECE)

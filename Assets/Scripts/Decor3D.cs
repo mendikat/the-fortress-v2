@@ -63,7 +63,8 @@ public static partial class Decor3D
                 or T.D_CANDLES
                 or T.BARREL
                 or T.D_LAMP
-                or T.D_CAGE;
+                or T.D_CAGE
+                or T.D_MOUND;
 
     /// <summary>Dibuja el objeto si tiene volumen; falso si hay que dibujarlo plano.</summary>
     public static bool Draw(Spr s, int pic, Camera cam, Vector3 pos, float unit, Quaternion face, Mesh quad)
@@ -181,7 +182,7 @@ public static partial class Decor3D
 
     static float Rnd(float k) => Mathf.Repeat(Mathf.Sin(k * 12.9898f + 4.1f) * 43758.547f, 1);
 
-    sealed class Kit
+    sealed partial class Kit
     {
         readonly List<Vector3> v = new List<Vector3>(),
             n = new List<Vector3>();
@@ -1113,7 +1114,7 @@ public static partial class Decor3D
                 for (int i = 0; i < 4; i++)
                     b.Ring(P(-1 + i * 2.6f, 0.4f, -1), Vector3.right, 3.6f, 0.45f, cBone, Plain, 10);
                 break;
-            case T.D_TOMB or T.CLOAK or T.MIRROR:
+            case T.D_TOMB or T.CLOAK or T.MIRROR or T.D_MOUND:
                 Relic(b, pic);
                 break;
             case >= T.NUMTILES_FORT:

@@ -33,8 +33,8 @@ Shader "Fort/DecorHD"
 
             float4 frag(v2f i) : SV_Target
             {
-                float3 V = normalize(_WorldSpaceCameraPos - i.w), Ng = normalize(i.n); int kind = (int)(i.k.x + 0.5); if (dot(Ng, V) < 0 && (kind == 4 || kind == 7)) Ng = -Ng;      // telas y hierbas, por las dos caras
-                float3 N = Ng, raw = i.c.rgb; float cover = 1, spec = 0.04, gloss = 14, wrap = 0.08; float3 q = i.o;
+                float3 V = normalize(_WorldSpaceCameraPos - i.w), Ng = normalize(i.n); int kind = (int)(i.k.x + 0.5); if (dot(Ng, V) < 0 && (kind == 4 || kind == 7 || kind == 10)) Ng = -Ng;      // telas y hierbas, por las dos caras
+                float3 N = Ng, raw = i.c.rgb; float cover = 1, spec = 0.04, gloss = 14, wrap = 0.08, edge = 0; float3 q = i.o;
                 if (_UseTex > 0.5)
                 {
                     float4 t = kind == 8 ? tex2Dlod(_MainTex, float4(i.uv, 0, 0)) : tex2D(_MainTex, i.uv); raw = t.rgb * i.c.rgb;
@@ -46,6 +46,7 @@ Shader "Fort/DecorHD"
                     spec = 0.25 * saturate(1 - (max(raw.r, max(raw.g, raw.b)) - min(raw.r, min(raw.g, raw.b))) * 4) * dot(raw, 0.333) + _Metal * dot(raw, 0.333); gloss = 30;
                 }
                 else if (kind == 5) { float f = saturate(dot(Ng, V)); float3 c = lerp(float3(1, 0.24, 0.03), float3(1, 0.72, 0.3), saturate(f * 1.3 - i.uv.y * 0.35)); return float4(Air(c * (2.2 + 3 * f), i.w), 1); }
+                else if (kind == 9) { float f = saturate(dot(Ng, V)); return float4(Air(Lin(raw) * _Fire * (1.2 + 2.2 * f * f), i.w), 1); }      // brasas
                 else if (kind == 1)
                 {   // la veta corre a lo largo de cada tabla
                     float3 a = i.k.y < 0.5 ? q.xyz : i.k.y < 1.5 ? q.yzx : q.zxy; float g = VNoise(float2((a.y + a.z * 1.3) * 42 + VNoise(a.xy * 5) * 2, a.x * 3.2)), f = VNoise(float2((a.y - a.z) * 120, a.x * 7));
@@ -53,12 +54,18 @@ Shader "Fort/DecorHD"
                 }
                 else if (kind == 2) { float g = N3(q * 7) * 0.6 + N3(q * 23) * 0.4, f = N3(q * 70); raw *= 0.62 + 0.55 * g + 0.2 * f; N = normalize(N + (float3(N3(q * 20 + 3), N3(q * 20 + 17), N3(q * 20 + 31)) - 0.5) * 0.55); spec = 0.05; }
                 else if (kind == 3) { float g = N3(q * 16); raw *= 0.72 + 0.5 * g; N = normalize(N + (float3(N3(q * 30 + 3), N3(q * 30 + 17), N3(q * 30 + 31)) - 0.5) * 0.18); spec = 0.55; gloss = 34; }
+                else if (kind == 10)
+                {   // placa pulida: picada, con arañazos, y que brilla más de refilón
+                    float g = N3(q * 11), f = N3(q * 46), s = VNoise(float2((q.x + q.z) * 9, q.y * 150)); raw *= 0.66 + 0.46 * g + 0.16 * f + 0.1 * s;
+                    N = normalize(N + (float3(N3(q * 24 + 3), N3(q * 24 + 17), N3(q * 24 + 31)) - 0.5) * 0.16); spec = 0.7 + 0.7 * g; gloss = 58; edge = pow(1 - saturate(dot(N, V)), 3.5);
+                }
                 else if (kind == 4) { raw *= 0.84 + 0.3 * N3(q * 38); wrap = 0.25; spec = 0; }
                 else if (kind == 7) { raw *= 0.7 + 0.6 * VNoise(float2((q.x + q.z) * 60, q.y * 24)); wrap = 0.35; spec = 0; }
                 else raw *= 0.86 + 0.28 * N3(q * 18);
                 float3 col = Lin(saturate(raw)); Mat m; m.albedo = col; m.spec = spec; m.gloss = gloss; m.wrap = wrap;
                 int2 cc = (int2)floor(float2(i.w.x, -i.w.z)); float4 C = Cell(cc); float up = i.w.y - C.x, ao = Corners(i.w, Ng) * lerp(0.5, 1, saturate(up * 3 + 0.15 + saturate(Ng.y)));
                 Out o = Lights(i.w, N, Ng, V, _Extra, ao, m, true); float3 r = (col * o.dif + o.spec) * _Dim;
+                r += o.dif * edge * 0.3;
                 if (kind == 6) r += col * 0.35;
                 if (_UseTex > 0.5) r += col * (_Fire * smoothstep(0.72, 0.95, raw.r) * smoothstep(_Warm, _Warm + 0.22, raw.r - raw.b));
                 return float4(Air(r, i.w), cover);

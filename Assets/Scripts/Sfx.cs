@@ -68,7 +68,7 @@ public sealed class Sfx : MonoBehaviour
         a.Play();
     }
 
-    public void At(string name, float x, float y, float z)
+    public void At(string name, float x, float y, float z, float pitch = 1)
     {
         if (!BuildData.Sounds.TryGetValue(name, out var c))
         {
@@ -78,7 +78,7 @@ public sealed class Sfx : MonoBehaviour
         var a = Pick();
         a.transform.position = World.Pos(x, y, z);
         a.clip = c;
-        a.pitch = Random.Range(0.985f, 1.015f);
+        a.pitch = pitch * Random.Range(0.985f, 1.015f);
         a.volume = FxVol;
         a.spatialBlend = 1;
         a.Play();
@@ -104,7 +104,7 @@ public sealed class Sfx : MonoBehaviour
         air = outdoors ? 1 : 0;
         // el órgano dura un minuto justo
         if (secs < 60)
-            Song("ORGANO.RAW", 170, secs);
+            Song("ORGAN.RAW", 170, secs);
         else
             StopSong();
     }
@@ -126,14 +126,14 @@ public sealed class Sfx : MonoBehaviour
     {
         StopLevel();
         Wind(80);
-        Song("ORGANO.RAW", 170);
+        Song("ORGAN.RAW", 170);
         song.loop = true;
     }
 
     public void Ending()
     {
         StopLevel();
-        Song("MEMORIA.RAW", 255);
+        Song("MEMORY.RAW", 255);
     }
 
     void Wind(float vol)
