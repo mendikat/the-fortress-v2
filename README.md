@@ -2,7 +2,7 @@
 
 Un juego de acción en primera persona con aspecto de los años 90. Empiezas preso en las mazmorras de una fortaleza y tienes que abrirte paso por ocho niveles hasta el salón de su Señor.
 
-[![Vídeo promocional de The Fortress](docs/capturas/titulo.png)](promo/the-fortress-promo.mp4)
+[![Vídeo promocional de The Fortress](www/poster.jpg)](promo/the-fortress-promo.mp4)
 
 **[🌐 Página web del juego](https://mendikat.github.io/the-fortress-v2/)** · **[▶ Ver el vídeo promocional](promo/the-fortress-promo.mp4)**
 
