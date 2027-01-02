@@ -20,11 +20,16 @@ Está en desarrollo.
 - Zonas inundadas para nadar y bucear, con oxígeno limitado y pirañas.
 - Cinco ranuras para guardar la partida y tabla con los ocho mejores récords.
 - Dibujos en alta resolución, luces con sombras, tormentas, niebla y agua con reflejos.
+- Menús sobre el castillo en 3D, con el resumen de la partida en la pausa y una foto en cada partida guardada.
 - Volumen, sensibilidad del ratón y dos juegos de teclas: estándar y clásicas.
 
 ## Galería
 
+![Pantalla de presentación](docs/screenshots/title.png)
+
 ![Menú principal](docs/screenshots/menu.png)
+
+![Menú de pausa](docs/screenshots/pause.png)
 
 ### Los niveles
 
@@ -104,7 +109,15 @@ En ambos casos el juego queda en `Build/Fortress.exe`. Para llevarlo a otro equi
 .\Build\Fortress.exe -prueba "$PWD\Logs\prueba"
 ```
 
-El juego se maneja solo durante cerca de un minuto y se cierra. En la carpeta indicada deja capturas de pantalla y un `report.txt`, donde cada comprobación aparece como `BIEN` o `MAL`. Con `-solo menus`, `-solo juego`, `-solo niveles`, `-solo poderes`, `-solo secretos`, `-solo muertos`, `-solo caidas` o `-solo zombis` hace solo esa parte (`-solo secretos3`, los secretos del nivel 3), y con `-solo capturas` rehace las imágenes de este documento. Además, `-solo ataud` fotografía la escena del principio, `-solo efectos` fotografía paso a paso las explosiones y el tesla, `-solo tormenta` hace lo mismo con los relámpagos y la niebla y `-solo ritmo` mide los milisegundos por fotograma de cada nivel.
+El juego se maneja solo durante cerca de un minuto y se cierra. En la carpeta indicada deja capturas de pantalla y un `report.txt`, donde cada comprobación aparece como `BIEN` o `MAL`. Con `-solo menus`, `-solo juego`, `-solo niveles`, `-solo poderes`, `-solo secretos`, `-solo muertos`, `-solo caidas` o `-solo zombis` hace solo esa parte (`-solo secretos3`, los secretos del nivel 3), y con `-solo capturas` rehace las imágenes de este documento. Además, `-solo opciones` fotografía todas las pantallas de los menús y comprueba que caben y responden al ratón, `-solo presentacion` fotografía los planos de la presentación y mide su ritmo, `-solo ataud` fotografía la escena del principio, `-solo efectos` fotografía paso a paso las explosiones y el tesla, `-solo tormenta` hace lo mismo con los relámpagos y la niebla y `-solo ritmo` mide los milisegundos por fotograma de cada nivel.
+
+### Las letras de la presentación
+
+El castillo de la presentación se construye por código al arrancar, en `TitleCastle.cs`. Las letras usan la fuente [Cinzel](https://github.com/NDISCOVER/Cinzel), con licencia [OFL](tools/title-font/OFL.txt). Para cambiarlas, edita `tools/title-font/Program.cs` y ejecuta esto en la raíz del proyecto:
+
+```powershell
+dotnet run --project tools/title-font
+```
 
 ## Crear los instaladores
 
@@ -148,7 +161,7 @@ El certificado de prueba es solo para probar en equipos propios. No compartas `t
 
 Al publicar una release en GitHub, el flujo [Instaladores](.github/workflows/release.yml) compila el juego, crea los instaladores y los adjunta a ella. La etiqueta tiene que ser la versión, como `v1.2.0`, y cada release debe llevar un número mayor que la anterior, para que el instalador sustituya a la versión ya instalada.
 
-La [página web](https://mendikat.github.io/the-fortress-v2/) está en [www/](www/). El flujo [Página](.github/workflows/page.yml) la despliega en GitHub Pages cada vez que cambian la página, las capturas o el vídeo en `main`.
+La [página web](https://mendikat.github.io/the-fortress-v2/) está en [www/](www/). El flujo [Página](.github/workflows/page.yml) la despliega en GitHub Pages cada vez que cambian la página o el vídeo en `main`. Sus imágenes, sin marcador y en WebP, están en [www/images/](www/images/).
 
 Antes de la primera vez, añade estos secretos en *Settings > Secrets and variables > Actions*:
 
@@ -164,7 +177,7 @@ Para hacer un ensayo sin publicar nada, ejecuta el flujo a mano desde la pestañ
 
 ## Cómo se juega
 
-Cada nivel esconde seis cofres con una medalla cada uno. Reúne las seis para abrir el portón y llega a la salida. En el último nivel, además, tendrás que derrotar al Señor de la Fortaleza.
+Cada nivel, salvo el último, esconde seis cofres con una medalla cada uno. Reúne las seis para abrir el portón y llega a la salida. En el último no hay medallas: empiezas ante la puerta del salón del trono, con una capa de invisibilidad y un doblador a mano, y el portón se abre al derrotar al Señor de la Fortaleza.
 
 ### El minimapa
 
@@ -184,6 +197,8 @@ Se activa en el menú de pausa: da todas las armas y te hace invencible. Además
 
 Ir a otro nivel lo empieza de nuevo, pero conservas los puntos, las vidas y las armas.
 
+Detrás del último nivel está *Final*: enseña la escena final en pequeño y, con *Teletransportar*, la pone entera. Como al terminar el juego, acaba en el menú principal y la partida en curso se pierde si no la has guardado.
+
 ### Controles
 
 Las teclas se eligen en el menú, en *Sensibilidad y teclas*. Las clásicas son las del juego de MS-DOS.
@@ -202,9 +217,8 @@ Las teclas se eligen en el menú, en *Sensibilidad y teclas*. Las clásicas son 
 | Recargar | R | R |
 | Elegir arma | 1 a 9, o rueda del ratón | 1 a 9, o rueda del ratón |
 | Menú de pausa | Esc | Esc |
-| Ir a la escena final (solo en modo desarrollador) | F10 | F10 |
 
-Los menús van con las flechas, Intro y Esc, o con el ratón.
+Los menús van con las flechas, Intro y Esc, o con el ratón. Con una opción abierta, un clic en la lista de la izquierda salta a otra.
 
 ### Armas
 

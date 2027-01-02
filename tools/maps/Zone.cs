@@ -19,7 +19,8 @@ public sealed class Zone
         TorchGap = 8;
     public Action<Furnisher>? Plan;
     public bool Ready,
-        Final; // Ready: ya trae lo suyo (los mapas del juego de DOS). Final: su portón y su salida son los del nivel
+        Final, // Ready: ya trae lo suyo (los mapas del juego de DOS). Final: su portón y su salida son los del nivel
+        Begin; // el nivel empieza aquí, y no en la primera zona
     readonly List<(char key, string what)> rooms = new();
 
     public Zone(int id, GridMap m, int seed)

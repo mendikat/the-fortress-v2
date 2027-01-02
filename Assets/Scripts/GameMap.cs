@@ -3,12 +3,8 @@ using UnityEngine;
 /// <summary>El mapa grande del menú de pausa y, en modo desarrollador, los viajes a cualquier sitio de cualquier nivel.</summary>
 public sealed partial class Game
 {
-    /// <summary>Lo que sobra a cada lado del lienzo de 320x200 en una pantalla ancha: también se aprovecha.</summary>
-    static float MapSide => Mathf.Min((Screen.width / Mathf.Min(Screen.width, Screen.height * 4 / 3f) - 1) * 160, 70);
-
-    /// <summary>El centro del panel, a la derecha del mapa.</summary>
-    public static int MapMid => (int)(320 + MapSide - 61);
-    public int SeenLevel; // el nivel que se enseña
+    public int SeenLevel; // el nivel que se enseña; detrás del último, la escena final
+    public bool SeenEnding => SeenLevel == files.Length;
     public World SeenWorld;
     public MiniMap SeenMap;
     public float MarkX,
@@ -18,7 +14,7 @@ public sealed partial class Game
         TargetY; // en celdas
 
     /// <summary>La marca está sobre el destino ya fijado: la opción lo quita.</summary>
-    public bool OnTarget => TargetLevel == SeenLevel && Mathf.Abs(TargetX - MarkX) < 1 && Mathf.Abs(TargetY - MarkY) < 1;
+    public bool OnTarget => !SeenEnding && TargetLevel == SeenLevel && Mathf.Abs(TargetX - MarkX) < 1 && Mathf.Abs(TargetY - MarkY) < 1;
 
     void SetTarget()
     {
@@ -38,21 +34,18 @@ public sealed partial class Game
         Say("HAS LLEGADO AL DESTINO");
     }
 
-    /// <summary>El hueco del mapa en el lienzo de 320x200, sin deformarlo.</summary>
+    /// <summary>El plano en la pantalla, centrado en su panel y sin deformarlo.</summary>
     public Rect MapBox
     {
         get
         {
-            float sh = Screen.height,
-                wide = sh / 200 / (Mathf.Min(Screen.width, sh * 4 / 3) / 320); // lo que mide en x un punto de y
-            const float H = 156;
-            float x0 = 6 - MapSide,
-                room = MapMid - 61 - x0;
+            var p = MapPane;
             var a = SeenMap.Area;
-            float k = Mathf.Min(H / a.height, room / (a.width * wide)),
-                w = a.width * k * wide,
+            float edge = 2 * U,
+                k = Mathf.Min((p.height - 2 * edge) / a.height, (p.width - 2 * edge) / a.width),
+                w = a.width * k,
                 h = a.height * k;
-            return new Rect(x0 + (room - w) / 2, 6 + (H - h) / 2, w, h);
+            return new Rect(p.center.x - w / 2, p.center.y - h / 2, w, h);
         }
     }
 
@@ -60,6 +53,11 @@ public sealed partial class Game
     {
         DropSeen();
         SeenLevel = n;
+        if (SeenEnding)
+        {
+            previewStart = Time.unscaledTime;
+            return;
+        }
         SeenWorld = n == Level ? W : new World(files[n]);
         SeenMap = n == Level ? Map : new MiniMap(SeenWorld);
         // la marca empieza en el destino; si no hay, donde el jugador o, en modo desarrollador, a la entrada
@@ -77,16 +75,37 @@ public sealed partial class Game
         SeenWorld = null;
     }
 
+    static RenderTexture previewScene,
+        previewShown;
+
+    /// <summary>La escena final, en pequeño y en movimiento, para el mapa del modo desarrollador.</summary>
+    public Texture EndingPreview()
+    {
+        if (previewScene == null)
+        {
+            previewScene = new RenderTexture(960, 720, 24, RenderTextureFormat.ARGBHalf) { antiAliasing = 4 };
+            previewShown = new RenderTexture(960, 720, 0, RenderTextureFormat.ARGB32);
+        }
+        EndingView.Draw(Mathf.Repeat(Time.unscaledTime - previewStart, 60), previewScene);
+        return Hd.Develop(previewScene, previewShown);
+    }
+
+    float previewStart;
+
     public void MoveMark(float dx, float dy)
     {
+        if (SeenEnding)
+            return;
         var a = SeenMap.Area;
         MarkX = Mathf.Clamp(MarkX + dx, a.xMin, a.xMax - 0.01f);
         MarkY = Mathf.Clamp(MarkY + dy, a.yMin, a.yMax - 0.01f);
     }
 
-    /// <summary>Un clic en el mapa, en el lienzo de 320x200: pone ahí la marca.</summary>
+    /// <summary>Un clic en el mapa pone ahí la marca.</summary>
     bool MarkWith(float x, float y)
     {
+        if (SeenEnding)
+            return false;
         var b = MapBox;
         if (!b.Contains(new Vector2(x, y)))
             return false;
@@ -134,9 +153,14 @@ public sealed partial class Game
         return best < float.MaxValue;
     }
 
-    /// <summary>Al nivel que se está viendo, junto a la marca. Ir a otro nivel lo empieza de nuevo.</summary>
+    /// <summary>Al nivel que se está viendo, junto a la marca, o a la escena final. Ir a otro nivel lo empieza de nuevo.</summary>
     void Teleport()
     {
+        if (SeenEnding)
+        {
+            StartEnding();
+            return;
+        }
         float mx = MarkX,
             my = MarkY,
             ang = Ang;

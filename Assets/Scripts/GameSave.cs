@@ -80,33 +80,72 @@ public sealed partial class Game
         return true;
     }
 
-    /// <summary>¿Se guardó con otra versión del mapa? Sus puertas, paredes y objetos ya no casarían con los de ahora.</summary>
-    static bool MapChanged(int n)
+    /// <summary>Lo que se ve de una partida guardada sin cargarla.</summary>
+    public sealed class Saved
     {
-        try
+        public int Level,
+            Clock;
+        public bool Changed; // con otra versión del mapa: sus puertas, paredes y objetos ya no casarían con los de ahora
+        public DateTime When;
+        public Texture2D Picture; // lo que se veía; null en las que no la tienen
+    }
+
+    byte[] picture; // lo que se veía al abrir la pausa, en JPG
+
+    static string PictureFile(int n) => Path.ChangeExtension(SlotFile(n), ".jpg");
+
+    void ReadSlots()
+    {
+        for (int i = 0; i < NumSlots; i++)
         {
-            using var r = new BinaryReader(File.OpenRead(SlotFile(n)));
-            return ReadHeader(r, out _, out _, out bool changed) && changed;
-        }
-        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
-        {
-            return false;
+            if (Slots[i]?.Picture != null)
+                UnityEngine.Object.Destroy(Slots[i].Picture);
+            Slots[i] = ReadSlot(i);
         }
     }
 
-    static string SlotText(int n)
+    static Saved ReadSlot(int n)
     {
+        var s = new Saved();
         try
         {
             using var r = new BinaryReader(File.OpenRead(SlotFile(n)));
-            if (!ReadHeader(r, out int level, out int clock, out _))
+            if (!ReadHeader(r, out s.Level, out s.Clock, out s.Changed))
                 return null;
-            int s = clock / Tps;
-            return $"{LevelNames[level]}  {s / 60}:{s % 60:00}";
+            s.When = File.GetLastWriteTime(SlotFile(n));
         }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
         {
             return null;
+        }
+        try
+        {
+            if (File.Exists(PictureFile(n)))
+            {
+                s.Picture = new Texture2D(2, 2, TextureFormat.RGB24, false) { wrapMode = TextureWrapMode.Clamp };
+                s.Picture.LoadImage(File.ReadAllBytes(PictureFile(n)), true);
+            }
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            Debug.LogWarning(e.Message);
+        }
+        return s;
+    }
+
+    /// <summary>La foto es un adorno: si no se puede guardar, la partida vale igual.</summary>
+    void SavePicture(int n)
+    {
+        try
+        {
+            if (picture != null)
+                File.WriteAllBytes(PictureFile(n), picture);
+            else
+                File.Delete(PictureFile(n));
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            Debug.LogWarning(e.Message);
         }
     }
 
@@ -129,6 +168,7 @@ public sealed partial class Game
             if (File.Exists(file))
                 File.Delete(file);
             File.Move(tmp, file);
+            SavePicture(n);
             return true;
         }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)

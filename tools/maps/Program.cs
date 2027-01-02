@@ -48,7 +48,7 @@ Parallel.ForEach(Huge.All, l =>
         var map = make();
         var data = map.Compile(tiles, out var rep);
         map.Preview(Path.Combine(plans, file.ToLowerInvariant() + ".png"));
-        var problems = map.Check(6);
+        var problems = map.Check(file == "LORD" ? 0 : 6);
         text =
             $"{file}: {map.W}x{map.H}, {rep}, {map.Objects.Count(o => "ghjloqWu".Contains(o.Kind))} enemigos, {map.Objects.Count(o => o.Kind == 'u')} zombis"
             + string.Concat(problems.Take(12).Select(p => "\n   MAL " + p))

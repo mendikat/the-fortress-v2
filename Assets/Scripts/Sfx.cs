@@ -68,6 +68,39 @@ public sealed class Sfx : MonoBehaviour
         a.Play();
     }
 
+    readonly AudioClip[] ticks = new AudioClip[2];
+
+    /// <summary>El toque de los menús: seco al pasar de una opción a otra, más hondo al abrirla.</summary>
+    public void Tick(bool open)
+    {
+        ref var c = ref ticks[open ? 1 : 0];
+        if (c == null)
+        {
+            const int Rate = 44100;
+            var d = new float[Rate * (open ? 260 : 60) / 1000];
+            float f = open ? 196 : 620,
+                fall = open ? 16 : 75;
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = i / (float)Rate,
+                    w = 2 * Mathf.PI * f * t;
+                d[i] =
+                    (Mathf.Sin(w) + 0.5f * Mathf.Sin(w * 2.76f) * Mathf.Exp(-t * fall) + 0.3f * Mathf.Sin(w * 5.4f) * Mathf.Exp(-t * fall * 2))
+                    * Mathf.Exp(-t * fall)
+                    * Mathf.Min(1, t * 900)
+                    * Mathf.Clamp01((d.Length - i) / 200f);
+            }
+            c = AudioClip.Create("toque", d.Length, 1, Rate, false);
+            c.SetData(d, 0);
+        }
+        var a = Pick();
+        a.clip = c;
+        a.pitch = 1;
+        a.volume = (open ? 0.22f : 0.13f) * FxVol;
+        a.spatialBlend = 0;
+        a.Play();
+    }
+
     public void At(string name, float x, float y, float z, float pitch = 1)
     {
         if (!BuildData.Sounds.TryGetValue(name, out var c))

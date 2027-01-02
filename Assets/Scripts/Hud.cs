@@ -9,6 +9,7 @@ public sealed class Hud
 {
     const string Chars = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:;!?-+/()'\"%ÑÁÉÍÓÚÜ¡¿=_<>*#";
     readonly Game g;
+    readonly MenuView menu;
 
     // dónde empieza el lienzo y cuánto mide cada punto en la pantalla
     float left,
@@ -16,23 +17,16 @@ public sealed class Hud
         uy;
     bool armed,
         flame;
+    float dusk; // cuánto se ha apagado la presentación detrás del menú
+    float ink = 1; // lo opaco que se pinta
 
     public Hud(Game game)
     {
         g = game;
+        menu = new MenuView(game);
     }
 
-    void Pic(
-        float x,
-        float y,
-        int pic,
-        float zoom = 1,
-        float bright = 1,
-        int bottom = 200,
-        bool center = false,
-        int shade = 0,
-        bool blend = false
-    )
+    void Pic(float x, float y, int pic, float zoom = 1, float bright = 1, int bottom = 200, bool center = false, int shade = 0)
     {
         var t = BuildData.Tiles[pic];
         float w = t.W * zoom,
@@ -60,7 +54,7 @@ public sealed class Hud
         }
         float k = Mathf.Clamp01((1 - Mathf.Clamp(shade, 0, 32) / 32f) * bright);
         var old = GUI.color;
-        GUI.color = new Color(k, k, k, blend ? 0.5f : 1);
+        GUI.color = new Color(k, k, k, ink);
         GUI.DrawTextureWithTexCoords(r, Hd.Tex(pic), uv, true);
         GUI.color = old;
     }
@@ -100,6 +94,19 @@ public sealed class Hud
         left = (sw - w) / 2;
         ux = w / 320;
         uy = sh / 200;
+        if (g.Menu != Game.Page.None)
+        {
+            dusk = 1;
+            menu.Draw();
+            return;
+        }
+        if (g.State == Game.Mode.Over || g.State == Game.Mode.Complete)
+        {
+            dusk = 1;
+            menu.Results();
+            return;
+        }
+        menu.Closed();
         bool show = g.State == Game.Mode.Play || g.State == Game.Mode.Pause;
         if (show)
         {
@@ -108,8 +115,6 @@ public sealed class Hud
                 Fill(new Rect(0, 0, sw, viewH), new Color(0.75f, 0, 0, 0.3f));
             if (g.Waking)
                 Fill(new Rect(0, 0, sw, viewH), new Color(0, 0, 0, g.WakeFade));
-            if (g.State == Game.Mode.Pause)
-                Fill(new Rect(0, 0, sw, viewH), new Color(0, 0, 0, 0.6f));
             var old = GUI.color;
             GUI.color = new Color(0.26f, 0.25f, 0.24f);
             float m = sh - viewH;
@@ -119,20 +124,22 @@ public sealed class Hud
         else
         {
             Fill(new Rect(0, 0, sw, sh), Color.black);
-            if (g.State != Game.Mode.Ending && left > 1) // a los lados, el mismo castillo en penumbra
+            if (g.State != Game.Mode.Ending)
             {
+                dusk = Mathf.MoveTowards(dusk, 0, Time.unscaledDeltaTime * 2.5f); // al cerrar el menú vuelve la luz
+                float k = g.Stage.Fade * Mathf.Lerp(1, 0.42f, dusk);
                 var old = GUI.color;
-                GUI.color = new Color(0.22f, 0.22f, 0.24f);
-                float cut = sw / sh > 1.6f ? 1.6f / (sw / sh) : 1;
-                GUI.DrawTextureWithTexCoords(new Rect(0, 0, sw, sh), Hd.Tex(T.TITLE), new Rect(0, (1 - cut) / 2, 1, cut), false);
+                GUI.color = new Color(k, k, k);
+                GUI.DrawTexture(new Rect(0, 0, sw, sh), Hd.Develop(), ScaleMode.StretchToFill, false);
                 GUI.color = old;
+                Presentation(sw, sh);
             }
         }
         Compose();
     }
 
     static Texture2D halo;
-    static Texture2D Halo // una mancha de luz redonda; su corte por el medio sirve para los rayos
+    public static Texture2D Halo // una mancha de luz redonda; su corte por el medio sirve para los rayos
     {
         get
         {
@@ -268,27 +275,69 @@ public sealed class Hud
         }
     }
 
+    static Texture2D duskTex;
+    static Texture2D Dusk // de transparente, arriba, a opaco
+    {
+        get
+        {
+            if (duskTex != null)
+                return duskTex;
+            duskTex = new Texture2D(1, 64, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < 64; y++)
+                duskTex.SetPixel(0, y, new Color(1, 1, 1, Mathf.SmoothStep(1, 0, y / 63f)));
+            duskTex.Apply();
+            return duskTex;
+        }
+    }
+
+    /// <summary>Lo que va sobre la presentación: las bandas de cine, el rótulo y los textos.</summary>
+    void Presentation(float sw, float sh)
+    {
+        var s = g.Stage;
+        float now = s.Now,
+            u = Mathf.Min(sh, sw * 0.62f) / 100, // para que quepa en pantallas estrechas
+            band = sh * 0.085f,
+            mid = sw / 2;
+        Fill(new Rect(0, 0, sw, band), Color.black);
+        Fill(new Rect(0, sh - band, sw, band), Color.black);
+        float In(float at, float secs) => Mathf.SmoothStep(0, 1, (now - at) / secs);
+        float a = In(TitleStage.LogoAt, 2.6f),
+            b = In(TitleStage.LogoAt + 1.8f, 1.6f),
+            c = In(TitleStage.LogoAt + 3, 1.2f);
+        Color Gold(float k) => new Color(0.93f, 0.72f, 0.40f, k);
+        Color Pale(float k) => new Color(0.84f, 0.86f, 0.92f, k);
+        if (a > 0)
+        {
+            var old = GUI.color; // el agua se oscurece bajo los textos
+            GUI.color = new Color(0, 0, 0, a * 0.8f);
+            GUI.DrawTexture(new Rect(0, sh - 44 * u, sw, 44 * u), Dusk, ScaleMode.StretchToFill, true);
+            GUI.color = old;
+            // entra despacio, creciendo; al rojo primero y luego se enfría. El destello pasa cada nueve segundos.
+            float q = now - TitleStage.LogoAt,
+                heat = Mathf.Exp(-q * 0.5f) * 0.9f + 0.10f + 0.05f * Mathf.Sin(now * 2.3f),
+                glint = Mathf.Repeat(q - 2.2f, 9) / 1.7f;
+            TitleText.Logo(new Vector2(mid, sh - 29.5f * u), 104 * u * (0.94f + 0.06f * Mathf.Min(a + q * 0.004f, 1.15f)), a, heat, glint, s.Flash);
+        }
+        TitleText.Line(new Vector2(mid, sh - 17.6f * u), "LA FUGA DEL CASTILLO", 3.5f * u, 0.42f - 0.08f * b, Gold(b));
+        float blink = 0.78f + 0.22f * Mathf.Cos(now * 2.6f);
+        // al principio, pequeño, para quien no quiera esperar
+        float early = In(1.5f, 1) * (1 - In(TitleStage.LogoAt - 0.8f, 0.6f));
+        TitleText.Line(new Vector2(mid, sh - 3.4f * u), "ENTER: MENÚ", 2 * u, 0.2f, Pale(early * 0.55f));
+        TitleText.Line(new Vector2(mid, sh - 11.2f * u), "PULSA ENTER PARA EMPEZAR", 2.8f * u, 0.2f, Pale(c * blink));
+        TitleText.Line(new Vector2(mid, sh - 3.4f * u), "© 2026-2027 JON URRUTIA, JAVI URRUTIA", 2.2f * u, 0.16f, Pale(c * 0.8f));
+        if (sw > sh * 1.3f)
+        {
+            float side = sw * 0.14f;
+            TitleText.Line(new Vector2(side, sh - 3.4f * u), "C: CARGAR PARTIDA", 2.2f * u, 0.14f, Gold(c * 0.85f));
+            TitleText.Line(new Vector2(sw - side, sh - 3.4f * u), "RÉCORD: " + Options.Record, 2.2f * u, 0.14f, Gold(c * 0.85f));
+        }
+    }
+
     void Compose()
     {
         long t = Game.Clock;
         if (g.State == Game.Mode.Title)
-        {
-            if (g.Menu != Game.Page.None)
-            {
-                Pic(0, 0, T.TITLE, shade: 16);
-                MenuScreen(t, 200);
-                return;
-            }
-            Pic(0, 0, T.TITLE);
-            Text(160, 24, "THE FORTRESS", true, true);
-            Text(160, 36, "LA FUGA DEL CASTILLO", false, true);
-            if ((t / 140 & 1) != 0)
-                Text(160, 150, "PULSA ENTER PARA EMPEZAR", true, true);
-            Text(160, 136, "C: CARGAR PARTIDA", false, true);
-            Text(160, 166, "RÉCORD: " + Options.Record, false, true);
-            Text(160, 178, "(C) 2026-2027 JON URRUTIA, JAVI URRUTIA", true, true);
             return;
-        }
         if (g.State == Game.Mode.Ending)
         {
             Ending();
@@ -302,43 +351,12 @@ public sealed class Hud
                 Text(160, 154, "ENTER: SALTAR LA ESCENA", false, true);
             Bar(t);
         }
-        else if (g.State == Game.Mode.Pause)
-        {
-            MenuScreen(t, 168);
-            Bar(t);
-        }
-        else
-            Pic(0, 0, T.TITLE, shade: 16);
-        if (g.State == Game.Mode.Over)
-        {
-            Text(160, 70, "FIN DE LA PARTIDA", true, true);
-            Text(160, 96, "PUNTOS: " + g.Score, false, true);
-            if (g.NewRecord)
-                Text(160, 112, "¡NUEVO RÉCORD!", true, true);
-            Text(160, 132, "PULSA ENTER", true, true);
-        }
-        else if (g.State == Game.Mode.Complete)
-        {
-            int s = g.LevelClock / Game.Tps;
-            Text(160, 36, g.ExitText, true, true);
-            Text(160, 60, $"TIEMPO: {s / 60}:{s % 60:00}   BONO: {g.Bonus}", false, true);
-            Text(160, 74, $"ENEMIGOS: {g.Kills} DE {g.NumEnemies}   BONO: {g.KillBonus}", false, true);
-            Text(160, 88, $"ZONAS SECRETAS: {g.Secrets} DE {g.NumSecrets}", false, true);
-            Text(160, 109, "PUNTOS: " + g.Score, true, true);
-            if (g.Level + 1 < Game.LevelNames.Length)
-                Text(160, 144, "SIGUIENTE: " + Game.LevelNames[g.Level + 1], false, true);
-            else
-                Text(160, 144, "¡LA FORTALEZA ES TUYA! ¡ERES LIBRE!", true, true);
-            Text(160, 156, "PULSA ENTER", true, true);
-        }
     }
 
-    // ------------------------------------------------------------------ los menús (menuback, bigtext y volumemenu de FORT.C)
+    // ------------------------------------------------------------------ las letras grandes del final (bigtext de FORT.C)
     const string BigChars = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZÁÉÍÓÚ:";
 
-    static int Wave(long t) => Mathf.FloorToInt(2 * Mathf.Sin((t & 2047) * Mathf.PI / 1024) * 0.999f); // de -2 a 1
-
-    void BigText(int y, string s, bool lit, int shade, int bottom, int mid = 160) // centrado; y: borde de arriba de las letras, sin contar el acento
+    void BigText(float y, string s, bool lit, int shade, int bottom, float mid = 160) // centrado; y: borde de arriba de las letras, sin contar el acento
     {
         int w = 0;
         foreach (char ch in s)
@@ -346,7 +364,7 @@ public sealed class Hud
             int c = BigChars.IndexOf(ch);
             w += c < 0 ? 6 : BuildData.Tiles[T.BIGFONT + c].W - 1;
         }
-        int x = mid - w / 2;
+        float x = mid - w / 2;
         foreach (char ch in s)
         {
             int c = BigChars.IndexOf(ch);
@@ -360,236 +378,7 @@ public sealed class Hud
         }
     }
 
-    static readonly string[] keysNow =
-        {
-            "WASD: MOVERSE   RATÓN: MIRAR",
-            "BOTÓN IZQ.: DISPARAR   E: ABRIR",
-            "ESPACIO: SALTAR   CTRL: AGACHARSE",
-            "MAYÚS: CORRER   R: RECARGAR",
-        },
-        keysOld =
-        {
-            "FLECHAS: MOVERSE   , Y .: DE LADO",
-            "CTRL: DISPARAR   ESPACIO: ABRIR",
-            "A: SALTAR   Z: AGACHARSE",
-            "RE/AV PÁG: MIRAR   R: RECARGAR",
-        };
-
-    /// <summary>El mapa del nivel, en grande, con su panel al lado.</summary>
-    void MapScreen(long t)
-    {
-        const int mid = 259;
-        var m = g.SeenMap;
-        var a = m.Area;
-        var b = g.MapBox;
-        var old = GUI.color;
-        bool here = g.SeenLevel == g.Level;
-        float k = b.height * uy / a.height, // lo que mide una celda en la pantalla
-            pulse = 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 5);
-        var box = new Rect(left + b.x * ux, b.y * uy, a.width * k, a.height * k);
-        Fill(new Rect(box.x - uy, box.y - uy, box.width + 2 * uy, box.height + 2 * uy), MiniMap.Frame);
-        Fill(box, new Color(0.03f, 0.035f, 0.055f));
-        GUI.color = Color.white;
-        float mw = g.SeenWorld.W,
-            mh = g.SeenWorld.H;
-        // el margen puede salirse del plano: se dibuja solo lo que hay
-        float u0 = Mathf.Max(a.xMin, 0),
-            u1 = Mathf.Min(a.xMax, mw),
-            v0 = Mathf.Max(a.yMin, 0),
-            v1 = Mathf.Min(a.yMax, mh);
-        GUI.DrawTextureWithTexCoords(
-            new Rect(box.x + (u0 - a.x) * k, box.y + (v0 - a.y) * k, (u1 - u0) * k, (v1 - v0) * k),
-            m.Tex,
-            Rect.MinMaxRect(u0 / mw, 1 - v1 / mh, u1 / mw, 1 - v0 / mh),
-            true
-        );
-        void Disc(Vector2 p, Texture tex, float r, Color c)
-        {
-            GUI.color = c;
-            GUI.DrawTexture(new Rect(p.x - r * uy, p.y - r * uy, 2 * r * uy, 2 * r * uy), tex, ScaleMode.ScaleToFit, true);
-        }
-        Vector2 At(float cx, float cy) => new Vector2(box.x + (cx - a.x) * k, box.y + (cy - a.y) * k);
-        Vector2 Key(int y) => new Vector2(left + (mid - 45) * ux, (y + 4) * uy);
-        void Chest(Vector2 p)
-        {
-            Disc(p, Halo, 6 * pulse, new Color(1, 0.75f, 0.2f, 0.75f));
-            Disc(p, Hd.Tex(T.PIECE), 3.6f, Color.white);
-        }
-        void Exit(Vector2 p)
-        {
-            Disc(p, Halo, 9 * pulse, new Color(1, 0.4f, 0.1f, 1));
-            Disc(p, Halo, 3, Color.white);
-        }
-        void Target(Vector2 p)
-        {
-            Disc(p, Halo, 7 * pulse, new Color(0.2f, 1, 0.9f, 0.8f));
-            Disc(p, MiniMap.Pin, 4, Color.white);
-        }
-        void Player(Vector2 p, float ang)
-        {
-            var was = GUI.matrix;
-            GUIUtility.RotateAroundPivot(ang * 360 / 2048, p);
-            Disc(p, MiniMap.Arrow, 4, Color.white);
-            GUI.matrix = was;
-        }
-        bool exit = g.DevMode || g.Pieces >= Game.NumPieces;
-        foreach (var s in g.SeenWorld.Sprites)
-            if (s.Stat == Stat.Chest && !s.Dead)
-                Chest(At(s.X / World.Cell, s.Y / World.Cell));
-        if (exit)
-            Exit(At(m.ExitX + 0.5f, m.ExitY + 0.5f));
-        if (g.TargetLevel == g.SeenLevel)
-            Target(At(g.TargetX, g.TargetY));
-        if (here)
-            Player(At(g.X / World.Cell, g.Y / World.Cell), g.Ang);
-        // la marca: una cruz con el centro libre
-        {
-            var p = At(g.MarkX, g.MarkY);
-            var c = new Color(0.3f, 1, 0.9f, pulse);
-            foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
-                Fill(
-                    new Rect(
-                        p.x + (dx * 4.5f - (dx != 0 ? 2.5f : 0.5f)) * uy,
-                        p.y + (dy * 4.5f - (dy != 0 ? 2.5f : 0.5f)) * uy,
-                        (dx != 0 ? 5 : 1) * uy,
-                        (dy != 0 ? 5 : 1) * uy
-                    ),
-                    c
-                );
-        }
-
-        float canvas = left;
-        left += (Game.MapMid - mid) * ux; // el panel, pegado a la derecha de la pantalla
-        BigText(12, g.MenuTitle, false, 3, 168, mid);
-        var name = Game.LevelNames[g.SeenLevel].Split(new[] { ": " }, StringSplitOptions.None);
-        Text(mid, 30, name[0], true, true);
-        int cut = name[1].Length > 18 ? name[1].LastIndexOf(' ', 18) : -1; // en dos líneas si no cabe
-        Text(mid, 41, cut < 0 ? name[1] : name[1].Substring(0, cut), false, true);
-        if (cut >= 0)
-            Text(mid, 50, name[1].Substring(cut + 1), false, true);
-        int row = 62;
-        if (here)
-        {
-            Player(Key(row), 0);
-            GUI.color = old;
-            Text(mid - 35, row, "TÚ", false, false);
-            row += 10;
-        }
-        Chest(Key(row));
-        GUI.color = old;
-        Text(mid - 35, row, here ? $"COFRES: {Game.NumPieces - g.Pieces}" : "COFRES", false, false);
-        row += 10;
-        if (exit)
-        {
-            Exit(Key(row));
-            GUI.color = old;
-            Text(mid - 35, row, "SALIDA", false, false);
-            row += 10;
-        }
-        if (g.TargetLevel == g.SeenLevel)
-        {
-            Target(Key(row));
-            GUI.color = old;
-            Text(mid - 35, row, "DESTINO", false, false);
-        }
-        GUI.color = old;
-        var items = g.MenuItems;
-        for (int i = 0; i < items.Length; i++)
-        {
-            bool on = i == g.Sel;
-            Text(mid, g.RowY(i), on || (g.DevMode && i == 0) ? $"< {items[i]} >" : items[i], on, true);
-        }
-        Text(mid, 148, "ELIGE EL SITIO CON", false, true);
-        Text(mid, 157, "UN CLIC O CON WASD", false, true);
-        left = canvas;
-    }
-
-    void MenuScreen(long t, int bottom)
-    {
-        if (g.Menu == Game.Page.Map)
-        {
-            MapScreen(t);
-            return;
-        }
-        Pic(0, 0, T.MENUHOOD, 1, 1, bottom);
-        for (int i = 0; i < 6; i++) // pavesas que suben despacio y se apagan
-        {
-            long n = t + i * 611;
-            int m = 1500 + i * 170;
-            float x = 80 + (n / m * 89 + i * 53) % 160 + Mathf.Sin((n * 2 & 2047) * Mathf.PI / 1024) * 4;
-            n %= m;
-            Pic(x, 160 - n * 140 / m, T.MENUSPARK, 1, 1, bottom, false, (int)(n * 26 / m));
-        }
-        var items = g.MenuItems;
-        int sel = g.Sel,
-            look = g.Menu == Game.Page.Volume || g.Menu == Game.Page.Controls ? sel * 2 : Math.Min(sel, 5);
-        if (t % 1500 > 36) // los ojos miran la opción elegida y parpadean cada cinco segundos
-        {
-            int s = 3 + Wave(t * 3);
-            Pic(125, 12 + look, T.MENUEYEL, shade: s);
-            Pic(170, 12 + look, T.MENUEYER, shade: s);
-        }
-        BigText(34, g.MenuTitle, false, 3, bottom);
-        if (g.Menu == Game.Page.Load || g.Menu == Game.Page.Save)
-        {
-            for (int i = 0; i < items.Length; i++)
-            {
-                string s = $"{i + 1}. {items[i] ?? "- VACÍA -"}";
-                Text(160, g.RowY(i), i == sel ? $"> {s} <" : s, i == sel, true);
-            }
-            bool notice = Time.unscaledTime < g.NoticeUntil;
-            Text(160, 148, notice ? g.Notice : "FLECHAS Y ENTER - ESC PARA VOLVER", notice, true);
-            return;
-        }
-        for (int i = 0; i < items.Length; i++)
-            BigText(g.RowY(i), items[i], i == sel, i == sel ? 1 + Wave(t * 5) : 8, bottom); // la elegida arde
-        if (g.State == Game.Mode.Title && Time.unscaledTime < g.NoticeUntil)
-            Text(160, 172, g.Notice, true, true);
-        if (g.Menu == Game.Page.Records)
-        {
-            if (Options.Records.Count == 0)
-                Text(160, 90, "AÚN NO HAY NINGUNO", false, true);
-            for (int i = 0; i < Options.Records.Count; i++)
-            {
-                var r = Options.Records[i];
-                Text(160, 56 + i * 12, $"{i + 1}.  {r.score:000000}  NIVEL {r.level + 1}  {r.date}", i == 0, true);
-            }
-        }
-        if (g.Menu == Game.Page.Pause && sel == 6)
-            Text(160, 158, "TODAS LAS ARMAS E INVENCIBLE", false, true);
-        if (g.Menu == Game.Page.Volume)
-        {
-            for (int i = 0; i < 2; i++)
-            for (int j = 0, v = i == 0 ? Options.Effects : Options.Music; j < Options.MaxVol; j++)
-                Pic(
-                    100 + j * 12,
-                    69 + i * 40,
-                    j < v ? T.MENUCANDLEL : T.MENUCANDLE,
-                    shade: i != sel ? 9
-                        : j < v && (t / 9 + j * 5) % 7 == 0 ? 3
-                        : 0
-                );
-            if (sel < 2)
-                Text(160, 156, "IZQUIERDA Y DERECHA", false, true);
-        }
-        if (g.Menu == Game.Page.Controls)
-        {
-            // la barra: un surco con marcas y una vela que se corre
-            int x = Game.SliderX + (Options.Sens - 1) * Game.SliderW / (Options.MaxSens - 1);
-            for (int i = 0; i < Options.MaxSens; i++)
-                Box(Game.SliderX + i * Game.SliderW / (Options.MaxSens - 1), 83, 1, i == Options.DefSens - 1 ? 5 : 2, 241);
-            Box(Game.SliderX - 2, 77, Game.SliderW + 5, 5, 241);
-            Box(Game.SliderX - 1, 78, Game.SliderW + 3, 3, 240);
-            Box(Game.SliderX - 1, 78, x - Game.SliderX + 1, 3, 90);
-            Pic(x - 4, 67, T.MENUCANDLEL, shade: sel == 0 ? ((t / 9) % 7 == 0 ? 3 : 0) : 9);
-            Text(232, 76, Options.Sens.ToString(), sel == 0, false);
-            var k = Options.Classic ? keysOld : keysNow;
-            for (int i = 0; i < k.Length; i++)
-                Text(160, 108 + i * 10, k[i], false, true);
-        }
-    }
-
-    // ------------------------------------------------------------------ el final (ending de FORT.C): la barca se aleja hacia la luna
+    // ------------------------------------------------------------------ el final: los créditos sobre la escena (EndingScene)
     static readonly (int y, bool big, string text)[] credits =
     {
         (0, true, "THE FORTRESS"),
@@ -608,91 +397,44 @@ public sealed class Hud
 
     void Ending()
     {
-        const float Horizon = 112,
-            MoonX = 232,
-            BoatX = 150;
         float s = g.EndingTime,
             end = Game.EndingLength;
-        long t = (long)(s * 280);
-        int shade =
-            s < 3 ? 31 - (int)(s * 31 / 3)
-            : s > end - 6 ? Mathf.Min((int)((s - end + 6) * 32 / 6), 31)
-            : 0; // entra y sale en negro
-        Pic(0, 0, T.END_SKY, shade: shade);
-        foreach (var (pic, y, x) in new[] { (T.END_CLOUDB, 34, t * 470 / 65536f), (T.END_CLOUDA, 2, t * 1000 / 65536f + 170) })
-            for (int k = 0; k < 2; k++)
-                Pic(k * 512 - x % 512, y, pic, shade: shade, blend: true);
-        Pic(0, Horizon, T.END_SEA + (int)(t / 28 % 24), shade: shade);
-        Pic(0, 40, T.END_LAND, shade: shade);
-        Pic(0, 148, T.END_PIER, shade: shade);
-
-        // d es la distancia (1 = junto al muelle): todo mengua hacia el punto de fuga, bajo la luna
-        float f = s > 12 ? Mathf.Min(s - 12, 145) / 145 : 0,
-            d = 1 + 9 * (f / 4 + f * f * 3 / 4);
-        int row = (int)(t / 90 & 7),
-            boat,
-            half;
-        if (s < 10.5f)
-        {
-            boat = T.END_BOAT;
-            half = 1;
-        }
-        else if (d < 2)
-        {
-            boat = T.END_ROWL0 + row;
-            half = 1;
-        }
-        else if (d < 4)
-        {
-            boat = T.END_ROWM0 + row;
-            half = 2;
-        }
-        else
-        {
-            boat = T.END_ROWS0 + row;
-            half = 4;
-        }
-        float z = half / d,
-            bx = MoonX + (BoatX - MoonX) / d,
-            by = Horizon + 56 / d + Mathf.Sin((t * 3 & 2047) * Mathf.PI / 1024) / d;
-        Pic(bx - 56f / half * z, by - 44f / half * z, boat, z, shade: shade);
-
-        if (s < 10.5f) // el protagonista anda por el muelle y salta a la barca
-        {
-            float x = -20 + s * 14.2f,
-                y = 158;
-            int pic = T.END_WALK0 + (int)(t / 32 % 6);
-            if (s >= 10)
-            {
-                float i = (s - 10) * 512;
-                x = 122 + i * 28 / 256;
-                y = 158 + i * 8 / 256 - i * (256 - i) / 2048;
-                pic = T.END_WALK0 + 1;
-            }
-            Pic(x - 15, y - 42, pic, shade: shade);
-        }
+        var all = new Rect(0, 0, Screen.width, Screen.height);
+        GUI.DrawTexture(all, Hd.Develop(), ScaleMode.StretchToFill, false);
+        float show = Mathf.SmoothStep(0, 1, s / 3) * Mathf.SmoothStep(0, 1, (end - s) / 6); // entra y sale en negro
+        if (show < 1)
+            Fill(all, new Color(0, 0, 0, 1 - show));
         if (s < 12)
             return;
         for (int i = 0; i < credits.Length; i++) // los créditos suben; el último se queda arriba
         {
-            float y = 200 + credits[i].y - Mathf.Floor((s - 12) * 22);
+            var (at, big, text) = credits[i];
+            float y = 200 + at - (s - 13) * 7.5f;
             if (i == credits.Length - 1)
-                y = Mathf.Max(y, 18);
-            if (y <= -20 || y >= 200)
+                y = Mathf.Max(y, 40);
+            ink = show * Mathf.Clamp01((y - 4) / 22) * Mathf.Clamp01((192 - y) / 22); // se deshacen por arriba y por abajo
+            if (ink <= 0)
                 continue;
-            int w = credits[i].big ? 12 : 6;
-            float x = 160 - credits[i].text.Length * w / 2;
-            foreach (char ch in credits[i].text)
+            Line(0.8f, 0.9f, 31); // la sombra, para que se lean sobre la luna y las olas
+            Line(0, 0, 0);
+            void Line(float dx, float dy, int shade)
             {
-                int c = Chars.IndexOf(ch);
-                if (c > 0)
+                if (big)
                 {
-                    Pic(x + 1, y + 1, T.FONTW + c, w / 6, shade: 31);
-                    Pic(x, y, (credits[i].big ? T.FONTW : T.FONT) + c, w / 6, shade: shade);
+                    BigText(y + dy, text, true, shade, 200, 160 + dx);
+                    return;
                 }
-                x += w;
+                float x = 160 - text.Length * 3 + dx;
+                foreach (char ch in text)
+                {
+                    int c = Chars.IndexOf(ch);
+                    if (c > 0)
+                        Pic(x, y + dy, T.FONTW + c, shade: shade);
+                    x += 6;
+                }
             }
         }
+        ink = 1;
     }
 
     static readonly int[] wvx =  { 0, T.WVX1, T.WVX2, T.WVX3, T.WVX4, T.WVX5, T.WVX6, T.WVX7, T.WVX8, T.WVX9 },
@@ -800,7 +542,7 @@ public sealed class Hud
                 Mark(x, y, Halo, 6 * pulse, new Color(1, 0.75f, 0.2f, 0.75f));
                 Mark(x, y, Hd.Tex(T.PIECE), 3.6f, Color.white);
             }
-        if (g.Pieces >= Game.NumPieces)
+        if (g.Pieces >= g.NumPieces)
         {
             Mark(m.ExitX + 0.5f, m.ExitY + 0.5f, Halo, 9 * pulse, new Color(1, 0.4f, 0.1f, 1));
             Mark(m.ExitX + 0.5f, m.ExitY + 0.5f, Halo, 3, Color.white);
@@ -839,7 +581,7 @@ public sealed class Hud
         Pic(0, 168, T.STATUSBAR);
         Text(30, 180, g.Health.ToString(), true, false);
         Text(52, 180, "X" + g.Lives, false, false);
-        for (int i = 0; i < Game.NumPieces; i++)
+        for (int i = 0; i < g.NumPieces; i++)
             Pic(82 + i * 12.6f, 177, i < g.Pieces ? T.PIECE : T.PIECE_OFF, 0.5f);
         Text(198, 180, g.AmmoText, true, false);
         Text(226, 172, g.WeaponSlot.ToString(), false, false);

@@ -98,6 +98,7 @@ public static class Compose
         int lift = 0;
         char key = '\u1000';
         var names = new Dictionary<(int, char), char>();
+        int begin = Math.Max(Array.FindIndex(zones, z => z.Begin), 0);
         int FloorAt(Zone z, Port p) => z.M.Rooms[z.M.Cells[p.X, p.Y]].Floor;
         for (int i = 0; i < n; i++)
         {
@@ -107,7 +108,7 @@ public static class Compose
             if (i > 0)
                 lift += FloorAt(zones[i - 1], zones[i - 1].Out) - FloorAt(z, z.In); // a la altura por la que se sale de la anterior
             var (ox, oy) = at[i];
-            if (i == 0)
+            if (i == begin)
                 big.Start =
                     z.M.Start.x == z.In.X && z.M.Start.y == z.In.Y && !z.Ready
                         ? (

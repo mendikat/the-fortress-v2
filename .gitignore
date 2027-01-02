@@ -9,6 +9,7 @@
 *.csproj
 !/tools/hd-art/hd-art.csproj
 !/tools/maps/maps.csproj
+!/tools/title-font/title-font.csproj
 *.sln
 *.slnx
 *.user

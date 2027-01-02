@@ -11,6 +11,7 @@ using UnityEngine;
 /// Con -solo caidas, paso a paso, cómo cae un enemigo según dónde le den.
 /// Con -solo zombis, cómo salen del suelo, andan, pinchan y mueren.
 /// Con -solo jefe, al jefe de cerca: andando, apuntando, disparando, herido y muerto.
+/// Con -solo final, la escena final a saltos y su ritmo.
 /// Con -solo ataud, la escena del principio, paso a paso.
 /// Con -solo efectos fotografía paso a paso una explosión y el tesla. Con -solo tormenta, los relámpagos y la niebla de los
 /// niveles al raso. Con -solo ritmo mide los milisegundos por fotograma de cada nivel.</summary>
@@ -40,6 +41,10 @@ public sealed class AutoTest : MonoBehaviour
 
     IEnumerator Shot(string name)
     {
+        if (g.Menu != Game.Page.None)
+            yield return new WaitForSecondsRealtime(0.8f); // que acabe de entrar
+        else if (g.State == Game.Mode.Complete || g.State == Game.Mode.Over)
+            yield return new WaitForSecondsRealtime(2.6f); // y de contar los puntos
         yield return null;
         yield return new WaitForEndOfFrame();
         ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"{++shots:00}-{name}.png"));
@@ -495,6 +500,12 @@ public sealed class AutoTest : MonoBehaviour
             yield return Powers();
         if (only == "" || only.StartsWith("secretos")) // secretos3: solo los del nivel 3
             yield return Covers(only.Length == 9 ? only[8] - '1' : -1);
+        if (only == "final")
+            yield return Ending();
+        if (only == "presentacion")
+            yield return Opening();
+        if (only == "opciones")
+            yield return Pages();
         if (only == "capturas")
             yield return Gallery();
         if (only == "ritmo")
@@ -538,8 +549,10 @@ public sealed class AutoTest : MonoBehaviour
             Right = Game.Nav.Right,
             Ok = Game.Nav.Ok,
             Esc = Game.Nav.Back;
+        g.Stage.Storms = false; // los truenos no dejarían medir el silencio
         yield return Listen(2);
         Check("suena la música en el título", loud > 0.01f, $"{loud:0.000}");
+        g.Stage.Skip();
         yield return Shot("title");
         g.Open(Game.Page.Main);
         yield return Shot("menu-main");
@@ -559,9 +572,10 @@ public sealed class AutoTest : MonoBehaviour
             Go(Right);
         yield return Listen(1);
         Check("música otra vez al máximo", Options.Music == 10 && loud > 0.01f, $"{loud:0.000}");
-        g.Pointer(100 + 4 * 12 + 4, 80, true, true, true);
+        var bar = g.Bar(0);
+        g.Pointer(bar.x + bar.width * 0.48f, bar.center.y, true, true, true);
         g.Pointer(0, 0, true, false, false);
-        Check("velas con el ratón", Options.Effects == 5, $"efectos {Options.Effects}");
+        Check("volumen con el ratón", Options.Effects == 5, $"efectos {Options.Effects}");
         yield return Shot("menu-volume-mouse");
         Options.Effects = 10;
         Go(Esc);
@@ -572,13 +586,14 @@ public sealed class AutoTest : MonoBehaviour
         yield return Shot("menu-controls");
         Go(Right, Right, Right);
         Check("sensibilidad con las flechas", Options.Sens == 13 && Mathf.Abs(Options.MouseScale - 1.3f) < 0.001f, $"{Options.Sens}");
-        g.Pointer(160, 80, true, true, true);
+        bar = g.Bar(0);
+        g.Pointer(bar.center.x, bar.center.y, true, true, true);
         int mid = Options.Sens;
-        g.Pointer(300, 150, true, false, true);
+        g.Pointer(bar.xMax + 40, bar.y + 200, true, false, true);
         int hi = Options.Sens;
-        g.Pointer(20, 10, true, false, true);
+        g.Pointer(bar.x - 90, bar.y - 90, true, false, true);
         int lo = Options.Sens;
-        g.Pointer(220, 80, true, false, false);
+        g.Pointer(bar.x + bar.width * 0.8f, bar.center.y, true, false, false);
         Check(
             "arrastrar la barra de sensibilidad",
             mid > 8 && mid < 13 && hi == 20 && lo == 1 && Options.Sens == 1,
@@ -707,7 +722,7 @@ public sealed class AutoTest : MonoBehaviour
                 && g.Have[Game.Tesla]
                 && w.Sprites.Count == n
                 && w.Sprites.FindAll(s => s.Stat == Stat.Enemy).Count == foes
-                && w.Sprites.FindAll(s => s.Stat == Stat.Chest).Count == Game.NumPieces - 1,
+                && w.Sprites.FindAll(s => s.Stat == Stat.Chest).Count == g.NumPieces - 1,
             $"nivel {g.Level + 1}, puntos {g.Score}, {w.Sprites.Count} objetos de {n}, {foes} enemigos"
         );
         yield return Ticks(20);
@@ -736,7 +751,6 @@ public sealed class AutoTest : MonoBehaviour
         Go(Down, Down, Down, Ok, Down, Down, Down, Down, Ok);
         Check("cargar una partida sin huella", g.State == Game.Mode.Play && g.Level == 1 && g.Score == 777 && g.W.Sprites.Count == n);
 
-        Check("F10 no hace nada fuera del modo desarrollador", !g.EndingKey(c => true));
         g.PauseGame();
         Go(Down, Ok);
         Check("mapa grande", g.Menu == Game.Page.Map && g.MenuItems.Length == 2 && g.SeenMap == g.Map);
@@ -770,7 +784,6 @@ public sealed class AutoTest : MonoBehaviour
         Go(Down);
         Go(Down, Down, Down, Down, Down, Ok);
         Check("modo desarrollador", g.DevMode);
-        Check("F10 lleva al final en modo desarrollador", g.EndingKey(c => c == KeyCode.F10) && !g.EndingKey(c => c == KeyCode.F));
         yield return Shot("menu-developer");
         // a unos cuantos sitios de cada nivel: se aparece de pie, cerca de la marca, y se puede andar
         Go(Esc);
@@ -786,6 +799,8 @@ public sealed class AutoTest : MonoBehaviour
                 g.PauseGame();
                 Go(Down, Ok);
                 if (j == 0)
+                    Go(Right);
+                if (g.SeenEnding) // del último nivel al primero se pasa por el final
                     Go(Right);
                 var b = g.MapBox;
                 if (j > 0) // la primera vez, a la entrada del nivel
@@ -829,10 +844,11 @@ public sealed class AutoTest : MonoBehaviour
         }
         g.PauseGame();
         Go(Down, Ok);
-        g.Pointer(Game.MapMid - 30, g.RowY(0) + 3, true, true, true);
+        var arrows = g.Row(0);
+        g.Pointer(arrows.x + arrows.width * 0.2f, arrows.center.y, true, true, true);
         int prev = g.SeenLevel;
-        g.Pointer(Game.MapMid + 30, g.RowY(0) + 3, true, true, true);
-        g.Pointer(Game.MapMid + 30, g.RowY(0) + 3, true, true, true);
+        g.Pointer(arrows.x + arrows.width * 0.8f, arrows.center.y, true, true, true);
+        g.Pointer(arrows.x + arrows.width * 0.8f, arrows.center.y, true, true, true);
         Check("elegir el nivel con el ratón", prev == (g.Level + 7) % 8 && g.SeenLevel == (g.Level + 1) % 8);
         Go(Esc);
         g.Score = 777;
@@ -854,19 +870,50 @@ public sealed class AutoTest : MonoBehaviour
         Go(Ok);
         yield return Shot("menu-saved");
 
-        // el final, a saltos
-        g.StartEnding();
+        // el final, elegido en el mapa del modo desarrollador
+        g.DevMode = true;
+        g.NewGame();
+        g.PauseGame();
+        Go(Down, Ok, Left);
+        Check("el final, entre los sitios a los que ir", g.SeenEnding && g.MenuItems.Length == 3);
+        yield return new WaitForSeconds(4);
+        yield return Shot("menu-map-ending");
+        Go(Down, Ok);
+        g.DevMode = false;
+        Check("teletransporte al final", g.State == Game.Mode.Ending && g.Menu == Game.Page.None);
         yield return Listen(2);
         Check("suena la canción del final", loud > 0.002f, $"{loud:0.000}");
-        foreach (float s in new[] { 6f, 16f, 29f, 35f, 60f, 150f })
-        {
-            g.EndingStart = Time.time - s;
-            yield return Shot("final-" + (int)s);
-        }
+        yield return EndingShots(6, 16, 35, 60, 150);
         g.EndingStart = Time.time - Game.EndingLength;
         yield return null;
         yield return null;
         Check("del final al título", g.State == Game.Mode.Title && g.Menu == Game.Page.Main);
+    }
+
+    IEnumerator EndingShots(params float[] at)
+    {
+        foreach (float s in at)
+        {
+            g.EndingStart = Time.time - s;
+            yield return Shot($"ending-{s * 10:0000}");
+        }
+    }
+
+    /// <summary>La escena final, de cabo a rabo, y lo que tarda cada fotograma.</summary>
+    IEnumerator Ending()
+    {
+        g.StartEnding();
+        yield return EndingShots(1, 3.5f, 6, 8, 9.7f, 10.3f, 10.7f, 11.1f, 11.8f, 12.5f, 13.5f, 14.7f, 15.7f, 16.3f, 17, 18, 24, 35, 50, 70, 100, 130, 150, 171);
+        QualitySettings.vSyncCount = 0;
+        foreach (float s in new[] { 5f, 30, 120 })
+        {
+            g.EndingStart = Time.time - s;
+            yield return null;
+            float from = Time.realtimeSinceStartup;
+            int n = Time.frameCount;
+            yield return new WaitForSeconds(2);
+            Log($"RITMO final, segundo {s}: {(Time.realtimeSinceStartup - from) * 1000 / (Time.frameCount - n):0.0} ms");
+        }
     }
 
     IEnumerator Picture(string name)
@@ -886,13 +933,157 @@ public sealed class AutoTest : MonoBehaviour
         g.Health = 100;
     }
 
+    /// <summary>La presentación, fotografiada en varios momentos de cada plano, y a qué ritmo va.</summary>
+    IEnumerator Opening()
+    {
+        var s = g.Stage;
+        s.Storms = s.Adaptive = false;
+        yield return new WaitForSeconds(0.5f);
+        foreach (float at in new[] { 1.5f, 3.5f, 5.5f, 7.5f, 9.5f, 12, 14.5f, 17, 20.5f, 27, 45 })
+        {
+            s.Now = at;
+            yield return Picture($"opening-{at * 10:000}");
+        }
+        s.Strike(-0.25f);
+        s.Now += 0.05f;
+        yield return Picture("opening-storm");
+        int sync = QualitySettings.vSyncCount;
+        QualitySettings.vSyncCount = 0;
+        s.Adaptive = true; // primero, tiempo para que se ajuste al equipo
+        yield return new WaitForSeconds(4);
+        foreach (float at in new[] { 3f, 9, 30 })
+        {
+            s.Now = at;
+            yield return null;
+            yield return null;
+            float t = 0;
+            int n = 0;
+            for (; t < 1.5f; t += Time.unscaledDeltaTime, n++)
+                yield return null;
+            Check($"la presentación va fluida a los {at} s", t / n < 1 / 30f, $"{t / n * 1000:0.0} ms por fotograma, definición {s.Scale:0.00}, {s.Vertices} vértices");
+        }
+        QualitySettings.vSyncCount = sync;
+        g.Open(Game.Page.Main);
+        yield return new WaitForSeconds(0.6f);
+        yield return Picture("opening-menu");
+    }
+
+    /// <summary>Todas las pantallas de los menús, con sus datos: que cada opción quepa y responda al ratón, y lo que tarda el dibujo.</summary>
+    IEnumerator Pages()
+    {
+        g.Stage.Storms = false;
+        g.Stage.Skip();
+        // los resultados: un nivel, el último y el fin de la partida, con récord y sin él
+        foreach (int n in new[] { 1, 7 })
+        {
+            g.NewGame(n);
+            var w = g.W;
+            g.LevelClock = 754 * Game.Tps;
+            g.Kills = n == 7 ? g.NumEnemies : 31;
+            g.Secrets = n == 7 ? g.NumSecrets : 1;
+            g.Score = 8450;
+            int exit = Array.FindIndex(w.Sectors, s => s.Lotag == 3),
+                at = -1;
+            for (int i = 0; i < w.W * w.H && at < 0; i++)
+                if (w.CellSect(i % w.W, i / w.W) == exit)
+                    at = i;
+            Go((at % w.W + .5f) * 256, (at / w.W + .5f) * 256, 0);
+            yield return Ticks(6);
+            Check($"resultados del nivel {n + 1}", g.State == Game.Mode.Complete);
+            yield return Shot("complete-level" + (n + 1));
+        }
+        foreach (int score in new[] { 5200, 900 })
+        {
+            g.NewGame(3);
+            g.Score = score;
+            g.Lives = 1;
+            g.Health = 0;
+            yield return new WaitForSeconds(2.6f);
+            Check("fin de la partida con " + score, g.State == Game.Mode.Over && g.NewRecord == (score == 5200), g.State.ToString());
+            yield return Shot("over-" + score);
+        }
+        g.Stage.Skip();
+        g.State = Game.Mode.Title;
+        for (int i = 1; i <= 8; i++)
+            Options.AddRecord(i * i * 730, i - 1);
+        IEnumerator Visit(Game.Page page, string name)
+        {
+            if (g.Menu != page)
+                g.Open(page);
+            var all = new Rect(0, 0, Screen.width, Screen.height);
+            var bad = new List<int>();
+            int n = g.MenuItems.Length;
+            for (int i = 0; i < n; i++)
+            {
+                var r = g.Row(i);
+                bool fits = all.Contains(r.min) && all.Contains(r.max);
+                for (int j = 0; j < i; j++)
+                    fits &= r.y > g.Row(j).yMax - 0.1f; // de arriba abajo, sin pisarse
+                g.Pointer(r.x + r.width * 0.3f, r.y + r.height * 0.3f, true, false, false);
+                if (!fits || g.Sel != i)
+                    bad.Add(i);
+            }
+            g.Sel = Mathf.Min(1, n - 1);
+            Check("las opciones caben y responden al ratón: " + name, bad.Count == 0, string.Join(" ", bad));
+            yield return Shot(name);
+            if (page != Game.Page.Main && page != Game.Page.Pause)
+                g.Navigate(Game.Nav.Back);
+        }
+        yield return Visit(Game.Page.Main, "main");
+        yield return Visit(Game.Page.Records, "records");
+        g.NewGame(1);
+        yield return Ticks(20);
+        for (int i = 0; i < 3; i++)
+        {
+            g.NewGame(i * 2 + 1);
+            g.LevelClock = (i * 754 + 95) * Game.Tps;
+            yield return Ticks(20);
+            g.PauseGame();
+            g.SaveGame(i);
+        }
+        g.Armor = 65;
+        g.Health = 82;
+        g.Score = 12480;
+        yield return Visit(Game.Page.Pause, "pause");
+        yield return Visit(Game.Page.Volume, "volume");
+        Options.Classic = true;
+        yield return Visit(Game.Page.Controls, "controls-classic");
+        Options.Classic = false;
+        yield return Visit(Game.Page.Controls, "controls");
+        yield return Visit(Game.Page.Load, "load");
+        yield return Visit(Game.Page.Map, "map");
+        g.PauseGame();
+        g.DevMode = true;
+        yield return Visit(Game.Page.Map, "map-developer");
+        g.DevMode = false;
+        // un clic en la lista de la izquierda salta de una opción a otra
+        g.PauseGame();
+        g.Navigate(Game.Nav.Down);
+        g.Sel = 4;
+        g.Navigate(Game.Nav.Ok);
+        var c = g.NavRow(3).center;
+        g.Pointer(c.x, c.y, true, true, true);
+        Check("de una opción abierta a otra con un clic", g.Menu == Game.Page.Load && g.NavPage == Game.Page.Pause && g.NavSel == 3, g.Menu.ToString());
+        Check("las partidas guardadas llevan su foto", g.Slots[0].Picture != null && g.Slots[0].Picture.width == 384 && g.Slots[3] == null);
+        int sync = QualitySettings.vSyncCount;
+        QualitySettings.vSyncCount = 0;
+        float t = 0;
+        int frames = 0;
+        for (; t < 1.5f; t += Time.unscaledDeltaTime, frames++)
+            yield return null;
+        QualitySettings.vSyncCount = sync;
+        Check("el menú va fluido", t / frames < 1 / 30f, $"{t / frames * 1000:0.0} ms por fotograma");
+    }
+
     IEnumerator Gallery()
     {
         yield return new WaitForSeconds(1);
-        while (Game.Clock / 140 % 2 == 0)
-            yield return null;
+        g.Stage.Storms = false;
+        g.Stage.Skip();
+        g.Stage.Now = TitleStage.LogoAt + 12.2f;
         yield return Picture("title");
         g.Open(Game.Page.Main);
+        yield return new WaitForSeconds(1);
         yield return Picture("menu");
         int[] arms = { Game.Knife, Game.Pistol, Game.Shot, Game.Shot2, Game.MG, Game.Bazooka, Game.Tnt, Game.Tesla };
         for (int n = 0; n < 8; n++)
@@ -905,6 +1096,12 @@ public sealed class AutoTest : MonoBehaviour
             yield return Ticks(20);
             Arm(arms[n]);
             yield return Picture("level" + (n + 1));
+            if (n == 1)
+            {
+                g.PauseGame();
+                yield return new WaitForSeconds(1);
+                yield return Picture("pause");
+            }
         }
         foreach (
             var (n, zone, name) in new[]
@@ -1026,7 +1223,7 @@ public sealed class AutoTest : MonoBehaviour
                 Go((i % w.W + .5f) * 256, (i / w.W + .5f) * 256, 0);
                 break;
             }
-        yield return Ticks(4);
+        yield return new WaitForSeconds(2.8f);
         yield return Picture("level-complete");
     }
 
@@ -1421,7 +1618,7 @@ public sealed class AutoTest : MonoBehaviour
             g.PressUse();
             yield return Ticks(2);
         }
-        Check("medallas", g.Pieces == Game.NumPieces, $"{g.Pieces} de {Game.NumPieces}");
+        Check("medallas", g.Pieces == g.NumPieces, $"{g.Pieces} de {g.NumPieces}");
         Check("hay portón y salida", gate >= 0 && exit >= 0);
         void ToExit()
         {
@@ -2335,5 +2532,54 @@ public sealed class AutoTest : MonoBehaviour
             yield return Shot("level-" + (n + 1));
             Reach(n);
         }
+        yield return LastStart();
+    }
+
+    /// <summary>El último nivel empieza junto al jefe, a cubierto, con la capa y el doblador a mano, y sin medallas.</summary>
+    IEnumerator LastStart()
+    {
+        g.NewGame(7);
+        var w = g.W;
+        float Away(Spr s) => Dist(s.X - g.X, s.Y - g.Y) / World.Cell;
+        Spr Gift(int tag) => w.Sprites.Find(s => s.Stat == Stat.Pickup && s.Lotag == tag && Away(s) < 6);
+        Check("nivel 8: sin medallas", g.NumPieces == 0 && !w.Sprites.Exists(s => s.Stat == Stat.Chest));
+        Check("nivel 8: cerca del jefe", Away(g.Boss) < 40, $"a {Away(g.Boss):0} celdas");
+        var cloak = Gift(Game.PickCloak);
+        var doubler = Gift(5);
+        Check("nivel 8: capa y doblador a mano", cloak != null && doubler != null);
+        bool seen = false;
+        for (int i = 0; i < 20 * Game.Tps; i++)
+        {
+            yield return Ticks(1);
+            seen |= w.Sprites.Exists(s =>
+                s.Stat == Stat.Enemy && !s.Dead && s.Type != Game.Zombie && (s.State == Game.EAim || s.State == Game.EFire)
+            );
+        }
+        Check("nivel 8: 20 s sin que nadie te vea", !seen && !g.BossAwake && g.Health == 100, $"{g.Health} de vida");
+        if (cloak == null || doubler == null)
+            yield break;
+        Go(cloak.X, cloak.Y, g.Ang);
+        yield return Ticks(3);
+        Go(doubler.X, doubler.Y, g.Ang);
+        yield return Ticks(3);
+        Check("nivel 8: se cogen los dos", g.CloakTime > 0 && g.DoubleTime > 0);
+        // el portón, sellado hasta que cae el jefe
+        int gate = Array.FindIndex(w.Walls, s => s.Pic == T.PORTON);
+        var boss = g.Boss;
+        boss.Hp = 1;
+        boss.Timer = boss.Cool = 100000;
+        Near(boss, 1000, out float bx, out float by);
+        Go(bx, by, Face(boss.X - bx, boss.Y - by));
+        Arm(Game.Pistol);
+        g.K.Fire = true;
+        for (int i = 0; i < 80 && !g.BossDead; i++)
+        {
+            g.Ang = Face(boss.X - g.X, boss.Y - g.Y);
+            g.Pitch = -Mathf.Atan2(boss.Z - 47 * 46 * 4 - g.Z, 16 * 1000) * Mathf.Rad2Deg;
+            yield return Ticks(1);
+        }
+        g.K = default;
+        yield return Ticks(5);
+        Check("nivel 8: la muerte del jefe abre el portón", gate >= 0 && g.BossDead && w.Walls[gate].Pic == T.PORTON_OPEN);
     }
 }

@@ -318,12 +318,33 @@ public static class Hd
         }
     }
 
+    /// <summary>Lo último que se ha visto de la partida, en pequeño y en JPG, para enseñarlo junto a la partida guardada.</summary>
+    public static byte[] Snap()
+    {
+        if (shown == null)
+            return null;
+        const int W = 384,
+            H = 216;
+        float k = Mathf.Min(1, shown.height * 16 / 9f / shown.width); // la escena es más apaisada: se recortan los lados
+        var old = RenderTexture.active;
+        var r = RenderTexture.GetTemporary(W, H, 0, RenderTextureFormat.ARGB32);
+        Graphics.Blit(shown, r, new Vector2(k, 1), new Vector2((1 - k) / 2, 0));
+        RenderTexture.active = r;
+        var t = new Texture2D(W, H, TextureFormat.RGB24, false);
+        t.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+        RenderTexture.active = old;
+        RenderTexture.ReleaseTemporary(r);
+        var jpg = t.EncodeToJPG(85);
+        Object.Destroy(t);
+        return jpg;
+    }
+
     static readonly List<RenderTexture> chain = new List<RenderTexture>();
 
-    public static Texture Develop()
+    public static Texture Develop() => scene == null ? Texture2D.blackTexture : Develop(scene, shown);
+
+    public static Texture Develop(RenderTexture scene, RenderTexture shown)
     {
-        if (scene == null)
-            return Texture2D.blackTexture;
         if (post == null)
             post = New("FortPostHD");
         var old = RenderTexture.active;

@@ -83,8 +83,8 @@ public sealed partial class Game : MonoBehaviour
         "LA CÁMARA ACORAZADA",
     };
 
-    /// <summary>Las medallas que abren el portón, una en cada cofre.</summary>
-    public const int NumPieces = 6;
+    /// <summary>Las medallas que abren el portón, una en cada cofre del nivel. En el último no hay: lo abre la muerte del jefe.</summary>
+    public int NumPieces { get; private set; }
 
     /// <summary>Por debajo de este tiempo, en segundos, hay puntos extra.</summary>
     public const int ParTime = 1200;
@@ -99,6 +99,10 @@ public sealed partial class Game : MonoBehaviour
     Sfx sfx;
     Hud hud;
     Camera cam;
+
+    /// <summary>El castillo de la presentación, que también queda detrás del menú y de los resultados.</summary>
+    public TitleStage Stage { get; private set; }
+
     readonly System.Random rng = new System.Random();
     float acc;
     string broken; // por qué no se puede jugar en este equipo; null si se puede
@@ -154,6 +158,7 @@ public sealed partial class Game : MonoBehaviour
         sfx = gameObject.AddComponent<Sfx>();
         sfx.Init();
         hud = new Hud(this);
+        Stage = new TitleStage { Thunder = (vol, pan) => sfx.Thunder(vol, false, pan) };
         if (test)
             gameObject.AddComponent<AutoTest>();
         sfx.Title();
@@ -215,6 +220,7 @@ public sealed partial class Game : MonoBehaviour
         StopWake();
         casket = null;
         W = new World(files[n]);
+        NumPieces = W.Sprites.FindAll(s => s.Stat == Stat.Chest).Count;
         view?.Dispose();
         view = new LevelView(W);
         Map?.Dispose();
@@ -273,11 +279,6 @@ public sealed partial class Game : MonoBehaviour
                 Application.Quit();
             return;
         }
-        if (!Scripted && EndingKey(Down) && (State == Mode.Title || State == Mode.Play || State == Mode.Pause))
-        {
-            StartEnding();
-            return;
-        }
         switch (State)
         {
             case Mode.Title:
@@ -288,14 +289,14 @@ public sealed partial class Game : MonoBehaviour
                 }
                 if (Scripted)
                     break;
-                if (Enter() || Input.GetMouseButtonDown(0) || (!greeted && Time.timeSinceLevelLoad > 3))
+                if (Enter() || Input.GetMouseButtonDown(0))
                 {
-                    greeted = true;
+                    Stage.Skip();
                     Open(Page.Main);
                 }
                 else if (Down(KeyCode.C))
                 {
-                    greeted = true;
+                    Stage.Skip();
                     Open(Page.Load);
                 }
                 else if (Down(KeyCode.Escape))
@@ -342,9 +343,6 @@ public sealed partial class Game : MonoBehaviour
         }
     }
 
-    /// <summary>F10, solo en modo desarrollador: directo a la escena final.</summary>
-    public bool EndingKey(Func<KeyCode, bool> pressed) => DevMode && pressed(KeyCode.F10);
-
     static bool Enter() => Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
 
     void ToTitle()
@@ -356,14 +354,13 @@ public sealed partial class Game : MonoBehaviour
         State = Mode.Title;
         Lock(false);
         sfx.Title();
-        greeted = true;
+        Stage.Skip();
         Open(Page.Main);
     }
 
     public bool NewRecord,
         Suspended; // Suspended: la partida abandonada sigue ahí y aún se puede guardar
-    bool greeted,
-        scored; // greeted: el menú ya ha salido solo una vez; scored: los puntos ya están en la tabla
+    bool scored; // los puntos ya están en la tabla
 
     void SaveRecord()
     {
@@ -378,6 +375,8 @@ public sealed partial class Game : MonoBehaviour
     public const float EndingLength = 179;
     public float EndingStart; // la prueba automática lo atrasa para saltar adelante
     public float EndingTime => Time.time - EndingStart;
+    EndingScene ending;
+    EndingScene EndingView => ending ??= new EndingScene();
 
     public void StartEnding()
     {
@@ -415,6 +414,16 @@ public sealed partial class Game : MonoBehaviour
         cam.enabled = true;
         cam.cullingMask = show ? ~0 : 0;
         Target(show);
+        if (State == Mode.Ending)
+        {
+            // por encima de 1440 líneas no se nota y cuesta mucho
+            float fit = Mathf.Min(1, 1440f / Screen.height);
+            EndingView.Draw(EndingTime, Hd.Scene(Mathf.RoundToInt(Screen.width * fit), Mathf.RoundToInt(Screen.height * fit)));
+            Shader.SetGlobalFloat("_FUnder", 0);
+            Shader.SetGlobalFloat("_FClock", EndingTime);
+        }
+        else if (!show)
+            Stage.Draw(Time.unscaledDeltaTime);
         if (!show)
             return;
         // la cámara va entre el movimiento anterior y el actual, para que no dé tirones

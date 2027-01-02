@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Los menús, dentro de la capucha del monje: el principal, el de pausa, los volúmenes, los controles y las partidas.</summary>
+/// <summary>Los menús: el principal, el de pausa, los volúmenes, los controles y las partidas.</summary>
 public sealed partial class Game
 {
     public enum Page
@@ -31,7 +31,7 @@ public sealed partial class Game
     public Page Menu;
     public int Sel;
     readonly Stack<(Page page, int sel)> back = new Stack<(Page, int)>();
-    public readonly string[] Slots = new string[NumSlots]; // null: vacía
+    public readonly Saved[] Slots = new Saved[NumSlots]; // null: vacía
     public bool DevMode;
 
     // un aviso al pie del menú
@@ -52,11 +52,10 @@ public sealed partial class Game
     Vector3 lastMouse;
     float still;
 
-    public const int SliderX = 100,
-        SliderW = 120; // la barra de la sensibilidad, en el lienzo de 320x200
+    public string[] MenuItems => Items(Menu);
 
-    public string[] MenuItems =>
-        Menu switch
+    public string[] Items(Page page) =>
+        page switch
         {
             Page.Main => new[]
             {
@@ -81,11 +80,11 @@ public sealed partial class Game
             },
             Page.Volume => new[] { "EFECTOS", "MÚSICA", "VOLVER" },
             Page.Controls => new[] { "SENSIBILIDAD", "TECLAS: " + (Options.Classic ? "CLÁSICAS" : "ESTÁNDAR"), "VOLVER" },
-            Page.Map => DevMode
-                ? new[] { "NIVEL " + (SeenLevel + 1), "TELETRANSPORTAR", TargetItem, "VOLVER" }
-                : new[] { TargetItem, "VOLVER" },
+            Page.Map => SeenEnding ? new[] { "FINAL", "TELETRANSPORTAR", "VOLVER" }
+            : DevMode ? new[] { "NIVEL " + (SeenLevel + 1), "TELETRANSPORTAR", TargetItem, "VOLVER" }
+            : new[] { TargetItem, "VOLVER" },
             Page.Records => new[] { "VOLVER" },
-            Page.Load or Page.Save => Slots,
+            Page.Load or Page.Save => Array.ConvertAll(Slots, s => s == null ? null : LevelNames[s.Level]),
             _ => Array.Empty<string>(),
         };
     string TargetItem => OnTarget ? "QUITAR DESTINO" : "FIJAR DESTINO";
@@ -103,31 +102,41 @@ public sealed partial class Game
             _ => "GUARDAR PARTIDA",
         };
 
-    /// <summary>El borde de arriba de cada opción.</summary>
-    public int RowY(int i) =>
-        Menu switch
+    /// <summary>Lo que hace la opción elegida, para el pie.</summary>
+    public string Hint =>
+        (Menu, Sel) switch
         {
-            Page.Main => 55 + i * 15,
-            Page.Records => 154,
-            Page.Pause => 51 + i * 13,
-            Page.Map => (DevMode ? 105 : 116) + i * 10,
-            Page.Volume => 56 + i * 40,
-            Page.Controls => i == 0 ? 54
-            : i == 1 ? 93
-            : 151,
-            _ => 62 + i * 16,
+            (Page.Main, 0) => "DESPIERTA EN LAS MAZMORRAS Y ESCAPA",
+            (Page.Main, 1) or (Page.Pause, 3) => "VUELVE A UNA PARTIDA GUARDADA",
+            (Page.Main, 2) => Suspended ? "GUARDA LA PARTIDA QUE HAS DEJADO" : "NO HAY NINGUNA PARTIDA EN CURSO",
+            (Page.Main, 3) or (Page.Pause, 4) => "EFECTOS Y MÚSICA",
+            (Page.Main, 4) or (Page.Pause, 5) => "EL RATÓN Y EL TECLADO, A TU GUSTO",
+            (Page.Main, 5) => "LAS MEJORES FUGAS",
+            (Page.Main, 6) => "CIERRA EL JUEGO",
+            (Page.Pause, 0) => "DE VUELTA A LA FORTALEZA",
+            (Page.Pause, 1) => "EL PLANO DEL NIVEL Y TU DESTINO",
+            (Page.Pause, 2) => Health > 0 ? "GUARDA LA PARTIDA TAL COMO ESTÁ" : "NO SE PUEDE GUARDAR ESTANDO MUERTO",
+            (Page.Pause, 6) => "TODAS LAS ARMAS E INVENCIBLE",
+            (Page.Pause, 7) => "DEJA LA PARTIDA Y VUELVE AL PRINCIPIO",
+            (Page.Load, _) => Slots[Sel] == null ? "ESTA RANURA ESTÁ VACÍA"
+            : Slots[Sel].Changed ? "ES DE OTRA VERSIÓN DEL MAPA: YA NO SIRVE"
+            : "SIGUE DONDE LO DEJASTE",
+            (Page.Save, _) => Slots[Sel] == null ? "GUARDA AQUÍ LA PARTIDA" : "SUSTITUYE LA PARTIDA DE ESTA RANURA",
+            (Page.Controls, 0) => "LO RÁPIDO QUE GIRA LA MIRADA",
+            (Page.Controls, 1) => "LAS DE AHORA O LAS DEL JUEGO DE MS-DOS",
+            (Page.Volume, 0) => "ARMAS, MONSTRUOS, VIENTO Y TRUENOS",
+            (Page.Volume, 1) => "EL ÓRGANO Y LA CANCIÓN DEL FINAL",
+            _ => "",
         };
 
-    int RowH(int i) =>
-        Menu switch
+    /// <summary>¿Se puede usar ahora? Las que no, se ven apagadas.</summary>
+    public bool Usable(Page page, int i) =>
+        page switch
         {
-            Page.Main => 15,
-            Page.Records => 14,
-            Page.Pause => 13,
-            Page.Map => 10,
-            Page.Volume => i < 2 ? 36 : 14,
-            Page.Controls => i == 0 ? 36 : 14,
-            _ => 16,
+            Page.Main => i != 2 || Suspended,
+            Page.Pause => i != 2 || Health > 0,
+            Page.Load => Slots[i] != null && !Slots[i].Changed,
+            _ => true,
         };
 
     public void Open(Page p)
@@ -140,8 +149,7 @@ public sealed partial class Game
         NoticeUntil = 0;
         still = Time.unscaledTime + 0.15f;
         if (p == Page.Load || p == Page.Save)
-            for (int i = 0; i < NumSlots; i++)
-                Slots[i] = SlotText(i);
+            ReadSlots();
         if (p == Page.Map)
             SeeLevel(Level);
     }
@@ -182,6 +190,7 @@ public sealed partial class Game
         State = Mode.Pause;
         sfx.Tesla(false);
         Lock(false);
+        picture = Hd.Snap();
         CloseMenu();
         Open(Page.Pause);
     }
@@ -229,7 +238,7 @@ public sealed partial class Game
         else if (Menu == Page.Controls && Sel == 1)
             Options.Classic = !Options.Classic;
         else if (Menu == Page.Map && DevMode && Sel == 0)
-            SeeLevel((SeenLevel + d + files.Length) % files.Length);
+            SeeLevel((SeenLevel + d + files.Length + 1) % (files.Length + 1));
     }
 
     void SetVolume(int which, int v)
@@ -326,7 +335,7 @@ public sealed partial class Game
                     Change(1);
                 else if (item == 1)
                     Teleport();
-                else if (item == 2)
+                else if (item == 2 && !SeenEnding)
                     SetTarget();
                 else
                     Back();
@@ -353,7 +362,7 @@ public sealed partial class Game
                     break;
                 }
                 // se avisa sin tocar la partida en curso
-                if (MapChanged(Sel))
+                if (Slots[Sel].Changed)
                 {
                     sfx.Play("LOCKED");
                     Warn("EL MAPA HA CAMBIADO: YA NO SIRVE");
@@ -395,6 +404,16 @@ public sealed partial class Game
     {
         if (Scripted)
             return;
+        var (page, sel) = (Menu, Sel);
+        ReadMenu();
+        if (Menu != page)
+            sfx.Tick(Menu != Page.None);
+        else if (Sel != sel)
+            sfx.Tick(false);
+    }
+
+    void ReadMenu()
+    {
         if (Menu == Page.Map)
             MarkKeys();
         if (Down(KeyCode.UpArrow))
@@ -415,67 +434,86 @@ public sealed partial class Game
                 for (int i = 0; i < NumSlots; i++)
                     if (Down(KeyCode.Alpha1 + i))
                         Sel = i;
-            float sw = Screen.width,
-                sh = Screen.height,
-                w = Mathf.Min(sw, sh * 4 / 3);
             var m = Input.mousePosition;
             if (Time.unscaledTime < still)
                 lastMouse = m;
-            Pointer(
-                (m.x - (sw - w) / 2) * 320 / w,
-                (sh - m.y) * 200 / sh,
-                m != lastMouse,
-                Input.GetMouseButtonDown(0),
-                Input.GetMouseButton(0)
-            );
+            Pointer(m.x, Screen.height - m.y, m != lastMouse, Input.GetMouseButtonDown(0), Input.GetMouseButton(0));
             lastMouse = m;
         }
     }
 
-    /// <summary>El puntero en el lienzo de 320x200: señala, pulsa y arrastra la barra de la sensibilidad y las velas.</summary>
+    /// <summary>El puntero, en puntos de la pantalla y desde arriba: señala, pulsa y arrastra las barras.</summary>
     public void Pointer(float x, float y, bool moved, bool click, bool held)
     {
         if (!held)
             dragging = false;
+        var at = new Vector2(x, y);
         if (!dragging)
         {
             if (!moved && !click)
                 return;
             if (Menu == Page.Map && click && MarkWith(x, y))
                 return;
-            float x0 = Menu == Page.Map ? MapMid - 59 : 60,
-                x1 = Menu == Page.Map ? MapMid + 59 : 260;
             int hit = -1;
             for (int i = 0; i < MenuItems.Length; i++)
-                if (x > x0 && x < x1 && y >= RowY(i) - 2 && y < RowY(i) - 2 + RowH(i))
+                if (Row(i).Contains(at))
                     hit = i;
             if (hit < 0)
+            {
+                if (click && Menu != Page.Map)
+                    Jump(at);
                 return;
+            }
             Sel = hit;
             if (!click)
                 return;
             if (Menu == Page.Map && DevMode && Sel == 0) // a cada lado, su flecha
             {
-                Change(x < (x0 + x1) / 2 ? -1 : 1);
+                Change(x < Row(0).center.x ? -1 : 1);
                 return;
             }
-            bool bar = (Menu == Page.Controls && Sel == 0) || (Menu == Page.Volume && Sel < 2);
-            if (!bar)
+            if (Menu == Page.Controls && Sel == 1)
+            {
+                if (KeySet(!Options.Classic).Contains(at))
+                    Change(1);
+                return;
+            }
+            if (!OnBar)
             {
                 Navigate(Nav.Ok);
                 return;
             }
-            if (y < RowY(Sel) + 11)
+            if (y < Bar(Sel).y)
                 return; // en el rótulo no hay nada que arrastrar
             dragging = true;
         }
+        var b = Bar(Sel);
+        float k = (x - b.x) / b.width;
         if (Menu == Page.Controls)
-            Options.Sens = Mathf.Clamp(1 + Mathf.RoundToInt((x - SliderX) * (Options.MaxSens - 1) / SliderW), 1, Options.MaxSens);
+            Options.Sens = Mathf.Clamp(1 + Mathf.RoundToInt(k * (Options.MaxSens - 1)), 1, Options.MaxSens);
         else
         {
-            int v = Mathf.Clamp(Mathf.CeilToInt((x - 98) / 12), 0, Options.MaxVol);
+            int v = Mathf.Clamp(Mathf.RoundToInt(k * Options.MaxVol), 0, Options.MaxVol);
             if (v != (Sel == 0 ? Options.Effects : Options.Music))
                 SetVolume(Sel, v);
         }
+    }
+
+    /// <summary>Con una opción abierta, un clic en la lista de la izquierda va directamente a otra.</summary>
+    void Jump(Vector2 at)
+    {
+        var page = NavPage;
+        if (Menu == page)
+            return;
+        for (int i = 0; i < Items(page).Length; i++)
+            if (NavRow(i).Contains(at))
+            {
+                Back();
+                if (Menu == Page.None)
+                    Open(page);
+                Sel = i;
+                Activate();
+                return;
+            }
     }
 }

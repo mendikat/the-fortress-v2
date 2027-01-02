@@ -429,7 +429,7 @@ public sealed class Weather
     }
 
     /// <summary>Ruido de nubes que se repite: seis octavas a partir de ocho celdas.</summary>
-    static Texture2D Clouds
+    public static Texture2D Clouds
     {
         get
         {

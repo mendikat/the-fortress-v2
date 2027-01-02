@@ -107,7 +107,7 @@ public static class Huge
                 3,
                 "WALL_SAND",
                 "FLOOR_FLAG",
-                new[] { 1, 1, 2, 2 },
+                new[] { 0, 0, 0, 0 }, // sin medallas: el portón lo abre la muerte del jefe
                 With(Zones.Maze(81), "hhhjjjlllooohhjj", "mmmkkaBBCCRT68"),
                 With(Zones.Board(82), "hhhjjjjllllooqqhhjj", "mmmmkkBBCCRRe"),
                 With(Zones.Diamond(83), "hhhjjjjlllooooqqhj", "mmmmkkBBCCRRTTxes"),
@@ -186,6 +186,11 @@ public static class Huge
                 Open(41, 58, 42, 59, 'A');
                 In = new(41, 59, 0, 1);
                 Out = new(41, 1, 0, -1);
+                // se empieza en la sala de paso, ante la gran puerta cerrada: sin guardias, y con la capa y el doblador a los lados
+                m.Objects.RemoveAll(o => o.Y is >= 38 and <= 43 && o.X is >= 20 and <= 63 && "ghjloq".Contains(o.Kind));
+                m.Start = (41, 42, 1536);
+                m.Put(40, 38, 'i');
+                m.Put(43, 38, 'x');
                 break;
         }
         // las salas pequeñas se ensanchan repitiendo filas y columnas que las cruzan
@@ -209,6 +214,7 @@ public static class Huge
             Graves = graves,
             Plan = Furnisher.Plans[file],
             Final = file == "LORD",
+            Begin = file == "LORD",
             In = In,
             Out = Out,
         };
