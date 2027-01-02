@@ -73,7 +73,7 @@ Está en desarrollo.
 
 Los instaladores de cada versión están en la página de [Releases](https://github.com/mendikat/the-fortress-v2/releases), en *Assets*. Descarga el que acaba en `-Setup.exe` y ábrelo; necesitas Windows de 64 bits y una tarjeta gráfica con DirectX 11. Si Windows avisa de que el editor es desconocido, es porque el instalador no está firmado.
 
-Si todavía no hay ninguna versión publicada, o quieres modificar el juego, puedes compilarlo tú. Necesitas:
+Si quieres modificar el juego, puedes compilarlo tú. Necesitas:
 
 - Windows de 64 bits.
 - [Git](https://git-scm.com/downloads).

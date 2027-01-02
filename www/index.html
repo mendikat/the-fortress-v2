@@ -4,137 +4,204 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Fortress: la fuga del castillo</title>
-<meta name="description" content="Juego de acción en primera persona con aspecto de los años 90 para Windows. Escapa de una fortaleza maldita a través de ocho niveles.">
-<meta name="theme-color" content="#15161c">
+<meta name="description" content="Juego de acción en primera persona para Windows. Despiertas en un ataúd, preso en una fortaleza maldita: ocho niveles, nueve armas y un Señor que te aguarda.">
+<meta name="theme-color" content="#0e1320">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es_ES">
 <meta property="og:title" content="The Fortress: la fuga del castillo">
-<meta property="og:description" content="Ocho niveles, nueve armas y una sola idea: salir de aquí.">
+<meta property="og:description" content="Ocho niveles, nueve armas y una fortaleza de la que nadie ha escapado.">
 <meta property="og:url" content="https://mendikat.github.io/the-fortress-v2/">
-<meta property="og:image" content="https://mendikat.github.io/the-fortress-v2/cover.png">
+<meta property="og:image" content="https://mendikat.github.io/the-fortress-v2/cover.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/Cinzel-Bold.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="barra">
-  <a class="marca" href="#inicio">The Fortress</a>
+<header class="bar">
+  <a class="brand" href="#top">The Fortress</a>
   <nav aria-label="Secciones">
-    <a href="#niveles">Niveles</a>
-    <a href="#lugares">Lugares</a>
-    <a href="#combate">Combate</a>
-    <a href="#jugar">Cómo se juega</a>
-    <a href="#descargar">Descargar</a>
+    <a href="#trailer">Vídeo</a>
+    <a href="#levels">Niveles</a>
+    <a href="#enemies">Enemigos</a>
+    <a href="#weapons">Armas</a>
+    <a href="#controls">Controles</a>
+    <a href="#download">Descargar</a>
   </nav>
 </header>
 
 <main>
-<section class="banda inicio" id="inicio">
-  <div class="ancho portada">
-    <div class="texto">
-      <h1>The Fortress</h1>
-      <p class="sub">La fuga del castillo</p>
-      <p>Despiertas dentro de un ataúd, preso en las mazmorras de una fortaleza. Ábrete paso por ocho niveles hasta el salón de su Señor.</p>
-      <p>Acción en primera persona con aspecto de los años 90, para Windows.</p>
-      <p class="botones">
-        <a class="boton" href="#descargar">Descargar</a>
-        <a class="boton liso" href="https://github.com/mendikat/the-fortress-v2">Código en GitHub</a>
-      </p>
-    </div>
-    <video id="video" controls playsinline preload="metadata" width="1920" height="1080" poster="poster.jpg" aria-label="Vídeo promocional de The Fortress, 30 segundos">
+<section class="hero" id="top">
+  <img src="images/castle.webp" width="1920" height="890" alt="La fortaleza de noche, con la luna llena detrás de la torre más alta y un puente iluminado con antorchas" fetchpriority="high">
+  <div class="title">
+    <h1>The Fortress</h1>
+    <p class="sub">La fuga del castillo</p>
+    <p>Nadie ha escapado nunca de esta fortaleza. Ábrete paso por ocho niveles hasta el salón de su Señor, en un juego de acción en primera persona para Windows.</p>
+    <p class="buttons"><a class="button" href="#download">Descargar</a><a class="button plain" href="#trailer" id="play">Ver el vídeo</a></p>
+  </div>
+</section>
+
+<section class="band dark" id="trailer">
+  <div class="wide">
+    <h2>Treinta segundos dentro</h2>
+    <video id="video" controls playsinline preload="metadata" width="1920" height="1080" poster="poster.jpg" aria-label="Vídeo promocional de The Fortress, 30 segundos, con música y textos">
       <source src="../promo/the-fortress-promo.mp4" type="video/mp4">
-      <track kind="subtitles" src="subtitles.vtt" srclang="es" label="Español">
       <a href="../promo/the-fortress-promo.mp4">Descargar el vídeo</a>
     </video>
+    <p class="note">Todas las imágenes son del propio juego.</p>
   </div>
 </section>
 
-<section class="banda piedra" id="niveles">
-  <div class="ancho">
-    <h2>Ocho niveles hasta el Señor de la Fortaleza</h2>
-    <p class="intro">Cada nivel esconde seis cofres con una medalla. Reúne las seis para abrir el portón y llega a la salida.</p>
-    <div class="rejilla dos">
-      <figure><a href="../docs/screenshots/level1.png"><img src="../docs/screenshots/level1.png" width="1280" height="720" loading="lazy" alt="Captura del juego: 1. Las mazmorras"></a><figcaption>1. Las mazmorras</figcaption></figure>
-      <figure><a href="../docs/screenshots/level2.png"><img src="../docs/screenshots/level2.png" width="1280" height="720" loading="lazy" alt="Captura del juego: 2. El patio de armas"></a><figcaption>2. El patio de armas</figcaption></figure>
-      <figure><a href="../docs/screenshots/level3.png"><img src="../docs/screenshots/level3.png" width="1280" height="720" loading="lazy" alt="Captura del juego: 3. La torre del homenaje"></a><figcaption>3. La torre del homenaje</figcaption></figure>
-      <figure><a href="../docs/screenshots/level4.png"><img src="../docs/screenshots/level4.png" width="1280" height="720" loading="lazy" alt="Captura del juego: 4. Las murallas"></a><figcaption>4. Las murallas</figcaption></figure>
-      <figure><a href="../docs/screenshots/level5.png"><img src="../docs/screenshots/level5.png" width="1280" height="720" loading="lazy" alt="Captura del juego: 5. Las catacumbas"></a><figcaption>5. Las catacumbas</figcaption></figure>
-      <figure><a href="../docs/screenshots/level6.png"><img src="../docs/screenshots/level6.png" width="1280" height="720" loading="lazy" alt="Captura del juego: 6. El cementerio"></a><figcaption>6. El cementerio</figcaption></figure>
-      <figure><a href="../docs/screenshots/level7.png"><img src="../docs/screenshots/level7.png" width="1280" height="720" loading="lazy" alt="Captura del juego: 7. Las minas de hierro"></a><figcaption>7. Las minas de hierro</figcaption></figure>
-      <figure><a href="../docs/screenshots/level8.png"><img src="../docs/screenshots/level8.png" width="1280" height="720" loading="lazy" alt="Captura del juego: 8. El salón del Señor"></a><figcaption>8. El salón del Señor</figcaption></figure>
+<section class="band wood">
+  <div class="wide pair">
+    <div class="text">
+      <h2>Despiertas en tu propia tumba</h2>
+      <p>Empujas la tapa con las manos, sales del ataúd y lo cierras detrás de ti. Estás en una celda, con un cuchillo y una ballesta.</p>
+      <p>En los siete primeros niveles hay seis cofres con una medalla. Reúne las seis para abrir el portón y llega a la salida. Por el camino hay zonas secretas detrás de una pared, un mueble, un cuadro o una lápida.</p>
     </div>
+    <figure><a href="images/coffin.webp"><img src="images/coffin.webp" width="1600" height="900" loading="lazy" alt="Abriendo el ataúd desde dentro"></a><figcaption>Abriendo el ataúd desde dentro</figcaption></figure>
   </div>
 </section>
 
-<section class="banda ladrillo" id="lugares">
-  <div class="ancho">
-    <h2>Lugares que no se repiten</h2>
-    <p class="intro">Cada nivel tiene los suyos, y dos o tres zonas secretas detrás de una pared, un mueble, un cuadro o una lápida.</p>
-    <div class="rejilla cuatro">
-      <figure><a href="../docs/screenshots/zone-prison.png"><img src="../docs/screenshots/zone-prison.png" width="1280" height="720" loading="lazy" alt="Captura del juego: La cárcel redonda"></a><figcaption>La cárcel redonda</figcaption></figure>
-      <figure><a href="../docs/screenshots/zone-spiral.png"><img src="../docs/screenshots/zone-spiral.png" width="1280" height="720" loading="lazy" alt="Captura del juego: El pozo en espiral"></a><figcaption>El pozo en espiral</figcaption></figure>
-      <figure><a href="../docs/screenshots/zone-arena.png"><img src="../docs/screenshots/zone-arena.png" width="1280" height="720" loading="lazy" alt="Captura del juego: La arena"></a><figcaption>La arena</figcaption></figure>
-      <figure><a href="../docs/screenshots/zone-library.png"><img src="../docs/screenshots/zone-library.png" width="1280" height="720" loading="lazy" alt="Captura del juego: La gran biblioteca"></a><figcaption>La gran biblioteca</figcaption></figure>
-      <figure><a href="../docs/screenshots/zone-harbor.png"><img src="../docs/screenshots/zone-harbor.png" width="1280" height="720" loading="lazy" alt="Captura del juego: El puerto"></a><figcaption>El puerto</figcaption></figure>
-      <figure><a href="../docs/screenshots/zone-bridge.png"><img src="../docs/screenshots/zone-bridge.png" width="1280" height="720" loading="lazy" alt="Captura del juego: El gran puente"></a><figcaption>El gran puente</figcaption></figure>
-      <figure><a href="../docs/screenshots/zone-cistern.png"><img src="../docs/screenshots/zone-cistern.png" width="1280" height="720" loading="lazy" alt="Captura del juego: La cisterna"></a><figcaption>La cisterna</figcaption></figure>
-      <figure><a href="../docs/screenshots/zone-ziggurat.png"><img src="../docs/screenshots/zone-ziggurat.png" width="1280" height="720" loading="lazy" alt="Captura del juego: El zigurat"></a><figcaption>El zigurat</figcaption></figure>
-      <figure><a href="../docs/screenshots/zone-foundry.png"><img src="../docs/screenshots/zone-foundry.png" width="1280" height="720" loading="lazy" alt="Captura del juego: La fundición"></a><figcaption>La fundición</figcaption></figure>
-      <figure><a href="../docs/screenshots/zone-abbey.png"><img src="../docs/screenshots/zone-abbey.png" width="1280" height="720" loading="lazy" alt="Captura del juego: La abadía en ruinas"></a><figcaption>La abadía en ruinas</figcaption></figure>
-      <figure><a href="../docs/screenshots/zone-village.png"><img src="../docs/screenshots/zone-village.png" width="1280" height="720" loading="lazy" alt="Captura del juego: La aldea"></a><figcaption>La aldea</figcaption></figure>
-      <figure><a href="../docs/screenshots/zone-sewers.png"><img src="../docs/screenshots/zone-sewers.png" width="1280" height="720" loading="lazy" alt="Captura del juego: Las alcantarillas"></a><figcaption>Las alcantarillas</figcaption></figure>
-      <figure><a href="../docs/screenshots/zone-mansion.png"><img src="../docs/screenshots/zone-mansion.png" width="1280" height="720" loading="lazy" alt="Captura del juego: La mansión"></a><figcaption>La mansión</figcaption></figure>
-      <figure><a href="../docs/screenshots/zone-moat.png"><img src="../docs/screenshots/zone-moat.png" width="1280" height="720" loading="lazy" alt="Captura del juego: El foso"></a><figcaption>El foso</figcaption></figure>
-      <figure><a href="../docs/screenshots/zone-quarry.png"><img src="../docs/screenshots/zone-quarry.png" width="1280" height="720" loading="lazy" alt="Captura del juego: La cantera"></a><figcaption>La cantera</figcaption></figure>
-      <figure><a href="../docs/screenshots/zone-gardens.png"><img src="../docs/screenshots/zone-gardens.png" width="1280" height="720" loading="lazy" alt="Captura del juego: Los jardines"></a><figcaption>Los jardines</figcaption></figure>
-    </div>
-  </div>
-</section>
-
-<section class="banda noche" id="combate">
-  <div class="ancho">
-    <h2>Ocho tipos de enemigos y un jefe final</h2>
-    <p class="intro">Apunta a la cabeza: casi todos caen de un solo disparo.</p>
-    <div class="rejilla cuatro">
-      <figure><a href="../docs/screenshots/dark-monk.png"><img src="../docs/screenshots/dark-monk.png" width="1280" height="720" loading="lazy" alt="Captura del juego: Monje tenebroso, con ballesta"></a><figcaption>Monje tenebroso, con ballesta</figcaption></figure>
-      <figure><a href="../docs/screenshots/grey-monk.png"><img src="../docs/screenshots/grey-monk.png" width="1280" height="720" loading="lazy" alt="Captura del juego: Monje gris, con pistola"></a><figcaption>Monje gris, con pistola</figcaption></figure>
-      <figure><a href="../docs/screenshots/blue-monk.png"><img src="../docs/screenshots/blue-monk.png" width="1280" height="720" loading="lazy" alt="Captura del juego: Monje azul, con escopeta"></a><figcaption>Monje azul, con escopeta</figcaption></figure>
-      <figure><a href="../docs/screenshots/grenadier.png"><img src="../docs/screenshots/grenadier.png" width="1280" height="720" loading="lazy" alt="Captura del juego: Granadero, con dinamita"></a><figcaption>Granadero, con dinamita</figcaption></figure>
-      <figure><a href="../docs/screenshots/zombie.png"><img src="../docs/screenshots/zombie.png" width="1280" height="720" loading="lazy" alt="Captura del juego: Zombi, con tridente"></a><figcaption>Zombi, con tridente</figcaption></figure>
-    </div>
-    <h2 class="segundo">Nueve armas</h2>
-    <p class="intro">Empiezas con el cuchillo y la ballesta. Las demás hay que encontrarlas.</p>
-    <ol class="armas">
-      <li>Cuchillo</li><li>Ballesta</li><li>Pistola</li><li>Escopeta</li><li>Escopeta de dos cañones</li><li>Ametralladora</li><li>Bazoka</li><li>Dinamita</li><li>Tesla</li>
+<section class="band stone" id="levels">
+  <div class="wide">
+    <h2>Ocho niveles</h2>
+    <p class="intro">Son enormes, y ningún lugar se repite de uno a otro.</p>
+    <ol class="levels">
+      <li>
+        <figure class="main"><a href="images/level1.webp"><img src="images/level1.webp" width="1600" height="900" loading="lazy" alt="La cocina de las mazmorras"></a><figcaption>La cocina de las mazmorras</figcaption></figure>
+        <div class="side">
+          <h3>Las mazmorras</h3>
+          <p>Aquí despiertas. Celdas, cocinas y túneles inundados, con la primera guardia de monjes al otro lado de la reja.</p>
+          <div class="more n3"><figure><a href="images/prison.webp"><img src="images/prison.webp" width="1600" height="900" loading="lazy" alt="La cárcel redonda"></a><figcaption>La cárcel redonda</figcaption></figure><figure><a href="images/spiral.webp"><img src="images/spiral.webp" width="1600" height="900" loading="lazy" alt="El pozo en espiral"></a><figcaption>El pozo en espiral</figcaption></figure><figure><a href="images/sewers.webp"><img src="images/sewers.webp" width="1600" height="900" loading="lazy" alt="Las alcantarillas"></a><figcaption>Las alcantarillas</figcaption></figure></div>
+        </div>
+      </li>
+      <li>
+        <figure class="main"><a href="images/arena.webp"><img src="images/arena.webp" width="1600" height="900" loading="lazy" alt="La arena"></a><figcaption>La arena</figcaption></figure>
+        <div class="side">
+          <h3>El patio de armas</h3>
+          <p>Por fin, el cielo. Pero también la arena donde entrenan los que te buscan.</p>
+          <div class="more n2"><figure><a href="images/level2.webp"><img src="images/level2.webp" width="1600" height="900" loading="lazy" alt="El patio, de noche"></a><figcaption>El patio, de noche</figcaption></figure><figure><a href="images/mansion.webp"><img src="images/mansion.webp" width="1600" height="900" loading="lazy" alt="La mansión"></a><figcaption>La mansión</figcaption></figure></div>
+        </div>
+      </li>
+      <li>
+        <figure class="main"><a href="images/level3.webp"><img src="images/level3.webp" width="1600" height="900" loading="lazy" alt="El comedor de la torre"></a><figcaption>El comedor de la torre</figcaption></figure>
+        <div class="side">
+          <h3>La torre del homenaje</h3>
+          <p>Salones con la mesa puesta, estanterías interminables y un foso alrededor.</p>
+          <div class="more n2"><figure><a href="images/library.webp"><img src="images/library.webp" width="1600" height="900" loading="lazy" alt="La gran biblioteca"></a><figcaption>La gran biblioteca</figcaption></figure><figure><a href="images/moat.webp"><img src="images/moat.webp" width="1600" height="900" loading="lazy" alt="El foso"></a><figcaption>El foso</figcaption></figure></div>
+        </div>
+      </li>
+      <li>
+        <figure class="main"><a href="images/bridge.webp"><img src="images/bridge.webp" width="1600" height="900" loading="lazy" alt="El gran puente"></a><figcaption>El gran puente</figcaption></figure>
+        <div class="side">
+          <h3>Las murallas</h3>
+          <p>Un puente, un puerto y una aldea entera, sin apenas sitio donde esconderse.</p>
+          <div class="more n3"><figure><a href="images/village.webp"><img src="images/village.webp" width="1600" height="900" loading="lazy" alt="La aldea"></a><figcaption>La aldea</figcaption></figure><figure><a href="images/harbor.webp"><img src="images/harbor.webp" width="1600" height="900" loading="lazy" alt="El puerto"></a><figcaption>El puerto</figcaption></figure><figure><a href="images/level4.webp"><img src="images/level4.webp" width="1600" height="900" loading="lazy" alt="Al pie de la muralla"></a><figcaption>Al pie de la muralla</figcaption></figure></div>
+        </div>
+      </li>
+      <li>
+        <figure class="main"><a href="images/level5.webp"><img src="images/level5.webp" width="1600" height="900" loading="lazy" alt="El osario"></a><figcaption>El osario</figcaption></figure>
+        <div class="side">
+          <h3>Las catacumbas</h3>
+          <p>Paredes de calaveras y agua negra. Lo que hay debajo del castillo es más antiguo que él.</p>
+          <div class="more n2"><figure><a href="images/cistern.webp"><img src="images/cistern.webp" width="1600" height="900" loading="lazy" alt="La cisterna"></a><figcaption>La cisterna</figcaption></figure><figure><a href="images/ziggurat.webp"><img src="images/ziggurat.webp" width="1600" height="900" loading="lazy" alt="El zigurat"></a><figcaption>El zigurat</figcaption></figure></div>
+        </div>
+      </li>
+      <li>
+        <figure class="main"><a href="images/level6.webp"><img src="images/level6.webp" width="1600" height="900" loading="lazy" alt="Las tumbas"></a><figcaption>Las tumbas</figcaption></figure>
+        <div class="side">
+          <h3>El cementerio</h3>
+          <p>La niebla tapa las tumbas, y no todos los que están en ellas se quedan quietos.</p>
+          <div class="more n1"><figure><a href="images/abbey.webp"><img src="images/abbey.webp" width="1600" height="900" loading="lazy" alt="La abadía en ruinas"></a><figcaption>La abadía en ruinas</figcaption></figure></div>
+        </div>
+      </li>
+      <li>
+        <figure class="main"><a href="images/quarry.webp"><img src="images/quarry.webp" width="1600" height="900" loading="lazy" alt="La cantera"></a><figcaption>La cantera</figcaption></figure>
+        <div class="side">
+          <h3>Las minas de hierro</h3>
+          <p>De aquí salió el metal de sus armas. Solo alumbran las antorchas y las setas.</p>
+          <div class="more n2"><figure><a href="images/foundry.webp"><img src="images/foundry.webp" width="1600" height="900" loading="lazy" alt="La fundición"></a><figcaption>La fundición</figcaption></figure><figure><a href="images/level7.webp"><img src="images/level7.webp" width="1600" height="900" loading="lazy" alt="La pasarela de la mina"></a><figcaption>La pasarela de la mina</figcaption></figure></div>
+        </div>
+      </li>
+      <li>
+        <figure class="main"><a href="images/level8.webp"><img src="images/level8.webp" width="1600" height="900" loading="lazy" alt="La antesala"></a><figcaption>La antesala</figcaption></figure>
+        <div class="side">
+          <h3>El salón del Señor</h3>
+          <p>No hay medallas que buscar. El portón solo se abre con su muerte.</p>
+          <div class="more n1"><figure><a href="images/gardens.webp"><img src="images/gardens.webp" width="1600" height="900" loading="lazy" alt="Los jardines"></a><figcaption>Los jardines</figcaption></figure></div>
+        </div>
+      </li>
     </ol>
-    <div class="rejilla cuatro">
-      <figure><a href="../docs/screenshots/machine-gun.png"><img src="../docs/screenshots/machine-gun.png" width="1280" height="720" loading="lazy" alt="Captura del juego: Ametralladora"></a><figcaption>Ametralladora</figcaption></figure>
-      <figure><a href="../docs/screenshots/tesla.png"><img src="../docs/screenshots/tesla.png" width="1280" height="720" loading="lazy" alt="Captura del juego: Rayo tesla"></a><figcaption>Rayo tesla</figcaption></figure>
-      <figure><a href="../docs/screenshots/bazooka.png"><img src="../docs/screenshots/bazooka.png" width="1280" height="720" loading="lazy" alt="Captura del juego: Bazoka"></a><figcaption>Bazoka</figcaption></figure>
-      <figure><a href="../docs/screenshots/water.png"><img src="../docs/screenshots/water.png" width="1280" height="720" loading="lazy" alt="Captura del juego: Zona inundada"></a><figcaption>Zona inundada</figcaption></figure>
-    </div>
   </div>
 </section>
 
-<section class="banda piedra" id="jugar">
-  <div class="ancho columnas">
+<section class="band dark" id="enemies">
+  <div class="wide">
+    <h2>No estás solo</h2>
+    <p class="intro">Ocho tipos de enemigos, cada uno con su arma. Apunta a la cabeza: casi todos caen de un solo disparo.</p>
+    <ul class="foes">
+      <li><img src="images/dark-monk.webp" width="720" height="960" loading="lazy" alt="Monje tenebroso"><h3>Monje tenebroso</h3><p>Ballesta</p></li>
+      <li><img src="images/grey-monk.webp" width="720" height="960" loading="lazy" alt="Monje gris"><h3>Monje gris</h3><p>Pistola</p></li>
+      <li><img src="images/blue-monk.webp" width="720" height="960" loading="lazy" alt="Monje azul"><h3>Monje azul</h3><p>Escopeta</p></li>
+      <li><img src="images/gunner.webp" width="720" height="960" loading="lazy" alt="Soldado esqueleto"><h3>Soldado esqueleto</h3><p>Ametralladora</p></li>
+      <li><img src="images/grenadier.webp" width="720" height="960" loading="lazy" alt="Granadero"><h3>Granadero</h3><p>Dinamita</p></li>
+      <li><img src="images/captain.webp" width="720" height="960" loading="lazy" alt="Capitán"><h3>Capitán</h3><p>Bazoka</p></li>
+      <li><img src="images/zombie.webp" width="720" height="960" loading="lazy" alt="Zombi"><h3>Zombi</h3><p>Tridente</p></li>
+      <li><img src="images/piranha.webp" width="720" height="960" loading="lazy" alt="Piraña"><h3>Piraña</h3><p>Dientes</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="lord">
+  <img src="images/lord.webp" width="1920" height="1080" loading="lazy" alt="El Señor de la Fortaleza, un gigante con armadura, cuernos y un horno encendido en el pecho">
+  <div><h2>El Señor de la Fortaleza</h2><p>Te espera en el último nivel. Cerca del principio hay una capa de invisibilidad y un doblador de daño: los vas a necesitar.</p></div>
+</section>
+
+<section class="band wood" id="weapons">
+  <div class="wide">
+    <h2>Nueve armas</h2>
+    <p class="intro">Empiezas con las dos primeras. Las demás hay que encontrarlas.</p>
+    <ol class="arms">
+      <li><img src="images/knife.webp" width="880" height="550" loading="lazy" alt="Cuchillo en la mano, en las catacumbas"><h3>Cuchillo</h3></li>
+      <li><img src="images/crossbow.webp" width="880" height="550" loading="lazy" alt="Ballesta en la mano, en las catacumbas"><h3>Ballesta</h3></li>
+      <li><img src="images/pistol.webp" width="880" height="550" loading="lazy" alt="Pistola en la mano, en las catacumbas"><h3>Pistola</h3></li>
+      <li><img src="images/shotgun.webp" width="880" height="550" loading="lazy" alt="Escopeta en la mano, en las catacumbas"><h3>Escopeta</h3></li>
+      <li><img src="images/double-shotgun.webp" width="880" height="550" loading="lazy" alt="Escopeta de dos cañones en la mano, en las catacumbas"><h3>Escopeta de dos cañones</h3></li>
+      <li><img src="images/machine-gun.webp" width="880" height="550" loading="lazy" alt="Ametralladora en la mano, en las catacumbas"><h3>Ametralladora</h3></li>
+      <li><img src="images/bazooka.webp" width="880" height="550" loading="lazy" alt="Bazoka en la mano, en las catacumbas"><h3>Bazoka</h3></li>
+      <li><img src="images/dynamite.webp" width="880" height="550" loading="lazy" alt="Dinamita en la mano, en las catacumbas"><h3>Dinamita</h3></li>
+      <li><img src="images/tesla.webp" width="880" height="550" loading="lazy" alt="Tesla en la mano, en las catacumbas"><h3>Tesla</h3></li>
+    </ol>
+    <div class="action"><figure><a href="images/tesla-fire.webp"><img src="images/tesla-fire.webp" width="1600" height="900" loading="lazy" alt="El rayo tesla en las alcantarillas"></a><figcaption>El rayo tesla en las alcantarillas</figcaption></figure></div>
+  </div>
+</section>
+
+<section class="band stone">
+  <div class="wide">
+    <h2>Tu fuga, a tu ritmo</h2>
+    <p class="intro">Cinco ranuras para guardar la partida, el mapa en la pausa, un resumen al acabar cada nivel y una tabla con los ocho mejores récords.</p>
+    <div class="three"><figure><a href="images/menu.webp"><img src="images/menu.webp" width="1600" height="900" loading="lazy" alt="Menú principal"></a><figcaption>Menú principal</figcaption></figure><figure><a href="images/pause.webp"><img src="images/pause.webp" width="1600" height="900" loading="lazy" alt="Pausa"></a><figcaption>Pausa</figcaption></figure><figure><a href="images/level-complete.webp"><img src="images/level-complete.webp" width="1600" height="900" loading="lazy" alt="Nivel superado"></a><figcaption>Nivel superado</figcaption></figure></div>
+  </div>
+</section>
+
+<section class="band dark" id="controls">
+  <div class="wide pair top">
     <div>
       <h2>Controles</h2>
-      <table>
-        <tbody>
-          <tr><th scope="row">Moverse</th><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td></tr>
-          <tr><th scope="row">Mirar</th><td>Ratón</td></tr>
-          <tr><th scope="row">Disparar</th><td>Botón izquierdo</td></tr>
-          <tr><th scope="row">Abrir puertas y cofres</th><td><kbd>E</kbd> o botón derecho</td></tr>
-          <tr><th scope="row">Saltar, o subir en el agua</th><td><kbd>Espacio</kbd></td></tr>
-          <tr><th scope="row">Agacharse, o bucear</th><td><kbd>Ctrl</kbd> o <kbd>C</kbd></td></tr>
-          <tr><th scope="row">Correr</th><td><kbd>Mayús</kbd></td></tr>
-          <tr><th scope="row">Recargar</th><td><kbd>R</kbd></td></tr>
-          <tr><th scope="row">Elegir arma</th><td><kbd>1</kbd> a <kbd>9</kbd>, o rueda</td></tr>
-          <tr><th scope="row">Pausa</th><td><kbd>Esc</kbd></td></tr>
-        </tbody>
-      </table>
-      <p class="nota">En el menú también puedes elegir las teclas clásicas del juego de MS-DOS.</p>
+      <table><tbody>
+        <tr><th scope="row">Moverse</th><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td></tr>
+        <tr><th scope="row">Mirar</th><td>Ratón</td></tr>
+        <tr><th scope="row">Disparar</th><td>Botón izquierdo</td></tr>
+        <tr><th scope="row">Abrir puertas y cofres</th><td><kbd>E</kbd> o botón derecho</td></tr>
+        <tr><th scope="row">Saltar, o subir en el agua</th><td><kbd>Espacio</kbd></td></tr>
+        <tr><th scope="row">Agacharse, o bucear</th><td><kbd>Ctrl</kbd> o <kbd>C</kbd></td></tr>
+        <tr><th scope="row">Correr</th><td><kbd>Mayús</kbd></td></tr>
+        <tr><th scope="row">Recargar</th><td><kbd>R</kbd></td></tr>
+        <tr><th scope="row">Elegir arma</th><td><kbd>1</kbd> a <kbd>9</kbd>, o rueda</td></tr>
+        <tr><th scope="row">Pausa</th><td><kbd>Esc</kbd></td></tr>
+      </tbody></table>
+      <p class="note">En el menú puedes elegir también las teclas clásicas del juego de MS-DOS.</p>
     </div>
     <div>
       <h2>Para seguir con vida</h2>
@@ -148,37 +215,28 @@
   </div>
 </section>
 
-<section class="banda rojo" id="descargar">
-  <div class="ancho columnas">
-    <div>
-      <h2>Escapa de la fortaleza</h2>
-      <p>Los instaladores de cada versión se publican en GitHub. Descarga el que acaba en <code>-Setup.exe</code> y ábrelo.</p>
-      <p>El juego está en desarrollo. Si aún no hay ninguna versión publicada, puedes compilarlo tú con Unity.</p>
-      <p class="botones">
-        <a class="boton claro" href="https://github.com/mendikat/the-fortress-v2/releases">Ver las descargas</a>
-        <a class="boton liso" href="https://github.com/mendikat/the-fortress-v2#compilar">Cómo compilarlo</a>
-      </p>
-    </div>
-    <div>
-      <h3>Necesitas</h3>
-      <ul><li>Windows de 64 bits</li><li>Tarjeta gráfica con DirectX 11</li></ul>
-      <p>El instalador no está firmado, así que Windows puede avisar de que el editor es desconocido.</p>
-    </div>
+<section class="escape" id="download">
+  <img src="images/pier.webp" width="1920" height="1080" loading="lazy" alt="El fugitivo camina por un muelle hacia una barca, con la fortaleza a lo lejos bajo la luna">
+  <div class="title">
+    <h2>Encuentra la salida</h2>
+    <p>Los instaladores de cada versión se publican en GitHub. Descarga el que acaba en <code>-Setup.exe</code> y ábrelo. No está firmado, así que Windows puede avisar de que el editor es desconocido.</p>
+    <p>El juego sigue en desarrollo. Si quieres modificarlo, puedes compilarlo tú con Unity.</p>
+    <p class="buttons"><a class="button" href="https://github.com/mendikat/the-fortress-v2/releases/latest">Ver las descargas</a><a class="button plain" href="https://github.com/mendikat/the-fortress-v2#compilar">Cómo compilarlo</a></p>
+    <p class="note">Necesitas Windows de 64 bits y una tarjeta gráfica con DirectX 11.</p>
   </div>
 </section>
 </main>
 
-<footer class="banda pie">
-  <div class="ancho">
-    <p>© 2026-2027 Jon Urrutia y Javi Urrutia. Versión en Unity de <a href="https://github.com/mendikat/the-fortress">The Fortress para MS-DOS</a>.</p>
+<footer class="band foot">
+  <div class="wide">
+    <p>© 2026-2027 Jon Urrutia y Javi Urrutia. Versión en Unity de <a href="https://github.com/mendikat/the-fortress">The Fortress para MS-DOS</a>. <a href="https://github.com/mendikat/the-fortress-v2">Código en GitHub</a>.</p>
     <p>"Build Engine &amp; Tools" Copyright (c) 1993-1997 Ken Silverman. <a href="http://www.advsys.net/ken">Web oficial</a>. Esta versión solo usa los formatos de fichero del motor Build; consulta <a href="https://github.com/mendikat/the-fortress-v2/blob/main/Assets/StreamingAssets/fort/BUILDLIC.TXT">su licencia</a>.</p>
   </div>
 </footer>
 
-<dialog id="visor" aria-label="Captura ampliada">
-  <form method="dialog"><button id="cerrar">Cerrar</button></form>
-  <img id="grande" alt="">
-  <p id="leyenda"></p>
+<dialog id="viewer" aria-label="Captura ampliada">
+  <img id="large" alt="">
+  <div class="tools"><button id="prev" type="button">Anterior</button><p id="caption"></p><button id="next" type="button">Siguiente</button><button id="close" type="button">Cerrar</button></div>
 </dialog>
 <script src="viewer.js"></script>
 </body>
