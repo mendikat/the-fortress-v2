@@ -1,26 +1,25 @@
 # Vídeo promocional
 
-`the-fortress-promo.mp4`: 30 segundos, 1920x1080 a 60 fotogramas por segundo.
+`the-fortress-promo.mp4`: 30 segundos, 1920x1080 a 60 fotogramas por segundo. Sin voz: música, imágenes y textos.
 
-- **Imagen:** tomas del propio juego, sin marcador. En los planos de cámara los enemigos están quietos, y en los tiroteos están colocados a propósito.
-- **Música:** `ORGAN.RAW`, la que suena al empezar cada nivel.
-- **Voz:** sintética, hecha con [Piper](https://github.com/OHF-Voice/piper1-gpl) y la voz `es_ES-davefx-medium` (CC0). Cada frase está en `voice/`.
-- **Subtítulos:** `script.srt`, para subirlo junto al vídeo. No van dentro de la imagen.
+- **Imagen:** todo sale del propio juego, sin marcador. Empieza y acaba con la presentación en 3D, y la huida es la escena del final. En los tiroteos y entre los zombis, los enemigos están colocados a propósito.
+- **Música:** `music/the-castle-stone.wav`. Es lo único que suena, y los cortes caen en sus golpes.
+- **Textos:** van dentro de la imagen, con la letra de la presentación (Cinzel).
 
 ## Cambiar el montaje
 
-Los cortes y el momento en que entra cada frase están al principio de `edit.mjs`. Para usar otra voz, sustituye los seis ficheros de `voice/` y ajusta ahí los tiempos.
+- **Cortes:** al principio de `edit.mjs`.
+- **Textos y sus tiempos:** en `promoLines`, al final de `capture/Promo.cs`. Se graban aparte del resto, sobre negro y sobre blanco, y el montaje los pone encima.
+- **Tomas:** en `PromoTakes`, en `capture/Promo.cs`.
 
-Las tomas no se guardan aquí porque ocupan cerca de 1 GB. Este script las graba de nuevo y monta el vídeo; necesita Unity, Node y [ffmpeg](https://ffmpeg.org/download.html):
+Las tomas no se guardan aquí porque ocupan varios gigas. Este script las graba de nuevo y monta el vídeo; necesita Unity, Node y [ffmpeg](https://ffmpeg.org/download.html):
 
 ```powershell
 .\promo\capture\record.ps1 -Unity "C:\...\Unity.exe" -Ffmpeg "C:\...\ffmpeg.exe"
 ```
 
-Trabaja sobre una copia del commit `de2062f`, en la carpeta temporal, sin tocar el juego. Con las tomas ya grabadas, basta con repetir el montaje:
+Trabaja sobre una copia del proyecto tal como está, en la carpeta temporal, sin tocar el juego. `capture/hooks.mjs` hace en esa copia los cambios que necesita para grabar; si el código del juego ha cambiado y alguno no encaja, avisa de cuál. Con las tomas ya grabadas, basta con repetir el montaje:
 
 ```powershell
 node promo\edit.mjs "$env:TEMP\fortress-promo\tomas" "C:\...\ffmpeg.exe"
 ```
-
-Para grabar una versión más nueva del juego, añade `-Commit` a `record.ps1`; si el código ha cambiado mucho, habrá que rehacer `capture/promo.patch`.
